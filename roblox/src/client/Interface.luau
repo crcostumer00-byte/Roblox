@@ -9,7 +9,7 @@ local Config = require(Partage.Config)
 local Economie = require(Partage.Economie)
 local C = Config.COULEURS
 
-local Interface = { surAmelioration = nil, surAppui = nil, surRelache = nil, surMonMur = nil }
+local Interface = { surAmelioration = nil, surAppui = nil, surRelache = nil, surMonMur = nil, surBoutique = nil }
 
 local ecran = Instance.new("ScreenGui")
 ecran.Name = "Interface"
@@ -52,11 +52,15 @@ local echelles = {}
 local function redimensionnable(f: GuiObject)
 	table.insert(echelles, creer("UIScale", {}, f))
 end
+local bBoutique
 local function ajuster()
 	local t = ecran.AbsoluteSize
 	local s = math.clamp(math.min(t.X / 1280, t.Y / 720), 0.5, 1.5)
 	for _, e in echelles do
 		e.Scale = s
+	end
+	if bBoutique then
+		bBoutique.Position = UDim2.new(0, 16, 0.42, 96 * s) -- juste sous les compteurs
 	end
 end
 
@@ -122,30 +126,19 @@ bMur.Activated:Connect(function()
 	end
 end)
 
----------------------------------------------------------------- boutique
-local panneau = case({ Name = "Boutique", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(460, 330), Visible = false, ZIndex = 10 }, racine)
-redimensionnable(panneau)
-local titre = creer("Frame", { Size = UDim2.new(1, 0, 0, 62), BackgroundColor3 = C.rouge, BorderSizePixel = 0 }, panneau)
-texte({ Size = UDim2.new(1, -90, 1, -14), Position = UDim2.fromOffset(18, 7), Text = "BUREAU DE CHANGE", TextColor3 = C.papier, TextXAlignment = Enum.TextXAlignment.Left }, titre)
-local bFermer = case({ Classe = "TextButton", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(42, 42), Text = "X", Font = Enum.Font.Bangers, TextScaled = true, TextColor3 = C.encre }, titre)
-local tBourse = texte({ Size = UDim2.new(1, -36, 0, 40), Position = UDim2.fromOffset(18, 74), Text = "", TextXAlignment = Enum.TextXAlignment.Left }, panneau)
-local bUn = case({ Classe = "TextButton", Position = UDim2.fromOffset(18, 130), Size = UDim2.new(1, -36, 0, 74), Text = "" }, panneau)
-local tUn = texte({ Size = UDim2.new(1, -24, 1, -22), Position = UDim2.fromOffset(12, 11), Text = "" }, bUn)
-local bDix = case({ Classe = "TextButton", Position = UDim2.fromOffset(18, 226), Size = UDim2.new(1, -36, 0, 74), Text = "" }, panneau)
-local tDix = texte({ Size = UDim2.new(1, -24, 1, -22), Position = UDim2.fromOffset(12, 11), Text = "" }, bDix)
-bFermer.Activated:Connect(function()
-	panneau.Visible = false
+---------------------------------------------------------------- bouton boutique (le panneau est dans Boutique.luau)
+bBoutique = case({ Classe = "TextButton", Name = "BoutonBoutique", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.42, 0), Size = UDim2.fromOffset(190, 50), Text = "", Rotation = -1 }, racine)
+redimensionnable(bBoutique)
+texte({ Size = UDim2.new(1, -20, 1, -12), Position = UDim2.fromOffset(10, 6), Text = "BOUTIQUE" }, bBoutique)
+bBoutique.Activated:Connect(function()
+	if Interface.surBoutique then
+		Interface.surBoutique()
+	end
 end)
-for b, n in { [bUn] = 1, [bDix] = 10 } do
-	b.Activated:Connect(function()
-		if Interface.surAmelioration then
-			Interface.surAmelioration(n)
-		end
-	end)
-end
 
-function Interface.boutique(ouverte: boolean)
-	panneau.Visible = ouverte
+-- Le bouton devient jaune dès qu'une attaque ou un gant est à portée de bourse.
+function Interface.achatPossible(oui: boolean)
+	bBoutique.BackgroundColor3 = if oui then C.jaune else C.papier
 end
 
 -- Message d'installation, visible seulement dans Studio.
@@ -170,20 +163,14 @@ function Interface.mur(pv: number, pvMax: number)
 	TweenService:Create(barrePV, TweenInfo.new(0.15), { Size = UDim2.fromScale(math.clamp(pv / math.max(pvMax, 1), 0, 1), 1) }):Play()
 end
 
-function Interface.stats(pieces: number, murs: number, niveau: number)
+function Interface.stats(pieces: number, murs: number, niveau: number, bonus: number)
 	tPieces.Text = Economie.format(pieces) .. " PIÈCES"
 	tMurs.Text = Economie.format(murs) .. if murs > 1 then " MURS CASSÉS" else " MUR CASSÉ"
-	tNiveau.Text = "FORCE " .. Economie.format(Economie.force(niveau))
+	tNiveau.Text = "FORCE " .. Economie.format(Economie.force(niveau) * bonus)
 	local cout = Economie.cout(niveau)
 	tForce.Text = "+ FORCE : " .. Economie.format(cout) .. " PIÈCES"
 	bForce.BackgroundColor3 = if pieces >= cout then C.jaune else C.papier
 	tForce.TextTransparency = if pieces >= cout then 0 else 0.5
-	tBourse.Text = "TU AS " .. Economie.format(pieces) .. " PIÈCES"
-	local n, prix = Economie.achat(niveau, pieces, 10)
-	tUn.Text = "FORCE +1 : " .. Economie.format(cout) .. " PIÈCES"
-	tDix.Text = if n > 1 then "FORCE +" .. n .. " : " .. Economie.format(prix) .. " PIÈCES" else "FORCE +10 : PAS ASSEZ DE PIÈCES"
-	bUn.BackgroundColor3 = if n >= 1 then C.jaune else C.papier
-	bDix.BackgroundColor3 = if n > 1 then C.jaune else C.papier
 end
 
 function Interface.jauge(valeur: number?)
@@ -197,6 +184,14 @@ end
 
 function Interface.consigne(t: string)
 	consigne.Text = t
+end
+
+-- Pour les autres fenêtres (Boutique.luau).
+Interface.creer, Interface.case, Interface.texte = creer, case, texte
+Interface.racine = racine
+function Interface.redimensionnable(f: GuiObject)
+	redimensionnable(f)
+	ajuster()
 end
 
 return Interface

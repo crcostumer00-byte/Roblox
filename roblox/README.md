@@ -16,6 +16,7 @@ de soleil : place et grand arbre, rue du marché, bureau de change, pavillon VIP
 - `src/serveur/Carte.luau` : pose le village. `src/partage/Plan.luau` et `Catalogue.luau` sont écrits par `modeles/kits.py`.
 - `modeles/` : scripts Blender. `plan.py` = où va chaque objet, `kits.py` = fichiers à importer, `assembler.py` = images de contrôle.
 - `src/partage/Casse.luau` : façon de se briser de chaque matière. `src/client/Spectacle.luau` : effets propres à chaque attaque. `src/client/Sons.luau` : sons.
+- `src/partage/Objets.luau` : attaques et gants à débloquer (prix, bonus, règles d'achat). `src/client/Boutique.luau` : la boutique ; `Gants.luau` : dessin des gants ; `Figurine.luau` : combattant des vitrines.
 - `src/client` : animations, casse des murs, effets, interface.
 - `outils/generer_carte.py` : emplacements des murs et point d'arrivée.
 - `outils/attaques/attaques.py` : poses et caméras des 7 attaques, écrit `src/partage/Attaques.luau`. `outils/attaques/apercu` : rendu vidéo hors Roblox.

@@ -52,7 +52,7 @@ local faux = {
 		for k in props do local _ = o[k] end -- la propriété existe ?
 		return { Play = function() end, Completed = signal() }
 	end },
-	RunService = { BindToRenderStep = function() end, PreSimulation = signal(), Heartbeat = signal(), RenderStepped = signal() },
+	RunService = { IsStudio = function() return true end, BindToRenderStep = function() end, PreSimulation = signal(), Heartbeat = signal(), RenderStepped = signal() },
 }
 local cache = {}
 local env
@@ -89,7 +89,7 @@ env = {
 	Instance = roblox.Instance, Enum = Enum2,
 	TAILLE_ECRAN = roblox.Vector2.new(1280, 720), -- propriétés calculées par le moteur, absentes ici
 }
-for _, n in { "CFrame", "Color3", "Vector2", "Vector3", "UDim", "UDim2", "NumberSequence", "NumberSequenceKeypoint", "ColorSequence", "PhysicalProperties" } do
+for _, n in { "CFrame", "Color3", "Vector2", "Vector3", "UDim", "UDim2", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "ColorSequence", "PhysicalProperties" } do
 	env[n] = roblox[n]
 end
 
@@ -97,6 +97,7 @@ local Config = charger(dossier("src/partage/Config"))
 local Eco = charger(dossier("src/partage/Economie"))
 local Mat = charger(dossier("src/partage/Matieres"))
 local Frac = charger(dossier("src/partage/Fracture"))
+local Obj = charger(dossier("src/partage/Objets"))
 local function alea() return math.random() end
 
 -- 1. deux murs de suite sont toujours différents
@@ -115,24 +116,145 @@ for _ = 1, 2000 do
 	for _, p in Frac.cellules(18, 12, roblox.Vector2.new(math.random(-7, 7), math.random(2, 9)), 25, alea) do s += Frac.aire(p) end
 	assert(math.abs(s - 216) < 0.5, "aire " .. s)
 end
--- 3. équilibrage : un joueur moyen qui achète dès qu'il peut
+-- 3. équilibrage : un joueur moyen qui achète dès qu'il peut (il met de côté pour un objet s'il vaut moins de 6 forces)
 do
-	local pieces, niveau, prec, combo, coups, total = 0, 1, nil, 0, 0, 0
-	for mur = 0, 400 do
+	local prec, combo, coups = nil, 0, 0
+	local a = { Pieces = 0, Attaques = "", Gants = "", Gant = "" }
+	local niveau = 1
+	local achats = {}
+	for mur = 0, 600 do
 		local id = Eco.tirerMatiere(mur, prec, alea); prec = id
 		local max = Eco.pvMur(id, mur); local pv = max
+		local force, bourse = Obj.bonus(a.Attaques, a.Gant)
 		while pv > 0 do
 			local c = 0.55 + math.random() * 0.45
 			combo = if c >= Config.SEUIL_COMBO then combo + 1 else 0
-			pv -= Eco.degats(niveau, c); coups += 1; total += 1
+			pv -= Eco.degats(niveau, c, force); coups += 1
 		end
-		pieces += Eco.gain(id, max, combo)
-		while pieces >= Eco.cout(niveau) do pieces -= Eco.cout(niveau); niveau += 1 end
+		a.Pieces += Eco.gain(id, max, combo, bourse)
+		local reserve = 0
+		for _, g in { "attaque", "gant" } do
+			for _, o in if g == "attaque" then Obj.attaques else Obj.gants do
+				if not Obj.lire(g, if g == "attaque" then a.Attaques else a.Gants)[o.id] then
+					local r = Obj.acheter(g, o.id, a)
+					if r then
+						for k, v in r do a[k] = v end
+						table.insert(achats, `{o.id} {mur + 1}`)
+					elseif o.prix < 6 * Eco.cout(niveau) then
+						reserve = 1
+					end
+					break
+				end
+			end
+		end
+		while reserve == 0 and a.Pieces >= Eco.cout(niveau) do a.Pieces -= Eco.cout(niveau); niveau += 1 end
 		if mur % 50 == 49 then
 			print(`murs {mur + 1} : niveau {niveau}, {string.format("%.2f", coups / 50)} coups par mur`)
 			coups = 0
 		end
 	end
+	print("achats (objet, mur) : " .. table.concat(achats, ", "))
+	assert(#achats == #Obj.attaques - 1 + #Obj.gants, "un objet est hors de portée")
+end
+-- 3 bis. règles d'achat
+do
+	local a = { Pieces = 100, Attaques = "", Gants = "", Gant = "" }
+	assert(Obj.acheter("attaque", "Final", a) == nil and Obj.acheter("attaque", "Eclair", a) == nil)
+	assert(Obj.acheter("x", "Toupie", a) == nil and Obj.acheter("gant", 5, a) == nil and Obj.acheter("gant", "rien", a) == nil)
+	local r = Obj.acheter("attaque", "Toupie", a)
+	assert(r.Pieces == 40 and r.Attaques == "Eclair,Toupie")
+	a.Pieces = 1e4
+	r = Obj.acheter("gant", "cuir", a); assert(r.Gant == "cuir" and r.Gants == "cuir" and r.Pieces == 9200)
+	for k, v in r do a[k] = v end
+	r = Obj.acheter("gant", "cuir", a); assert(r.Gant == "" and r.Pieces == nil) -- on l'enlève, sans repayer
+	assert(math.abs(Obj.bonus("Eclair,Toupie", "cuir") - 1.1 * 1.25) < 1e-9)
+	assert(next(Obj.lire("gant", "triche,cuir")) == "cuir")
+	-- sans achat, toujours Éclair ; avec un palier vide, celui d'avant
+	local n, rang = Eco.palier(1, Obj.lire("attaque", "")); assert(n[1] == "Eclair" and #n == 1 and rang == 1)
+	n, rang = Eco.palier(1, Obj.lire("attaque", "Toupie,Pluie")); assert(#n == 2 and rang == 2)
+end
+-- 3 quater. le vrai script serveur : une partie, des coups, des achats
+do
+	local recus, evenements, impacts, heure = {}, {}, {}, 100
+	for _, n in { "DebutCharge", "Frappe", "Ameliorer", "Acheter", "Essai", "Impact" } do
+		evenements[n] = { OnServerEvent = { Connect = function(_, f) recus[n] = f end }, FireAllClients = function(_, d) table.insert(impacts, d) end }
+	end
+	local function avecAttributs(t)
+		local a = {}
+		t.SetAttribute = function(_, k, v) a[k] = v end
+		t.GetAttribute = function(_, k) return a[k] end
+		t.GetAttributeChangedSignal = signal
+		return t
+	end
+	local V = roblox.Vector3
+	local places = {}
+	for i = 1, Config.NB_EMPLACEMENTS do
+		places[tostring(i)] = avecAttributs({ Name = tostring(i), WaitForChild = function() return { Position = V.zero } end })
+	end
+	local lieu = { WaitForChild = function() return { FindFirstChild = function(_, n) return places[n] end } end, FindFirstChild = function() end }
+	local j = avecAttributs({ UserId = 7, Parent = place, CharacterAdded = signal() })
+	j.Character = { GetDescendants = function() return {} end, DescendantAdded = signal(), WaitForChild = function() return {} end, FindFirstChild = function() return { Position = V.zero } end }
+	local studio = true
+	local services = {
+		MarketplaceService = { PromptGamePassPurchaseFinished = signal() },
+		Players = { PlayerAdded = signal(), PlayerRemoving = signal(), GetPlayers = function() return { j } end },
+		PhysicsService = { RegisterCollisionGroup = function() end, CollisionGroupSetCollidable = function() end },
+		RunService = { IsStudio = function() return studio end },
+		ReplicatedStorage = { WaitForChild = function(_, n) return if n == "Evenements" then evenements else dossier("RS/" .. n) end },
+	}
+	local monde = setmetatable({
+		game = { GetService = function(_, n) return assert(services[n], n) end, BindToClose = function() end },
+		workspace = { WaitForChild = function() return lieu end, Carte = lieu },
+		script = { Parent = { Carte = "Carte", Sauvegarde = "Sauvegarde" } },
+		require = function(m)
+			if m == "Carte" then return { construire = function() end, position = function() end } end
+			if m == "Sauvegarde" then return {
+				charger = function(q) for k, v in { Pieces = 0, Niveau = 1, Murs = 0, MeilleurCombo = 0, Attaques = "Eclair", Gants = "", Gant = "" } do q:SetAttribute(k, v) end end,
+				enregistrer = function() end, oublier = function() end,
+			} end
+			return charger(m)
+		end,
+		os = { clock = function() return heure end },
+		task = { spawn = function(f, ...) if f and select("#", ...) > 0 then f(...) end end, wait = function() end },
+		Random = { new = function() return { NextNumber = function() return math.random() end, NextInteger = function(_, a, b) return math.random(a, b) end } end },
+		Instance = { new = function() return {} end },
+	}, { __index = env })
+	luau.load(fs.readFile("src/serveur/Serveur.server.luau"), { debugName = "Serveur", environment = monde })()
+	assert(j:GetAttribute("Emplacement") and j:GetAttribute("Pieces") == 0)
+	local function frapper(nom)
+		heure += 2; recus.DebutCharge(j); heure += 1; recus.Frappe(j, 1, nom)
+		return impacts[#impacts]
+	end
+	assert(frapper("Final").attaque == "Eclair", "attaque pas achetée") -- un tricheur la demande quand même
+	local nu = impacts[1].degats
+	recus.Acheter(j, "attaque", "Final"); assert(j:GetAttribute("Attaques") == "Eclair")
+	studio = false; recus.Essai(j); assert(j:GetAttribute("Pieces") < 1e5)
+	studio = true; recus.Essai(j); assert(j:GetAttribute("Pieces") >= 1e6)
+	recus.Acheter(j, "attaque", "Final"); recus.Acheter(j, "gant", "cuir"); recus.Acheter(j, nil, {}); recus.Ameliorer(j, 1)
+	assert(j:GetAttribute("Attaques") == "Eclair,Final" and j:GetAttribute("Gant") == "cuir" and j:GetAttribute("Niveau") == 2)
+	local d = frapper("Final")
+	assert(d.attaque == "Final" and d.degats > nu * 1.6, `{nu} puis {d.degats}`)
+	print("serveur :", nu, "dégâts sans rien, puis", d.degats, "avec Final, cuir et force 2")
+end
+-- 3 ter. sauvegarde : relue à l'identique, triche et données abîmées nettoyées, partie d'essai jamais écrite
+do
+	local donnees = {}
+	faux.DataStoreService = { GetDataStore = function() return {
+		GetAsync = function(_, k) return donnees[k] end,
+		UpdateAsync = function(_, k, f) donnees[k] = f(donnees[k]) end,
+	} end }
+	local Sauv = charger(dossier("src/serveur/Sauvegarde"))
+	local function joueur()
+		local t = {}
+		return { UserId = 1, SetAttribute = function(_, k, v) t[k] = v end, GetAttribute = function(_, k) return t[k] end }
+	end
+	local j = joueur(); Sauv.charger(j)
+	assert(j:GetAttribute("Attaques") == "Eclair" and j:GetAttribute("Gant") == "" and j:GetAttribute("Niveau") == 1)
+	j:SetAttribute("Gants", "cuir"); j:SetAttribute("Gant", "cuir"); j:SetAttribute("Pieces", 12); Sauv.enregistrer(j)
+	j = joueur(); Sauv.charger(j); assert(j:GetAttribute("Gant") == "cuir" and j:GetAttribute("Pieces") == 12)
+	j:SetAttribute("Essai", true); j:SetAttribute("Pieces", 1e9); Sauv.enregistrer(j); assert(donnees.joueur_1.Pieces == 12)
+	donnees.joueur_1 = { Pieces = 5, Gant = "or", Gants = "cuir,faux", Attaques = 3 }
+	j = joueur(); Sauv.charger(j); assert(j:GetAttribute("Gant") == "" and j:GetAttribute("Gants") == "cuir" and j:GetAttribute("Attaques") == "Eclair")
 end
 print("format", Eco.format(999), Eco.format(1530), Eco.format(2e6), Eco.format(100000), Eco.format(110))
 
@@ -176,7 +298,7 @@ do -- sons et mise en scène : une entrée par matière et par attaque
 	end
 end
 local UI = charger(dossier("src/client/Interface"))
-UI.mur(5, 10); UI.stats(20, 2, 3); UI.jauge(0.95); UI.jauge(nil); UI.consigne("x")
+UI.mur(5, 10); UI.stats(20, 2, 3, 1.2); UI.jauge(0.95); UI.jauge(nil); UI.consigne("x")
 local Eff = charger(dossier("src/client/Effets"))
 local V = roblox.Vector3
 Eff.lignes(1, 1); Eff.nuages(V.zero, V.new(0, 0, 1), 3, Config.COULEURS.papier, 1); Eff.etoile(V.zero, V.new(0, 0, 1), 1, Config.COULEURS.rouge)
@@ -189,17 +311,52 @@ do
 	p.Parent = place
 	local Spec = charger(dossier("src/client/Spectacle"))
 	for i, n in charger(dossier("src/partage/Attaques")).ordre do
-		Spec.jouer(p, n, roblox.CFrame.new(), function() return true end); Spec.contact(n, roblox.CFrame.new(), roblox.CFrame.new(), math.min(i, 3), true)
+		Spec.jouer(p, n, roblox.CFrame.new(), nil, function() return true end); Spec.contact(n, roblox.CFrame.new(), roblox.CFrame.new(), math.min(i, 3), true)
 		charger(dossier("src/client/Sons")).elan(n)
 	end
 end Eff.eclatPoing(roblox.Instance.new("Part"), 0.01); Eff.filmer(roblox.CFrame.new(), 1, {}, function() return nil end); Eff.finPrise()
+-- 5 ter. boutique et gants : tout se construit ; l'arbre des fenêtres est écrit pour l'aperçu
+do
+	local Gants = charger(dossier("src/client/Gants"))
+	local p = roblox.Instance.new("Model")
+	for _, c in { "Right", "Left" } do for _, m in { "Hand", "LowerArm" } do local q = roblox.Instance.new("Part"); q.Name = c .. m; q.Size = V.new(1, if m == "Hand" then 0.3 else 1.05, 1); q.Parent = p end end
+	for _, g in Obj.gants do
+		Gants.mettre(p, g.id)
+		assert(#p:FindFirstChild("Gants"):GetChildren() >= 10, g.id)
+	end
+	Gants.mettre(p, ""); assert(not p:FindFirstChild("Gants"))
+	for k, v in { Pieces = 9000, Niveau = 9, Murs = 48, Attaques = "Eclair,Toupie,Dragon", Gants = "bandes,cuir,dragon", Gant = "dragon" } do moi:SetAttribute(k, v) end
+	local B = charger(dossier("src/client/Boutique"))
+	UI.stats(9000, 48, 9, 1.5); UI.devantMur(true)
+	local function arbre(o)
+		local t = { classe = o.ClassName, nom = o.Name, enfants = {} }
+		local function v2(u) return { u.X.Scale, u.X.Offset, u.Y.Scale, u.Y.Offset } end
+		local function c3(c) return { c.R, c.G, c.B } end
+		if o:IsA("GuiObject") then
+			t.p, t.s, t.a, t.r, t.v, t.z = v2(o.Position), v2(o.Size), { o.AnchorPoint.X, o.AnchorPoint.Y }, o.Rotation, o.Visible, o.ZIndex
+			t.fond, t.ft = c3(o.BackgroundColor3), o.BackgroundTransparency
+		end
+		if o:IsA("TextLabel") or o:IsA("TextButton") then t.texte, t.c, t.tt, t.x, t.w = o.Text, c3(o.TextColor3), o.TextTransparency, o.TextXAlignment.Name, o.TextWrapped end
+		if o:IsA("UIStroke") then t.e, t.c = o.Thickness, c3(o.Color) end
+		if o:IsA("Camera") then t.cf, t.fov = { o.CFrame:GetComponents() }, o.FieldOfView end
+		if o:IsA("BasePart") then t.cf, t.taille, t.c, t.neon, t.forme = { o.CFrame:GetComponents() }, { o.Size.X, o.Size.Y, o.Size.Z }, c3(o.Color), o.Material.Name == "Neon", o.Shape.Name end
+		for _, e in o:GetChildren() do table.insert(t.enfants, arbre(e)) end
+		return t
+	end
+	local vues = {}
+	for _, page in { "Attaques", "Gants", "Force" } do
+		B.ouvrir(true, page); vues[page] = arbre(gui)
+	end
+	fs.writeFile("/tmp/boutique.json", serde.encode("json", vues))
+	B.ouvrir(false)
+end
 -- 5 bis. attaques : données complètes, noms des paliers, caméra jamais sous le sol ni dans le mur avant le coup
 do
 	local Att, Plans = charger(dossier("src/partage/Attaques")), charger(dossier("src/partage/Plans"))
 	for _, c in { 0, 0.44, 0.45, 0.89, 0.9, 1 } do
-		local noms, rang = Eco.palier(c)
+		local noms, rang = Eco.palier(c, Obj.lire("attaque", "Toupie,Dragon,Pluie,Meteore,Seisme,Final"))
 		assert(rang == (if c >= 0.9 then 3 elseif c >= 0.45 then 2 else 1))
-		for _, nom in noms do assert(Att.attaques[nom], nom) end
+		for _, nom in noms do assert(Att.attaques[nom] and Eco.rang(nom) == rang, nom) end
 	end
 	local plusProche = 0
 	for _, nom in Att.ordre do
@@ -225,7 +382,7 @@ fs.writeFile("/tmp/scene.json", serde.encode("json", sortie))
 print("TOUT EST BON")
 task.wait(2.6)
 
-UI.alerte("x"); UI.boutique(true); UI.devantMur(true); UI.stats(1e5, 2, 3)
+UI.alerte("x"); UI.devantMur(true); UI.stats(1e5, 2, 3, 1)
 do -- achat groupé : jamais plus que ce qu'on a
 	local n, prix = Eco.achat(1, 100, 10)
 	assert(n > 0 and prix <= 100 and prix + Eco.cout(1 + n) > 100)

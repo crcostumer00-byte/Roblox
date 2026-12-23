@@ -23,7 +23,7 @@ local COULEURS = {
 
 local Spectacle = {}
 
-type Contexte = { personnage: Model, sol: CFrame, couleur: Color3, vivant: () -> boolean }
+type Contexte = { personnage: Model, sol: CFrame, couleur: Color3, trainee: Color3, vivant: () -> boolean }
 
 local function main(c: Contexte, nom: string): BasePart?
 	local p = c.personnage:FindFirstChild(nom)
@@ -33,7 +33,7 @@ local function sillages(c: Contexte, noms: { string }, duree: number)
 	for _, nom in noms do
 		local p = main(c, nom)
 		if p then
-			Effets.sillage(p, c.couleur, duree)
+			Effets.sillage(p, c.trainee, duree)
 		end
 	end
 end
@@ -88,9 +88,9 @@ local DEROULE: { [string]: { any } } = {
 	},
 }
 
--- vivant() : faux si l'attaque a été interrompue.
-function Spectacle.jouer(personnage: Model, nom: string, sol: CFrame, vivant: () -> boolean)
-	local c: Contexte = { personnage = personnage, sol = sol, couleur = COULEURS[nom], vivant = vivant }
+-- vivant() : faux si l'attaque a été interrompue. trainee : couleur donnée par le gant.
+function Spectacle.jouer(personnage: Model, nom: string, sol: CFrame, trainee: Color3?, vivant: () -> boolean)
+	local c: Contexte = { personnage = personnage, sol = sol, couleur = COULEURS[nom], trainee = trainee or COULEURS[nom], vivant = vivant }
 	for _, etape in DEROULE[nom] do
 		task.delay(etape[1], function()
 			if vivant() and personnage.Parent then

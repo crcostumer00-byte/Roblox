@@ -3,10 +3,12 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Partage = ReplicatedStorage:WaitForChild("Partage")
 local Config = require(Partage.Config)
 local Economie = require(Partage.Economie)
+local Objets = require(Partage.Objets)
 local Carte = require(script.Parent.Carte)
 local Sauvegarde = require(script.Parent.Sauvegarde)
 
@@ -124,7 +126,7 @@ if comptoir then
 	ancre.WorldPosition = (comptoir * CFrame.new(0, 4.5, 2)).Position
 	local invite = Instance.new("ProximityPrompt")
 	invite.Name = "Boutique"
-	invite.ObjectText = "Bureau de change"
+	invite.ObjectText = "Boutique"
 	invite.ActionText = "Ouvrir"
 	invite.MaxActivationDistance = 12
 	invite.RequiresLineOfSight = false
@@ -210,7 +212,7 @@ Evenements.Frappe.OnServerEvent:Connect(function(joueur, charge, attaque)
 	end
 	charge = math.clamp(charge, 0, 1)
 	-- l'attaque n'est que visuelle, mais elle est montrée aux autres joueurs : seulement un nom permis
-	local permises = Economie.palier(charge)
+	local permises = Economie.palier(charge, Objets.lire("attaque", joueur:GetAttribute("Attaques")))
 	if not table.find(permises, attaque) then
 		attaque = permises[1]
 	end
@@ -233,7 +235,8 @@ Evenements.Frappe.OnServerEvent:Connect(function(joueur, charge, attaque)
 
 	local e = etat.emplacement
 	local matiere, pvMax = e:GetAttribute("Matiere"), e:GetAttribute("PVMax")
-	local degats = Economie.degats(joueur:GetAttribute("Niveau"), charge)
+	local bonusForce, bonusPieces = Objets.bonus(joueur:GetAttribute("Attaques"), joueur:GetAttribute("Gant"))
+	local degats = Economie.degats(joueur:GetAttribute("Niveau"), charge, bonusForce)
 	local pv = math.max(0, e:GetAttribute("PV") - degats)
 	local combo = if charge >= Config.SEUIL_COMBO then joueur:GetAttribute("Combo") + 1 else 0
 	joueur:SetAttribute("Combo", combo)
@@ -243,7 +246,7 @@ Evenements.Frappe.OnServerEvent:Connect(function(joueur, charge, attaque)
 
 	local casse, gain = pv <= 0, 0
 	if casse then
-		gain = Economie.gain(matiere, pvMax, combo)
+		gain = Economie.gain(matiere, pvMax, combo, bonusPieces)
 		etat.pretA = maintenant + Config.DELAI_SERVEUR
 	end
 	Evenements.Impact:FireAllClients({
@@ -279,6 +282,28 @@ Evenements.Ameliorer.OnServerEvent:Connect(function(joueur, combien)
 	if n > 0 then
 		joueur:SetAttribute("Pieces", pieces - prix)
 		joueur:SetAttribute("Niveau", niveau + n)
+	end
+end)
+
+-- Boutique : attaques et gants. Toutes les règles sont dans Objets.acheter.
+Evenements.Acheter.OnServerEvent:Connect(function(joueur, genre, id)
+	local avoir = {}
+	for _, c in { "Pieces", "Attaques", "Gants", "Gant" } do
+		avoir[c] = joueur:GetAttribute(c)
+		if avoir[c] == nil then
+			return -- sauvegarde pas encore chargée
+		end
+	end
+	for c, v in Objets.acheter(genre, id, avoir) or {} do
+		joueur:SetAttribute(c, v)
+	end
+end)
+
+-- Pièces de test, dans Studio seulement. La partie n'est alors plus sauvegardée.
+Evenements.Essai.OnServerEvent:Connect(function(joueur)
+	if RunService:IsStudio() and joueur:GetAttribute("Pieces") then
+		joueur:SetAttribute("Essai", true)
+		joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") + 1e6)
 	end
 end)
 

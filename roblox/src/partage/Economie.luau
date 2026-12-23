@@ -36,20 +36,37 @@ function Economie.estParfait(charge: number): boolean
 	return charge >= Config.SEUIL_PARFAIT
 end
 
--- Attaques permises pour cette charge, et leur rang (1 = légère, 3 = spéciale).
-function Economie.palier(charge: number): ({ string }, number)
-	local rang = 1
+-- Attaques permises pour cette charge parmi celles du joueur, et leur rang (1 = légère, 3 = spéciale).
+-- Sans attaque achetée à ce palier, on redescend au palier d'avant.
+function Economie.palier(charge: number, possedees: { [string]: boolean }): ({ string }, number)
+	local noms, rang = { Config.ATTAQUES[1].noms[1] }, 1
 	for i, p in Config.ATTAQUES do
-		if charge >= p.seuil then
-			rang = i
+		local ici = {}
+		for _, nom in p.noms do
+			if possedees[nom] then
+				table.insert(ici, nom)
+			end
+		end
+		if charge >= p.seuil and #ici > 0 then
+			noms, rang = ici, i
 		end
 	end
-	return Config.ATTAQUES[rang].noms, rang
+	return noms, rang
 end
 
-function Economie.degats(niveau: number, charge: number): number
+function Economie.rang(attaque: string): number
+	for i, p in Config.ATTAQUES do
+		if table.find(p.noms, attaque) then
+			return i
+		end
+	end
+	return 1
+end
+
+-- bonus : multiplicateur des attaques et du gant (Partage/Objets).
+function Economie.degats(niveau: number, charge: number, bonus: number): number
 	local mult = if Economie.estParfait(charge) then Config.MULT_PARFAIT else Config.MULT_MIN + Config.MULT_CHARGE * charge
-	return math.max(1, math.floor(Economie.force(niveau) * mult + 0.5))
+	return math.max(1, math.floor(Economie.force(niveau) * mult * bonus + 0.5))
 end
 
 function Economie.pvMur(idMatiere: string, murs: number): number
@@ -57,10 +74,10 @@ function Economie.pvMur(idMatiere: string, murs: number): number
 	return math.max(1, math.floor(Config.PV_BASE * m.pv * Config.PV_CROISSANCE ^ murs + 0.5))
 end
 
-function Economie.gain(idMatiere: string, pvMax: number, combo: number): number
+function Economie.gain(idMatiere: string, pvMax: number, combo: number, bonusPieces: number): number
 	local m = Matieres.parId[idMatiere]
 	local bonus = 1 + Config.BONUS_COMBO * math.min(combo, Config.COMBO_MAX_BONUS)
-	return math.max(1, math.floor(pvMax * Config.GAIN_PAR_PV * (m.valeur or 1) * bonus + 0.5))
+	return math.max(1, math.floor(pvMax * Config.GAIN_PAR_PV * (m.valeur or 1) * bonus * bonusPieces + 0.5))
 end
 
 -- Tire une matière débloquée, toujours différente de la précédente.

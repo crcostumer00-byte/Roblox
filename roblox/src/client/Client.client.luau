@@ -10,9 +10,12 @@ local Attaques = require(Partage.Attaques)
 local Config = require(Partage.Config)
 local Economie = require(Partage.Economie)
 local Matieres = require(Partage.Matieres)
+local Objets = require(Partage.Objets)
 local Casse = require(Partage.Casse)
+local Boutique = require(script.Parent.Boutique)
 local Decor = require(script.Parent.Decor)
 local Effets = require(script.Parent.Effets)
+local Gants = require(script.Parent.Gants)
 local Interface = require(script.Parent.Interface)
 local Mur = require(script.Parent.Mur)
 local Poing = require(script.Parent.Poing)
@@ -37,6 +40,8 @@ local maintenu = false
 local debutCharge = 0
 local numeroCoup = 0
 local tours = { 0, 0, 0 } -- attaque suivante de chaque palier
+local possedees = Objets.lire("attaque", nil)
+local nouvelle: string? = nil -- attaque tout juste achetée : jouée dès que la charge le permet
 local contours: { [Model]: Highlight } = {}
 
 ---------------------------------------------------------------- murs
@@ -168,7 +173,7 @@ local function contact(v: Vue, personnage: Model?, d)
 	local cestMoi = d.joueur == moi.UserId
 	local m = Matieres.parId[d.matiere]
 	local base = v.base
-	local _, rang = Economie.palier(d.charge)
+	local rang = Economie.rang(d.attaque)
 	local main = personnage and Poing.main(personnage, d.attaque)
 	local point = v.mur.matiere and v.mur:faceAvant(v.mur:local2d(if main then main.Position else (base * CFrame.new(0, 4.2, 0)).Position)) or base.Position
 	local recul = -base.LookVector -- vers le joueur
@@ -281,9 +286,12 @@ local function finirCharge()
 	local coup = numeroCoup
 	local charge = Economie.jauge(os.clock() - debutCharge)
 	recu = nil
-	local noms, rang = Economie.palier(charge)
+	local noms, rang = Economie.palier(charge, possedees)
 	tours[rang] = tours[rang] % #noms + 1
 	local nom = noms[tours[rang]]
+	if nouvelle and table.find(noms, nouvelle) then
+		nom, nouvelle = nouvelle, nil
+	end
 	local attaque = Attaques.attaques[nom]
 	local tContact = attaque.touches[#attaque.touches]
 	Evenements.Frappe:FireServer(charge, nom)
@@ -301,7 +309,7 @@ local function finirCharge()
 	local sol = v.base * CFrame.new(x, 0, v.mur.face + Config.DISTANCE_FRAPPE * echelle)
 	Effets.champ(0)
 	Sons.elan(nom)
-	Spectacle.jouer(personnage, nom, sol, function()
+	Spectacle.jouer(personnage, nom, sol, Gants.sillage(moi), function()
 		return coup == numeroCoup
 	end)
 	if rang > 1 then
@@ -384,7 +392,7 @@ Evenements.Impact.OnClientEvent:Connect(function(d)
 	end
 	local attaque = Attaques.attaques[d.attaque]
 	local x = v.base:PointToObjectSpace(personnage:GetPivot().Position).X
-	Spectacle.jouer(personnage, d.attaque, v.base * CFrame.new(x, 0, v.mur.face + Config.DISTANCE_FRAPPE), function()
+	Spectacle.jouer(personnage, d.attaque, v.base * CFrame.new(x, 0, v.mur.face + Config.DISTANCE_FRAPPE), Gants.sillage(joueur), function()
 		return true
 	end)
 	Poing.frapper(personnage, d.attaque, function(i)
@@ -400,6 +408,9 @@ end)
 
 ---------------------------------------------------------------- entrées
 local function appuyer()
+	if Boutique.ouverte() then
+		return
+	end
 	maintenu = true
 	commencerCharge()
 end
@@ -409,11 +420,27 @@ local function relacher()
 end
 Interface.surAppui = appuyer
 Interface.surRelache = relacher
-Interface.surAmelioration = function(combien: number?)
+local function ameliorer(combien: number?)
 	if (moi:GetAttribute("Pieces") or 0) >= Economie.cout(moi:GetAttribute("Niveau") or 1) then
 		Sons.jouer("achat", 1.2)
 		Evenements.Ameliorer:FireServer(combien or 1)
 	end
+end
+Interface.surAmelioration = ameliorer
+Interface.surBoutique = function()
+	Boutique.ouvrir(not Boutique.ouverte())
+end
+Boutique.surForce = ameliorer
+Boutique.surObjet = function(genre: string, id: string)
+	local avoir = { Pieces = moi:GetAttribute("Pieces") or 0, Attaques = moi:GetAttribute("Attaques") or "", Gants = moi:GetAttribute("Gants") or "", Gant = moi:GetAttribute("Gant") or "" }
+	local r = Objets.acheter(genre, id, avoir) -- même règle que le serveur, pour répondre tout de suite par un son
+	if r then
+		Sons.jouer("achat", if r.Pieces then 0.9 else 1.4)
+		Evenements.Acheter:FireServer(genre, id)
+	end
+end
+Boutique.surEssai = function()
+	Evenements.Essai:FireServer()
 end
 -- Bouton « mon mur » : du lobby à son emplacement en un clic.
 Interface.surMonMur = function()
@@ -424,7 +451,7 @@ Interface.surMonMur = function()
 end
 ProximityPromptService.PromptTriggered:Connect(function(invite)
 	if invite.Name == "Boutique" then
-		Interface.boutique(true)
+		Boutique.ouvrir(true)
 	end
 end)
 
@@ -438,7 +465,9 @@ UserInputService.InputBegan:Connect(function(i, traite)
 	if estFrappe(i) then
 		appuyer()
 	elseif i.KeyCode == Enum.KeyCode.R or i.KeyCode == Enum.KeyCode.ButtonY then
-		Interface.surAmelioration()
+		ameliorer()
+	elseif i.KeyCode == Enum.KeyCode.B or i.KeyCode == Enum.KeyCode.ButtonX then
+		Interface.surBoutique()
 	end
 end)
 UserInputService.InputEnded:Connect(function(i)
@@ -454,7 +483,7 @@ RunService.RenderStepped:Connect(function()
 		Interface.jauge(charge)
 		Poing.reglerCharge(moi.Character, charge)
 		Effets.lignes(charge * 0.45, 0.1)
-		local _, rang = Economie.palier(charge)
+		local _, rang = Economie.palier(charge, possedees)
 		Effets.aura(moi.Character:GetPivot().Position, charge, if rang == 3 then C.rouge elseif rang == 2 then C.jaune else C.papier)
 	elseif etat == "libre" and moi.Character and Effets.filme() then
 		-- bouger coupe la pose de fin
@@ -480,11 +509,25 @@ end)
 
 ---------------------------------------------------------------- démarrage
 local function majStats()
-	Interface.stats(moi:GetAttribute("Pieces") or 0, moi:GetAttribute("Murs") or 0, moi:GetAttribute("Niveau") or 1)
+	Interface.stats(moi:GetAttribute("Pieces") or 0, moi:GetAttribute("Murs") or 0, moi:GetAttribute("Niveau") or 1, (Objets.bonus(moi:GetAttribute("Attaques"), moi:GetAttribute("Gant"))))
+	Boutique.maj()
 end
-for _, a in { "Pieces", "Murs", "Niveau" } do
+for _, a in { "Pieces", "Murs", "Niveau", "Attaques", "Gants", "Gant" } do
 	moi:GetAttributeChangedSignal(a):Connect(majStats)
 end
+local function majAttaques()
+	local avant = possedees
+	possedees = Objets.lire("attaque", moi:GetAttribute("Attaques"))
+	for id in possedees do
+		if not avant[id] then
+			nouvelle = id
+		end
+	end
+end
+majAttaques()
+nouvelle = nil
+moi:GetAttributeChangedSignal("Attaques"):Connect(majAttaques)
+Gants.demarrer()
 moi:GetAttributeChangedSignal("Emplacement"):Connect(function()
 	local v = maVue()
 	if v then

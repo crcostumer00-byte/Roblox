@@ -17,6 +17,12 @@
         "Ameliorer": {
           "$className": "RemoteEvent"
         },
+        "Acheter": {
+          "$className": "RemoteEvent"
+        },
+        "Essai": {
+          "$className": "RemoteEvent"
+        },
         "Impact": {
           "$className": "RemoteEvent"
         }

@@ -41,7 +41,7 @@ return {
 	COUT_BASE = 14,
 	COUT_CROISSANCE = 1.185,
 	PV_BASE = 10,
-	PV_CROISSANCE = 1.03,
+	PV_CROISSANCE = 1.036,
 	GAIN_PAR_PV = 0.55,
 	BONUS_COMBO = 0.1, -- +10 % de pièces par coup de combo
 	COMBO_MAX_BONUS = 10,
