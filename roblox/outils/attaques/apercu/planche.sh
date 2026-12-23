@@ -1,0 +1,1 @@
+cd $(dirname $0); n=$1; N=${2:-24}; rm -f pl/${n}_*; W=480 node cap.cjs planche $n $N $3 $4 && ffmpeg -loglevel error -y -i pl/${n}_%03d.jpg -vf "scale=320:-1,drawtext=text='%{n}':fontcolor=yellow:box=1:boxcolor=black:fontsize=16,tile=6x$(( (N+5)/6 ))" -frames:v 1 pl/$n.jpg
