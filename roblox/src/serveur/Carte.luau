@@ -124,11 +124,18 @@ end
 local function habiller(p: MeshPart, nom: string, modele: string, couleur: Color3?)
 	local contour, lueur = nom:find("_Contour") ~= nil, nom:find("_Lueur") ~= nil
 	p.Name = nom
-	p.Anchored = true
 	p.CanCollide = false
 	p.CanTouch = false
 	p.CanQuery = false
 	p.CastShadow = not (contour or lueur or modele == "SolTerre" or modele:find("^Petales") ~= nil or modele:find("^Nuage") ~= nil or modele:find("^Fx_") ~= nil)
+	if contour or lueur then -- couleur unie : l'import ne la reprend pas (gris), et une texture vide la cacherait
+		p.TextureID = ""
+		for _, s in p:GetChildren() do
+			if s:IsA("SurfaceAppearance") then
+				s:Destroy()
+			end
+		end
+	end
 	p.Material = if lueur then Enum.Material.Neon else Enum.Material.SmoothPlastic
 	if contour then
 		p.Color = ENCRE
@@ -152,27 +159,45 @@ end
 
 -- Sort les maillages des kits et renvoie { [nom du modèle] = Model posé à l'origine }.
 local function fabriquerModeles(): ({ [string]: Model }, number)
-	local kits, vus = {}, {}
+	-- Un groupe par fichier importé, même si tout a été copié ou regroupé ailleurs.
+	local kits, vus, doubles, enveloppes = {}, {}, {}, {}
 	for _, lieu in { workspace, ReplicatedStorage, ServerStorage } do
 		for _, p in lieu:GetDescendants() do
 			local nom = p:IsA("MeshPart") and nomCatalogue(p)
-			if nom and not vus[nom] then
-				vus[nom] = true
+			if nom then
+				p.Anchored = true -- l'import laisse les morceaux libres : ils tomberaient
 				local kit = p
 				while kit.Parent ~= lieu do
 					kit = kit.Parent
 				end
-				local c = Catalogue[nom]
-				kits[kit] = kits[kit] or {}
-				table.insert(kits[kit], { piece = p, nom = nom, attendu = Vector3.new(c[8], c[9], c[10]) })
+				enveloppes[kit] = true
+				if vus[nom] then
+					table.insert(doubles, p)
+				else
+					vus[nom] = true
+					local c = Catalogue[nom]
+					kits[kit] = kits[kit] or {}
+					kits[kit][c.kit] = kits[kit][c.kit] or {}
+					table.insert(kits[kit][c.kit], { piece = p, nom = nom, attendu = Vector3.new(c[8], c[9], c[10]) })
+				end
 			end
 		end
 	end
+	for _, p in doubles do -- fichier importé deux fois
+		p:Destroy()
+	end
+	local groupes = {}
+	for _, parFichier in kits do
+		for fichier, morceaux in parFichier do
+			table.insert(groupes, { fichier = fichier, morceaux = morceaux })
+		end
+	end
 	local modeles, n = {}, 0
-	for kit, morceaux in kits do
+	for _, g in groupes do
+		local morceaux = g.morceaux
 		local echelle, sens, ecart = Carte.caler(morceaux)
 		if ecart > 1 then
-			warn(`[Carte] {kit.Name} : les morceaux ne sont pas à la place prévue (écart moyen {math.floor(ecart)} studs). Réimporte ce fichier avec les réglages par défaut.`)
+			warn(`[Carte] kit {g.fichier} : les morceaux ne sont pas à la place prévue (écart moyen {math.floor(ecart)} studs). Réimporte ce fichier avec les réglages par défaut.`)
 		end
 		for _, m in morceaux do
 			local c = Catalogue[m.nom]
@@ -192,7 +217,7 @@ local function fabriquerModeles(): ({ [string]: Model }, number)
 			n += 1
 		end
 	end
-	for kit in kits do
+	for kit in enveloppes do
 		if kit:IsA("Model") and not kit:FindFirstChildWhichIsA("BasePart", true) then
 			kit:Destroy() -- enveloppe vide laissée par l'import
 		end

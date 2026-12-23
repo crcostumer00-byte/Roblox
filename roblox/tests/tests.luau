@@ -191,12 +191,13 @@ end
 -- 6. le village : on simule un import Studio tourné d'un demi-tour et 3 fois trop grand
 local CF, V3 = roblox.CFrame, roblox.Vector3
 local Catalogue, Plan = charger(dossier("src/partage/Catalogue")), charger(dossier("src/partage/Plan"))
-local function importer(tour, echelle, cuit)
+local function importer(tour, echelle, cuit, melange)
 	local ws = roblox.Instance.new("Folder")
 	local c = roblox.Instance.new("Folder"); c.Name = "Carte"; c.Parent = ws
-	local kits = {}
+	local kits, doubles = {}, roblox.Instance.new("Model")
 	for nom, v in Catalogue do
-		local cle = if nom:find("_acier") or nom:find("_or") or v[1]:find("^Mur_") then "5_Murs" elseif v[1]:find("VIP") then "4_VIP" else "1_Decor"
+		-- melange : tout regroupé dans un seul modèle, chaque fichier décalé à sa façon
+		local cle = if melange then "Groupe" else tostring(v.kit)
 		if not kits[cle] then
 			kits[cle] = roblox.Instance.new("Model"); kits[cle].Name = cle; kits[cle].Parent = ws
 		end
@@ -204,22 +205,27 @@ local function importer(tour, echelle, cuit)
 		p.Name = if #nom % 2 == 0 then nom .. "_Node" else nom
 		p.Size = V3.new(v[5], v[6], v[7]) * echelle
 		local r = CF.Angles(0, tour, 0)
-		p.CFrame = CF.new(40, 7, -300) * r * CF.new(V3.new(v[8], v[9], v[10]) * echelle)
+		p.CFrame = CF.new(40 + v.kit * 90, 7, -300) * r * CF.new(V3.new(v[8], v[9], v[10]) * echelle)
 		if cuit then p.CFrame = CF.new(p.CFrame.Position) end -- rotation cuite dans le maillage
 		p.Parent = kits[cle]
+		if melange and v.kit == 3 then -- fichier importé deux fois
+			local q = p:Clone(); q.CFrame += V3.new(500, 0, 0); q.Name = p.Name; q.Parent = doubles
+		end
 	end
+	if melange then doubles.Parent = ws end
 	return ws
 end
 faux.CollectionService = { AddTag = function() end }
 faux.ServerStorage = roblox.Instance.new("Folder")
 faux.Lighting = { GetSunDirection = function() return V3.new(1, 0.3, 0) end, ClockTime = 16.3 }
-for _, cas in { { 0, 1, false }, { math.pi, 3, false }, { math.pi, 1, true }, { math.pi / 2, 0.28, false } } do
+for _, cas in { { 0, 1, false }, { math.pi, 3, false }, { math.pi, 1, true }, { math.pi / 2, 0.28, false }, { 0, 1, false, true } } do
 	local ws = importer(table.unpack(cas))
 	env.workspace, env.RESERVE = ws, reserve
 	reserve:ClearAllChildren()
 	cache["src/serveur/Carte"] = nil
 	local Carte = charger(dossier("src/serveur/Carte"))
 	Carte.construire()
+	assert(#ws:GetChildren() == 1, "restes d'import dans le jeu")
 	local decor = ws:FindFirstChild("Carte"):FindFirstChild("Decor")
 	local copies = decor:GetChildren()
 	assert(#copies == #Plan.objets, #copies .. " modèles posés sur " .. #Plan.objets)

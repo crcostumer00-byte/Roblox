@@ -78,7 +78,7 @@ def collisions():
     return R
 
 if __name__ == "__main__":
-    os.makedirs(SORTIE, exist_ok=True); cat = {}; g = lambda v: f"{round(v, 3):g}"; l3 = lambda t: ", ".join(g(v) for v in t); utiles = {p[0] for p in plan.P}
+    os.makedirs(SORTIE, exist_ok=True); cat = {}; rang = {}; g = lambda v: f"{round(v, 3):g}"; l3 = lambda t: ", ".join(g(v) for v in t); utiles = {p[0] for p in plan.P}
     for nom, dos in KITS:
         K = Kit()
         for f in sorted(glob.glob(f"sortie/{dos}/*.glb")):
@@ -86,11 +86,12 @@ if __name__ == "__main__":
             if n in SANS or n.startswith("PavillonVIP_"): continue
             ajouter_modele(K, n if dos != "murs" else "Mur_"+n, f, cat)
         if dos == "nature": ciel(K, cat)
+        for n in cat: rang.setdefault(n, int(nom[0]))
         glb.ecrire(os.path.join(SORTIE, nom+".glb"), K.j, K.B); print(nom, len(K.j["nodes"]), "maillages", round(len(K.B)/1e6, 1), "Mo")
     entete = "-- Fichier ecrit par modeles/kits.py. Ne pas modifier a la main.\n"
     with open("../src/partage/Catalogue.luau", "w") as f:
-        f.write(entete+"-- nom du maillage = { modele, centre dans le modele (3), taille (3), centre dans le kit (3), couleur (3, si sans image) }\nreturn {\n")
-        for n, (m, c, t, col, k) in cat.items(): f.write(f'\t["{n}"] = {{ "{m}", {l3(c)}, {l3(t)}, {l3(k)}{", "+l3(col) if col else ""} }},\n')
+        f.write(entete+"-- nom du maillage = { kit, modele, centre dans le modele (3), taille (3), centre dans le kit (3), couleur (3, si sans image) }\nreturn {\n")
+        for n, (m, c, t, col, k) in cat.items(): f.write(f'\t["{n}"] = {{ kit = {rang[n]}, "{m}", {l3(c)}, {l3(t)}, {l3(k)}{", "+l3(col) if col else ""} }},\n')
         f.write("}\n")
     with open("../src/partage/Plan.luau", "w") as f:
         f.write(entete+"-- objets : { modele, x, y, z, cap en degres, echelle } ; collisions : { x, y, z, largeur, hauteur, profondeur }\nreturn {\n\tobjets = {\n")
