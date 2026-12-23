@@ -1,4 +1,5 @@
 -- Script serveur : seul maître des murs, des dégâts et des pièces. Le client ne fait que demander.
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Partage = ReplicatedStorage:WaitForChild("Partage")
 local Config = require(Partage.Config)
 local Economie = require(Partage.Economie)
+local Carte = require(script.Parent.Carte)
 local Sauvegarde = require(script.Parent.Sauvegarde)
 
 local Evenements = ReplicatedStorage:WaitForChild("Evenements")
@@ -17,13 +19,19 @@ local function alea(): number
 end
 
 -- Les débris traversent les joueurs et les murs, mais rebondissent sur le sol.
-for _, groupe in { "Debris", "Joueurs", "Murs" } do
+for _, groupe in { "Debris", "Joueurs", "JoueursVIP", "Murs", "PorteVIP" } do
 	PhysicsService:RegisterCollisionGroup(groupe)
 end
 PhysicsService:CollisionGroupSetCollidable("Debris", "Debris", false)
 PhysicsService:CollisionGroupSetCollidable("Debris", "Joueurs", false)
 PhysicsService:CollisionGroupSetCollidable("Debris", "Murs", false)
 PhysicsService:CollisionGroupSetCollidable("Joueurs", "Joueurs", false)
+PhysicsService:CollisionGroupSetCollidable("Joueurs", "JoueursVIP", false)
+PhysicsService:CollisionGroupSetCollidable("JoueursVIP", "JoueursVIP", false)
+PhysicsService:CollisionGroupSetCollidable("JoueursVIP", "Debris", false)
+PhysicsService:CollisionGroupSetCollidable("JoueursVIP", "PorteVIP", false)
+
+Carte.construire()
 
 type Etat = { debut: number?, dernier: number, pretA: number, emplacement: Instance? }
 local etats: { [Player]: Etat } = {}
@@ -44,29 +52,83 @@ local function repere(emplacement: Instance): BasePart
 	return emplacement:WaitForChild("Repere") :: BasePart
 end
 
-local function placer(joueur: Player, personnage: Model)
-	local etat = etats[joueur]
-	if not (etat and etat.emplacement) then
-		return
-	end
-	task.wait() -- laisse Roblox finir sa propre mise en place
-	if personnage.Parent then
-		personnage:PivotTo(repere(etat.emplacement).CFrame * CFrame.new(0, 4, 16))
+-- Seuls les VIP traversent la porte invisible du pavillon.
+local function groupe(joueur: Player, p: Instance)
+	if p:IsA("BasePart") then
+		p.CollisionGroup = if joueur:GetAttribute("VIP") then "JoueursVIP" else "Joueurs"
 	end
 end
 
 local function preparerPersonnage(joueur: Player, personnage: Model)
-	local function groupe(p: Instance)
-		if p:IsA("BasePart") then
-			p.CollisionGroup = "Joueurs"
+	for _, p in personnage:GetDescendants() do
+		groupe(joueur, p)
+	end
+	personnage.DescendantAdded:Connect(function(p)
+		groupe(joueur, p)
+	end)
+	local h = personnage:WaitForChild("Humanoid", 10)
+	if h then
+		h.WalkSpeed = Config.VITESSE
+	end
+end
+
+local function donnerVIP(joueur: Player)
+	joueur:SetAttribute("VIP", true)
+	if joueur.Character then
+		for _, p in joueur.Character:GetDescendants() do
+			groupe(joueur, p)
 		end
 	end
-	for _, p in personnage:GetDescendants() do
-		groupe(p)
+end
+
+local function verifierVIP(joueur: Player)
+	if Config.PASS_VIP == 0 then
+		return donnerVIP(joueur)
 	end
-	personnage.DescendantAdded:Connect(groupe)
-	personnage:WaitForChild("HumanoidRootPart", 10)
-	placer(joueur, personnage)
+	local ok, possede = pcall(function()
+		return MarketplaceService:UserOwnsGamePassAsync(joueur.UserId, Config.PASS_VIP)
+	end)
+	if ok and possede then
+		donnerVIP(joueur)
+	end
+end
+
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(joueur, pass, achete)
+	if achete and pass == Config.PASS_VIP then
+		donnerVIP(joueur)
+	end
+end)
+
+-- Un joueur sans pass qui touche la porte voit la fenêtre d'achat (au plus une fois toutes les 8 secondes).
+local porte = workspace.Carte:FindFirstChild("PorteVIP", true)
+if porte then
+	local derniere: { [Player]: number } = {}
+	porte.Touched:Connect(function(p)
+		local joueur = p.Parent and Players:GetPlayerFromCharacter(p.Parent)
+		if joueur and not joueur:GetAttribute("VIP") and os.clock() - (derniere[joueur] or -8) >= 8 then
+			derniere[joueur] = os.clock()
+			MarketplaceService:PromptGamePassPurchase(joueur, Config.PASS_VIP)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(j)
+		derniere[j] = nil
+	end)
+end
+
+-- Comptoir de la boutique : la touche E ouvre le panneau (affiché par le client).
+local comptoir = Carte.position("Comptoir")
+if comptoir then
+	local ancre = Instance.new("Attachment")
+	ancre.Name = "Comptoir"
+	ancre.Parent = workspace.Terrain
+	ancre.WorldPosition = (comptoir * CFrame.new(0, 4.5, 2)).Position
+	local invite = Instance.new("ProximityPrompt")
+	invite.Name = "Boutique"
+	invite.ObjectText = "Bureau de change"
+	invite.ActionText = "Ouvrir"
+	invite.MaxActivationDistance = 12
+	invite.RequiresLineOfSight = false
+	invite.Parent = ancre
 end
 
 local function arrivee(joueur: Player)
@@ -82,6 +144,7 @@ local function arrivee(joueur: Player)
 		return
 	end
 	joueur:SetAttribute("Combo", 0)
+	task.spawn(verifierVIP, joueur)
 
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -201,15 +264,15 @@ Evenements.Frappe.OnServerEvent:Connect(function(joueur, charge)
 	end
 end)
 
-Evenements.Ameliorer.OnServerEvent:Connect(function(joueur)
+Evenements.Ameliorer.OnServerEvent:Connect(function(joueur, combien)
 	local niveau, pieces = joueur:GetAttribute("Niveau"), joueur:GetAttribute("Pieces")
 	if not (etats[joueur] and niveau and pieces) then
 		return
 	end
-	local cout = Economie.cout(niveau)
-	if pieces >= cout then
-		joueur:SetAttribute("Pieces", pieces - cout)
-		joueur:SetAttribute("Niveau", niveau + 1)
+	local n, prix = Economie.achat(niveau, pieces, if combien == 10 then 10 else 1)
+	if n > 0 then
+		joueur:SetAttribute("Pieces", pieces - prix)
+		joueur:SetAttribute("Niveau", niveau + n)
 	end
 end)
 

@@ -1,6 +1,7 @@
 -- Chef d'orchestre côté joueur : entrées, déroulé du coup, murs de tout le monde.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -8,6 +9,7 @@ local Partage = ReplicatedStorage:WaitForChild("Partage")
 local Config = require(Partage.Config)
 local Economie = require(Partage.Economie)
 local Matieres = require(Partage.Matieres)
+local Decor = require(script.Parent.Decor)
 local Effets = require(script.Parent.Effets)
 local Interface = require(script.Parent.Interface)
 local Mur = require(script.Parent.Mur)
@@ -15,7 +17,11 @@ local Poing = require(script.Parent.Poing)
 local Sons = require(script.Parent.Sons)
 
 local Evenements = ReplicatedStorage:WaitForChild("Evenements")
-local emplacements = workspace:WaitForChild("Carte"):WaitForChild("Emplacements")
+local carte = workspace:WaitForChild("Carte")
+while not carte:GetAttribute("Prete") do -- le serveur pose le village
+	carte:GetAttributeChangedSignal("Prete"):Wait()
+end
+local emplacements = carte:WaitForChild("Emplacements")
 local moi = Players.LocalPlayer
 local C = Config.COULEURS
 
@@ -116,7 +122,7 @@ end
 local function bloquer(personnage: Model, oui: boolean)
 	local h = personnage:FindFirstChildOfClass("Humanoid")
 	if h then
-		h.WalkSpeed = if oui then 0 else 16
+		h.WalkSpeed = if oui then 0 else Config.VITESSE
 		h.JumpHeight = if oui then 0 else 7.2
 		h.AutoRotate = not oui
 	end
@@ -325,12 +331,24 @@ local function relacher()
 end
 Interface.surAppui = appuyer
 Interface.surRelache = relacher
-Interface.surAmelioration = function()
+Interface.surAmelioration = function(combien: number?)
 	if (moi:GetAttribute("Pieces") or 0) >= Economie.cout(moi:GetAttribute("Niveau") or 1) then
 		Sons.jouer("achat", 1.2)
-		Evenements.Ameliorer:FireServer()
+		Evenements.Ameliorer:FireServer(combien or 1)
 	end
 end
+-- Bouton « mon mur » : du lobby à son emplacement en un clic.
+Interface.surMonMur = function()
+	local v, personnage = maVue(), moi.Character
+	if v and personnage and etat == "libre" then
+		personnage:PivotTo(v.base * CFrame.new(0, 4, 16))
+	end
+end
+ProximityPromptService.PromptTriggered:Connect(function(invite)
+	if invite.Name == "Boutique" then
+		Interface.boutique(true)
+	end
+end)
 
 local function estFrappe(i: InputObject): boolean
 	return i.UserInputType == Enum.UserInputType.MouseButton1 or i.KeyCode == Enum.KeyCode.F or i.KeyCode == Enum.KeyCode.ButtonR2
@@ -341,7 +359,7 @@ UserInputService.InputBegan:Connect(function(i, traite)
 	end
 	if estFrappe(i) then
 		appuyer()
-	elseif i.KeyCode == Enum.KeyCode.E or i.KeyCode == Enum.KeyCode.ButtonY then
+	elseif i.KeyCode == Enum.KeyCode.R or i.KeyCode == Enum.KeyCode.ButtonY then
 		Interface.surAmelioration()
 	end
 end)
@@ -386,7 +404,25 @@ moi:GetAttributeChangedSignal("Emplacement"):Connect(function()
 	end
 end)
 majStats()
-Interface.consigne(if UserInputService.TouchEnabled then "MAINTIENS LE BOUTON ROUGE" else "MAINTIENS LE CLIC (OU F) POUR CHARGER TON POING")
+local CONSIGNE = if UserInputService.TouchEnabled then "MAINTIENS LE BOUTON ROUGE" else "MAINTIENS LE CLIC (OU F) POUR CHARGER TON POING"
+Decor.demarrer()
+
+-- Barre du mur, consigne et bouton de frappe seulement devant son mur ; ailleurs, le bouton « mon mur ».
+task.spawn(function()
+	local avant = nil
+	while true do
+		local v, personnage = maVue(), moi.Character
+		local pres = v ~= nil and personnage ~= nil and (personnage:GetPivot().Position - v.base.Position).Magnitude < Config.PORTEE_APPROCHE
+		if pres ~= avant then
+			avant = pres
+			Interface.devantMur(pres)
+			if etat == "libre" then
+				Interface.consigne(if pres then CONSIGNE else "")
+			end
+		end
+		task.wait(0.25)
+	end
+end)
 
 for _, dossier in emplacements:GetChildren() do
 	creerVue(dossier)

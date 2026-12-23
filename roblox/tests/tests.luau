@@ -22,7 +22,18 @@ impl("Instance", { "Destroying", "Changed" })
 impl("GuiObject", { "InputBegan", "InputEnded" })
 impl("GuiButton", { "Activated" })
 roblox.implementMethod("Instance", "GetPropertyChangedSignal", signal)
-roblox.implementMethod("PVInstance", "PivotTo", function() end)
+-- vrais déplacements de modèles : le pivot est mémorisé, les pièces suivent
+local function pieces(m) local t = {} for _, p in m:GetDescendants() do if p:IsA("BasePart") then table.insert(t, p) end end return t end
+roblox.implementMethod("PVInstance", "PivotTo", function(m, cf)
+	if not m:IsA("Model") then m.CFrame = cf return end
+	for _, p in pieces(m) do p.CFrame = cf * p.CFrame end -- dans les tests, un modèle n'est posé qu'une fois depuis l'origine
+end)
+roblox.implementMethod("Model", "ScaleTo", function(m, e)
+	for _, p in pieces(m) do
+		p.Size = p.Size * e
+		p.CFrame = roblox.CFrame.new(p.CFrame.Position * e) * (p.CFrame - p.CFrame.Position)
+	end
+end)
 roblox.implementMethod("Sound", "Play", function() end)
 
 local place = roblox.Instance.new("Folder")
@@ -56,11 +67,15 @@ local function charger(d)
 	local c = d.chemin:gsub("^RS/Partage", "src/partage")
 	if cache[c] == nil then
 		env.script = dossier(c)
-		cache[c] = luau.load((fs.readFile(c .. ".luau"):gsub("ecran%.AbsoluteSize", "TAILLE_ECRAN"):gsub("d%.corps%.AssemblyMass", "1")), { debugName = c, environment = env })()
+		cache[c] = luau.load((fs.readFile(c .. ".luau"):gsub("ecran%.AbsoluteSize", "TAILLE_ECRAN"):gsub("%.Parent = ReplicatedStorage", ".Parent = RESERVE"):gsub("d%.corps%.AssemblyMass", "1")), { debugName = c, environment = env })()
 	end
 	return cache[c]
 end
-faux.ReplicatedStorage = dossier("RS")
+local reserve = roblox.Instance.new("Folder") -- ReplicatedStorage : les modules d'un côté, les vrais objets de l'autre
+faux.ReplicatedStorage = setmetatable({}, { __index = function(_, k)
+	if k == "WaitForChild" then return function(_, n) return dossier("RS/" .. n) end end
+	return function(_, ...) return reserve[k](reserve, ...) end
+end })
 local Enum2 = roblox.Enum
 env = {
 	game = { GetService = function(_, n) return assert(faux[n], n) end },
@@ -94,7 +109,7 @@ do
 	end
 end
 -- 2. la fracture couvre tout le mur
-for _ = 1, 100 do
+for _ = 1, 2000 do
 	local s = 0
 	for _, p in Frac.cellules(18, 12, roblox.Vector2.new(math.random(-7, 7), math.random(2, 9)), 25, alea) do s += Frac.aire(p) end
 	assert(math.abs(s - 216) < 0.5, "aire " .. s)
@@ -128,11 +143,12 @@ local function vider(m)
 	for _, p in m:GetDescendants() do
 		if p:IsA("BasePart") then
 			local c = { p.CFrame:GetComponents() }
-			table.insert(t, { cf = c, s = { p.Size.X, p.Size.Y, p.Size.Z }, c = { p.Color.R, p.Color.G, p.Color.B }, t = p.Transparency, f = if p.ClassName == "WedgePart" then "Wedge" else p.Shape.Name, n = p.Material == roblox.Enum.Material.Neon })
+			table.insert(t, { cf = c, s = { p.Size.X, p.Size.Y, p.Size.Z }, c = { p.Color.R, p.Color.G, p.Color.B }, t = p.Transparency, f = if p.ClassName == "WedgePart" then "Wedge" elseif p.ClassName == "MeshPart" then "Mesh" else p.Shape.Name, n = p.Material == roblox.Enum.Material.Neon })
 		end
 	end
 	return t
 end
+local function murs()
 for i, m in Mat.liste do
 	local mur = Mur.nouveau(roblox.CFrame.new(0, 0, 0))
 	mur:construire(m.id, i * 77)
@@ -142,8 +158,11 @@ for i, m in Mat.liste do
 	local casse = vider(d)
 	for _, p in casse do for _, v in p.cf do assert(v == v, "NaN " .. m.id) end end
 	print(m.id, #intact, "pièces ->", #casse, "débris")
+	assert(#intact > 0 and #casse > 10, "mur vide " .. m.id)
 	table.insert(sortie.murs, { id = m.id, intact = intact, casse = casse })
 end
+end
+murs()
 -- 5. modules visuels : chargement et chaque effet une fois
 charger(dossier("src/client/Poing")); charger(dossier("src/client/Sons")).jouer("choc")
 local UI = charger(dossier("src/client/Interface"))
@@ -161,3 +180,66 @@ sortie.carte = vider(carte)
 fs.writeFile("/tmp/scene.json", serde.encode("json", sortie))
 print("TOUT EST BON")
 task.wait(2.6)
+
+UI.boutique(true); UI.devantMur(true); UI.stats(1e5, 2, 3)
+do -- achat groupé : jamais plus que ce qu'on a
+	local n, prix = Eco.achat(1, 100, 10)
+	assert(n > 0 and prix <= 100 and prix + Eco.cout(1 + n) > 100)
+	assert(Eco.achat(1, 0, 10) == 0)
+end
+
+-- 6. le village : on simule un import Studio tourné d'un demi-tour et 3 fois trop grand
+local CF, V3 = roblox.CFrame, roblox.Vector3
+local Catalogue, Plan = charger(dossier("src/partage/Catalogue")), charger(dossier("src/partage/Plan"))
+local function importer(tour, echelle, cuit)
+	local ws = roblox.Instance.new("Folder")
+	local c = roblox.Instance.new("Folder"); c.Name = "Carte"; c.Parent = ws
+	local kits = {}
+	for nom, v in Catalogue do
+		local cle = if nom:find("_acier") or nom:find("_or") or v[1]:find("^Mur_") then "5_Murs" elseif v[1]:find("VIP") then "4_VIP" else "1_Decor"
+		if not kits[cle] then
+			kits[cle] = roblox.Instance.new("Model"); kits[cle].Name = cle; kits[cle].Parent = ws
+		end
+		local p = roblox.Instance.new("MeshPart")
+		p.Name = if #nom % 2 == 0 then nom .. "_Node" else nom
+		p.Size = V3.new(v[5], v[6], v[7]) * echelle
+		local r = CF.Angles(0, tour, 0)
+		p.CFrame = CF.new(40, 7, -300) * r * CF.new(V3.new(v[8], v[9], v[10]) * echelle)
+		if cuit then p.CFrame = CF.new(p.CFrame.Position) end -- rotation cuite dans le maillage
+		p.Parent = kits[cle]
+	end
+	return ws
+end
+faux.CollectionService = { AddTag = function() end }
+faux.ServerStorage = roblox.Instance.new("Folder")
+faux.Lighting = { GetSunDirection = function() return V3.new(1, 0.3, 0) end, ClockTime = 16.3 }
+for _, cas in { { 0, 1, false }, { math.pi, 3, false }, { math.pi, 1, true }, { math.pi / 2, 0.28, false } } do
+	local ws = importer(table.unpack(cas))
+	env.workspace, env.RESERVE = ws, reserve
+	reserve:ClearAllChildren()
+	cache["src/serveur/Carte"] = nil
+	local Carte = charger(dossier("src/serveur/Carte"))
+	Carte.construire()
+	local decor = ws:FindFirstChild("Carte"):FindFirstChild("Decor")
+	local copies = decor:GetChildren()
+	assert(#copies == #Plan.objets, #copies .. " modèles posés sur " .. #Plan.objets)
+	local pire, n = 0, 0
+	for i, o in Plan.objets do
+		local base = CF.new(o[2], o[3], o[4]) * CF.Angles(0, math.rad(o[5]), 0)
+		assert(copies[i].Name == o[1])
+		for _, p in copies[i]:GetChildren() do
+			local v = Catalogue[p.Name]
+			pire = math.max(pire, (p.CFrame.Position - base * (V3.new(v[2], v[3], v[4]) * o[6])).Magnitude, (p.Size - V3.new(v[5], v[6], v[7]) * o[6]).Magnitude)
+			local attendu = base.LookVector
+			if cas[3] then attendu = -attendu end
+			pire = math.max(pire, (p.CFrame.LookVector - attendu).Magnitude * 10)
+			n += 1
+		end
+	end
+	assert(pire < 0.1, "écart " .. pire)
+	print(`village : {n} morceaux bien placés (écart max {string.format("%.4f", pire)}), {#ws:FindFirstChild("Carte"):FindFirstChild("Collisions"):GetChildren()} collisions, {#reserve:FindFirstChild("Modeles"):GetChildren()} modèles en réserve`)
+end
+env.workspace = place
+print("murs modélisés :")
+murs()
+print("TOUT EST BON")

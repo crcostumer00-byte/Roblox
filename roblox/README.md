@@ -1,12 +1,22 @@
 # Poing Final (jeu Roblox)
 
-Un mur, un coup de poing. Chaque mur est d'une matière différente du précédent. Style manga.
+Un mur, un coup de poing. Chaque mur est d'une matière différente du précédent. Village japonais au coucher
+de soleil : place et grand arbre, rue du marché, bureau de change, pavillon VIP, 8 torii avec un mur à casser.
+
+## Installer le village dans Studio
+
+1. Ouvrir `dist/PoingFinal.rbxl`, puis File > Save to Roblox (les images importées appartiennent alors au bon jeu).
+2. File > Import : choisir les 5 fichiers `1_Decor` à `5_Murs` (.glb) et garder les réglages par défaut.
+3. Appuyer sur Play. Le serveur range les morceaux et pose le village. Un message `[Carte]` dans la sortie dit
+   s'il en manque.
 
 - `dist/PoingFinal.rbxl` : le jeu, à ouvrir avec Roblox Studio.
 - `src/partage/Config.luau` : tous les réglages. `src/partage/Matieres.luau` : les matières.
 - `src/serveur` : murs, dégâts, pièces, sauvegarde (le serveur décide de tout).
+- `src/serveur/Carte.luau` : pose le village. `src/partage/Plan.luau` et `Catalogue.luau` sont écrits par `modeles/kits.py`.
+- `modeles/` : scripts Blender. `plan.py` = où va chaque objet, `kits.py` = fichiers à importer, `assembler.py` = images de contrôle.
 - `src/client` : animations, casse des murs, effets, interface.
-- `outils/generer_carte.py` : construit le décor. `outils/convertir_animations.py` : convertit les animations.
+- `outils/generer_carte.py` : emplacements des murs et point d'arrivée. `outils/convertir_animations.py` : convertit les animations.
 
 Reconstruire : `python3 outils/generer_carte.py && rojo build -o dist/PoingFinal.rbxl`
 Tester hors Studio : `lune run tests/tests`
@@ -16,4 +26,4 @@ Tester hors Studio : `lune run tests/tests`
 - Animations `Punch_Cross` et `Punch_Jab` : Universal Animation Library (Standard), Quaternius, CC0 1.0,
   https://quaternius.com/packs/universalanimationlibrary.html (fichier repris du paquet npm `@v12-engine/assets`).
 - Sons : fichiers fournis avec Roblox (`rbxasset://sounds/`).
-- Décor, effets et interface : dessinés par le code, sans image externe.
+- Décor : modèles originaux faits dans Blender par script. Effets et interface : dessinés par le code.

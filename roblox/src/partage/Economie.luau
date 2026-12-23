@@ -12,6 +12,20 @@ function Economie.cout(niveau: number): number
 	return math.floor(Config.COUT_BASE * Config.COUT_CROISSANCE ^ (niveau - 1))
 end
 
+-- Combien de niveaux on peut acheter (au plus max) et à quel prix.
+function Economie.achat(niveau: number, pieces: number, max: number): (number, number)
+	local n, total = 0, 0
+	while n < max do
+		local c = Economie.cout(niveau + n)
+		if total + c > pieces then
+			break
+		end
+		total += c
+		n += 1
+	end
+	return n, total
+end
+
 -- Position de la jauge (aller-retour 0 -> 1 -> 0) après t secondes d'appui.
 function Economie.jauge(t: number): number
 	local x = (math.max(t, 0) / Config.DUREE_MONTEE) % 2

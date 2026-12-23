@@ -6,6 +6,7 @@ local Partage = ReplicatedStorage:WaitForChild("Partage")
 local Config = require(Partage.Config)
 local Matieres = require(Partage.Matieres)
 local Fracture = require(Partage.Fracture)
+local Catalogue = require(Partage.Catalogue)
 
 local L, H = Config.LARGEUR, Config.HAUTEUR
 local ENCRE = Config.COULEURS.encre
@@ -47,6 +48,12 @@ end
 local function varier(c: Color3, alea: () -> number, force: number): Color3
 	local h, s, v = c:ToHSV()
 	return Color3.fromHSV(h, s, math.clamp(v + (alea() - 0.5) * force, 0, 1))
+end
+
+-- Mur modélisé (importé par le kit 5_Murs), s'il est là.
+local function source(id: string): Instance?
+	local modeles = ReplicatedStorage:FindFirstChild("Modeles")
+	return modeles and modeles:FindFirstChild("Mur_" .. id)
 end
 
 -- Traits d'encre et détails qui rendent chaque matière reconnaissable. z < 0 = derrière, z > 0 = face au joueur.
@@ -132,9 +139,25 @@ function Mur:construire(idMatiere: string, graine: number)
 		return hasard:NextNumber()
 	end
 	self.matiere = m
+	local base = self.base
+	self.face = m.epaisseur / 2
+	local original = source(idMatiere)
+	if original then
+		local copie = original:Clone()
+		for _, p in copie:GetChildren() do
+			if p.Name:find("^Debris_") then
+				p:Destroy()
+			end
+		end
+		local c = Catalogue["Mur_" .. idMatiere]
+		self.face = math.min(c[4] + c[7] / 2, 1.4)
+		copie:PivotTo(base)
+		copie.Parent = dossier
+		self.modele = copie
+		return
+	end
 	local modele = Instance.new("Model")
 	modele.Name = "Mur_" .. idMatiere
-	local base = self.base
 	if m.mode == "tubes" then
 		local n = 14
 		for i = 1, n do
@@ -211,7 +234,7 @@ function Mur:local2d(point: Vector3): Vector2
 end
 
 function Mur:faceAvant(p: Vector2): Vector3
-	return (self.base * CFrame.new(p.X, p.Y, self.matiere.epaisseur / 2)).Position
+	return (self.base * CFrame.new(p.X, p.Y, self.face)).Position
 end
 
 -- Fissures à l'encre + petit recul. intensite de 0 à 1.
@@ -221,7 +244,7 @@ function Mur:fissurer(point: Vector3, intensite: number)
 		return
 	end
 	local impact = self:local2d(point)
-	local z = self.matiere.epaisseur / 2 + 0.08
+	local z = self.face + 0.08
 	local segments = Fracture.fissures(L, H, impact, 5 + math.floor(intensite * 5), 3 + intensite * 7, self.alea)
 	for _, s in segments do
 		local a, b, d = s[1], s[2], s[2] - s[1]
@@ -274,6 +297,28 @@ function Mur:decouper(parent: Instance, impact: Vector2)
 		end
 		if parts[1] then
 			ajouter(parts[1], centre, parts)
+		end
+	end
+
+	local original = source(m.id)
+	if original then -- débris modélisés : une grille un peu désordonnée de morceaux
+		local nx, ny = table.unpack(({ grains = { 9, 6 }, eclats = { 8, 5 }, feuilles = { 6, 4 }, briques = { 8, 6 } })[m.mode] or { 6, 4 })
+		local cx, cy = L / nx, H / ny
+		for i = 0, nx - 1 do
+			for j = 0, ny - 1 do
+				local modele = original:FindFirstChild(`Debris_{m.id}_{1 + math.floor(alea() * 5) % 5}`)
+				if modele then
+					local c = Vector2.new((i + 0.5 + (alea() - 0.5) * 0.4) * cx - L / 2, (j + 0.5 + (alea() - 0.5) * 0.4) * cy)
+					local p = modele:Clone()
+					p.Size = modele.Size * (math.max(cx, cy) * (0.95 + alea() * 0.5) / math.max(modele.Size.X, modele.Size.Y, modele.Size.Z))
+					p.CFrame = base * CFrame.new(c.X, c.Y, (alea() - 0.5) * 0.8) * CFrame.Angles((alea() - 0.5) * 0.8, (alea() - 0.5) * 0.8, alea() * math.pi * 2)
+					p.Parent = parent
+					ajouter(p, c, { p })
+				end
+			end
+		end
+		if debris[1] then
+			return debris
 		end
 	end
 
@@ -346,6 +391,9 @@ function Mur:casser(point: Vector3, puissance: number, gel: number)
 	local debris = self:decouper(modele, impact)
 	self:vider()
 	local h = contour(modele)
+	if source(m.id) then
+		h.OutlineTransparency = 1 -- les débris modélisés ont déjà leur trait
+	end
 	for _, d in debris do -- le mur se bombe pendant le gel
 		local ecart = d.centre - impact
 		local f = math.exp(-ecart.Magnitude / 5)

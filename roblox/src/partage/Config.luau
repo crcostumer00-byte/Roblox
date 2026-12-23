@@ -2,11 +2,16 @@
 return {
 	NB_EMPLACEMENTS = 8,
 
+	VITESSE = 24, -- marche, en studs par seconde (16 dans Roblox par défaut)
+
+	-- Salle VIP : numéro du game pass. Tant qu'il vaut 0, tout le monde entre (pratique pour tester).
+	PASS_VIP = 0,
+
 	-- Mur (studs)
 	LARGEUR = 18,
 	HAUTEUR = 12,
 	DISTANCE_FRAPPE = 3.4, -- entre la face du mur et le joueur
-	PORTEE_APPROCHE = 90, -- distance max pour foncer vers son mur
+	PORTEE_APPROCHE = 45, -- distance max pour foncer vers son mur
 	PORTEE_SERVEUR = 25, -- tolérance du serveur
 
 	-- Jauge
@@ -37,8 +42,8 @@ return {
 	SAUVEGARDE_AUTO = 90,
 
 	COULEURS = {
-		encre = Color3.fromRGB(18, 16, 20),
-		papier = Color3.fromRGB(250, 246, 234),
+		encre = Color3.fromRGB(26, 16, 30),
+		papier = Color3.fromRGB(255, 226, 184),
 		rouge = Color3.fromRGB(226, 38, 46),
 		jaune = Color3.fromRGB(255, 208, 52),
 	},

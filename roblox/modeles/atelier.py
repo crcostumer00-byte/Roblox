@@ -253,6 +253,7 @@ def importer(chemin):
 # ------------------------------------------------------------------ rendu de controle, proche de Roblox
 def rendu(chemin, cible=(0,0,5), distance=30, azimut=25, hauteur=12, focale=40, taille=(960, 640), sol=True, echantillons=24, perso=True, ciel=None, ambiance="couchant"):
     """azimut 0 = de face. perso=True pose un bonhomme gris de 5 studs pour l'echelle."""
+    if os.environ.get("SANSRENDU"): return
     s = bpy.context.scene; temp = []
     if BROUILLON: taille, echantillons = (taille[0]//2, taille[1]//2), 8
     for m in bpy.data.materials:   # Roblox cache les faces arriere : on fait pareil

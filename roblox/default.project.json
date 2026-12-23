@@ -3,49 +3,138 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "Partage": { "$path": "src/partage" },
+      "Partage": {
+        "$path": "src/partage"
+      },
       "Evenements": {
         "$className": "Folder",
-        "DebutCharge": { "$className": "RemoteEvent" },
-        "Frappe": { "$className": "RemoteEvent" },
-        "Ameliorer": { "$className": "RemoteEvent" },
-        "Impact": { "$className": "RemoteEvent" }
+        "DebutCharge": {
+          "$className": "RemoteEvent"
+        },
+        "Frappe": {
+          "$className": "RemoteEvent"
+        },
+        "Ameliorer": {
+          "$className": "RemoteEvent"
+        },
+        "Impact": {
+          "$className": "RemoteEvent"
+        }
       }
     },
-    "ServerScriptService": { "Serveur": { "$path": "src/serveur" } },
+    "ServerScriptService": {
+      "Serveur": {
+        "$path": "src/serveur"
+      }
+    },
     "StarterPlayer": {
       "$properties": {
         "GameSettingsAvatar": "R15",
         "CameraMaxZoomDistance": 40,
         "CharacterUseJumpPower": false,
-        "EnableMouseLockOption": false
+        "EnableMouseLockOption": false,
+        "CharacterWalkSpeed": 24
       },
-      "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": "src/client"
+        }
+      }
     },
     "Workspace": {
-      "$properties": { "StreamingEnabled": false, "Gravity": 150 },
-      "Carte": { "$path": "carte/Carte.model.json" }
+      "$properties": {
+        "StreamingEnabled": false,
+        "Gravity": 150
+      },
+      "Carte": {
+        "$path": "carte/Carte.model.json"
+      }
     },
     "Lighting": {
       "$properties": {
-        "Ambient": [0.62, 0.6, 0.66],
-        "OutdoorAmbient": [0.66, 0.64, 0.7],
+        "Ambient": [
+          0.5,
+          0.36,
+          0.46
+        ],
+        "OutdoorAmbient": [
+          0.58,
+          0.42,
+          0.54
+        ],
         "Brightness": 2.6,
-        "ClockTime": 14.5,
-        "GeographicLatitude": 28,
+        "ColorShift_Top": [
+          1,
+          0.62,
+          0.34
+        ],
+        "ColorShift_Bottom": [
+          0.45,
+          0.28,
+          0.45
+        ],
+        "ClockTime": 16.3,
+        "GeographicLatitude": 20,
         "GlobalShadows": true,
-        "ShadowSoftness": 0,
-        "EnvironmentDiffuseScale": 0.3,
-        "EnvironmentSpecularScale": 0.3,
+        "ShadowSoftness": 0.15,
+        "EnvironmentDiffuseScale": 0.25,
+        "EnvironmentSpecularScale": 0.2,
+        "ExposureCompensation": 0.1,
         "LightingStyle": "Realistic"
       },
       "Couleurs": {
         "$className": "ColorCorrectionEffect",
-        "$properties": { "Contrast": 0.12, "Saturation": 0.05, "Brightness": 0.0 }
+        "$properties": {
+          "Contrast": 0.08,
+          "Saturation": 0.12,
+          "Brightness": 0.0,
+          "TintColor": [
+            1,
+            0.94,
+            0.88
+          ]
+        }
+      },
+      "Halo": {
+        "$className": "BloomEffect",
+        "$properties": {
+          "Intensity": 0.45,
+          "Size": 28,
+          "Threshold": 1.7
+        }
+      },
+      "Rayons": {
+        "$className": "SunRaysEffect",
+        "$properties": {
+          "Intensity": 0.04,
+          "Spread": 0.6
+        }
       },
       "Air": {
         "$className": "Atmosphere",
-        "$properties": { "Density": 0.22, "Haze": 0.6, "Color": [1, 0.96, 0.9], "Decay": [1, 0.8, 0.72] }
+        "$properties": {
+          "Density": 0.2,
+          "Offset": 0,
+          "Haze": 1.2,
+          "Glare": 0,
+          "Color": [
+            0.94,
+            0.62,
+            0.56
+          ],
+          "Decay": [
+            0.56,
+            0.34,
+            0.52
+          ]
+        }
+      },
+      "Ciel": {
+        "$className": "Sky",
+        "$properties": {
+          "CelestialBodiesShown": false,
+          "StarCount": 0
+        }
       }
     }
   }

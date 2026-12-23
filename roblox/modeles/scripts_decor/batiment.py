@@ -79,7 +79,10 @@ def enseigne(p, m, c, w, h, texte, cote="f", fond="bcv", tint="encre", cadre="no
     q.append(A.profil("chapeau", [(-w/2-.5, h/2+.1), (w/2+.5, h/2+.1), (w/2+.3, h/2+.35), (0, h/2+.75), (-w/2-.3, h/2+.35)], .8, m["faite"], 0))
     n = len(texte); T = taille or min(w*.82, h/n*.86)
     for i, ch in enumerate(texte):
-        z = h/2-(i+.5)*h/n; q.append(kanji(ch, T, .44, m[tint], (0, 0, z), gras=.012, res=1))
+        z = h/2-(i+.5)*h/n
+        if cote == "f": q.append(kanji(ch, T, .44, m[tint], (0, 0, z), gras=.012, res=1)); continue
+        for tour_ in (0, pi):      # un texte par face, sinon il se lit a l'envers de l'autre cote
+            o = kanji(ch, T, .12, m[tint], (0, -.17, z), gras=.012, res=1); o.data.transform(Matrix.Rotation(tour_, 4, "Z")); q.append(o)
     R = Matrix.Translation(c) @ (Matrix.Rotation(-pi/2, 4, "Z") if cote == "l" else Matrix())
     for o in q: o.data.transform(R)
     p += q

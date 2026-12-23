@@ -27,7 +27,9 @@ function Fracture.cellules(L: number, H: number, impact: Vector2, n: number, ale
 		if i <= n * 0.45 then
 			local angle, r = alea() * math.pi * 2, 0.6 + alea() * math.min(L, H) * 0.33
 			p = impact + Vector2.new(math.cos(angle), math.sin(angle)) * r
-			p = Vector2.new(math.clamp(p.X, -L / 2 + 0.1, L / 2 - 0.1), math.clamp(p.Y, 0.1, H - 0.1))
+			-- marge tirée au sort : deux points ramenés dans le même coin ne doivent pas se superposer
+			local m = 0.1 + alea() * 0.4
+			p = Vector2.new(math.clamp(p.X, -L / 2 + m, L / 2 - m), math.clamp(p.Y, m, H - m))
 		else
 			p = Vector2.new((alea() - 0.5) * L, alea() * H)
 		end
