@@ -155,6 +155,14 @@ function Interface.boutique(ouverte: boolean)
 	panneau.Visible = ouverte
 end
 
+-- Message d'installation, visible seulement dans Studio.
+function Interface.alerte(message: string)
+	local f = case({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 104), Size = UDim2.fromOffset(620, 84), BackgroundColor3 = C.jaune, ZIndex = 9 }, racine)
+	redimensionnable(f)
+	texte({ Size = UDim2.new(1, -24, 1, -16), Position = UDim2.fromOffset(12, 8), Text = message, TextWrapped = true }, f)
+	ajuster()
+end
+
 function Interface.devantMur(oui: boolean)
 	haut.Visible = oui
 	bMur.Visible = not oui

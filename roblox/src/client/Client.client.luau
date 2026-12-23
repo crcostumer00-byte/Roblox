@@ -406,6 +406,9 @@ end)
 majStats()
 local CONSIGNE = if UserInputService.TouchEnabled then "MAINTIENS LE BOUTON ROUGE" else "MAINTIENS LE CLIC (OU F) POUR CHARGER TON POING"
 Decor.demarrer()
+if (carte:GetAttribute("Manquants") or 0) > 0 and RunService:IsStudio() then
+	Interface.alerte(`VILLAGE INCOMPLET : {carte:GetAttribute("Manquants")} MORCEAUX MANQUENT. ARRÊTE LE TEST, PUIS FILE > IMPORT ET CHOISIS LES 5 FICHIERS .GLB`)
+end
 
 -- Barre du mur, consigne et bouton de frappe seulement devant son mur ; ailleurs, le bouton « mon mur ».
 task.spawn(function()

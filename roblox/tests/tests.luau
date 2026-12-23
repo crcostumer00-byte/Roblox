@@ -181,7 +181,7 @@ fs.writeFile("/tmp/scene.json", serde.encode("json", sortie))
 print("TOUT EST BON")
 task.wait(2.6)
 
-UI.boutique(true); UI.devantMur(true); UI.stats(1e5, 2, 3)
+UI.alerte("x"); UI.boutique(true); UI.devantMur(true); UI.stats(1e5, 2, 3)
 do -- achat groupé : jamais plus que ce qu'on a
 	local n, prix = Eco.achat(1, 100, 10)
 	assert(n > 0 and prix <= 100 and prix + Eco.cout(1 + n) > 100)

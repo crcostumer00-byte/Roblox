@@ -270,6 +270,10 @@ function Carte.construire()
 	if n < attendus then
 		warn(`[Carte] {n} morceaux trouvés sur {attendus}. Importe les 5 fichiers du dossier kits (File > Import).`)
 	end
+	carte:SetAttribute("Manquants", attendus - n)
+	if not modeles.Ciel then -- le ciel peint est dans le kit 2_Nature ; sans lui, couchant de Roblox
+		Lighting.ClockTime = if Lighting.ClockTime > 12 then 17.8 else 6.2
+	end
 	local reserve = Instance.new("Folder") -- murs, débris et effets : copiés par les clients
 	reserve.Name = "Modeles"
 	if next(modeles) then
