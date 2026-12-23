@@ -46,12 +46,13 @@ local faux = {
 	UserInputService = { TouchEnabled = true },
 	GuiService = { ReducedMotionEnabled = false },
 	Lighting = roblox.Instance.new("Folder"),
+	ContentProvider = { PreloadAsync = function() end },
 	SoundService = roblox.Instance.new("Folder"),
 	TweenService = { Create = function(_, o, _, props)
 		for k in props do local _ = o[k] end -- la propriété existe ?
 		return { Play = function() end, Completed = signal() }
 	end },
-	RunService = { BindToRenderStep = function() end, PreSimulation = signal(), RenderStepped = signal() },
+	RunService = { BindToRenderStep = function() end, PreSimulation = signal(), Heartbeat = signal(), RenderStepped = signal() },
 }
 local cache = {}
 local env
@@ -67,7 +68,7 @@ local function charger(d)
 	local c = d.chemin:gsub("^RS/Partage", "src/partage")
 	if cache[c] == nil then
 		env.script = dossier(c)
-		cache[c] = luau.load((fs.readFile(c .. ".luau"):gsub("ecran%.AbsoluteSize", "TAILLE_ECRAN"):gsub("%.Parent = ReplicatedStorage", ".Parent = RESERVE"):gsub("d%.corps%.AssemblyMass", "1")), { debugName = c, environment = env })()
+		cache[c] = luau.load((fs.readFile(c .. ".luau"):gsub("ecran%.AbsoluteSize", "TAILLE_ECRAN"):gsub("%.Parent = ReplicatedStorage", ".Parent = RESERVE"):gsub("d%.corps%.AssemblyMass", "1"):gsub("workspace%.Gravity", "150")), { debugName = c, environment = env })()
 	end
 	return cache[c]
 end
@@ -88,7 +89,7 @@ env = {
 	Instance = roblox.Instance, Enum = Enum2,
 	TAILLE_ECRAN = roblox.Vector2.new(1280, 720), -- propriétés calculées par le moteur, absentes ici
 }
-for _, n in { "CFrame", "Color3", "Vector2", "Vector3", "UDim", "UDim2", "NumberSequence", "NumberSequenceKeypoint" } do
+for _, n in { "CFrame", "Color3", "Vector2", "Vector3", "UDim", "UDim2", "NumberSequence", "NumberSequenceKeypoint", "ColorSequence", "PhysicalProperties" } do
 	env[n] = roblox[n]
 end
 
@@ -164,14 +165,34 @@ end
 end
 murs()
 -- 5. modules visuels : chargement et chaque effet une fois
-charger(dossier("src/client/Poing")); charger(dossier("src/client/Sons")).jouer("choc")
+charger(dossier("src/client/Poing")); 
+do -- sons et mise en scène : une entrée par matière et par attaque
+	local Sons = charger(dossier("src/client/Sons"))
+	for _, m in Mat.liste do
+		for rang = 1, 3 do Sons.casse(m.id, rang) end
+		Sons.coup(m.id); Sons.retombee(m.id)
+		local r = charger(dossier("src/partage/Casse")).recettes[m.id]
+		assert(r and r.duree and r.grille[1] * r.grille[2] <= 72, m.id)
+	end
+end
 local UI = charger(dossier("src/client/Interface"))
 UI.mur("X", 5, 10); UI.stats(20, 2, 3); UI.combo(4); UI.jauge(0.95); UI.jauge(nil); UI.consigne("x")
 local Eff = charger(dossier("src/client/Effets"))
 local V = roblox.Vector3
 Eff.lignes(1, 1); Eff.nuages(V.zero, V.new(0, 0, 1), 3, Config.COULEURS.papier, 1); Eff.etoile(V.zero, V.new(0, 0, 1), 1, Config.COULEURS.rouge)
 Eff.trainee(V.zero, V.new(0, 0, 30)); Eff.contourPersonnage(place); Eff.imageImpact({ roblox.Instance.new("Highlight") }, 0.02, { Config.COULEURS.papier, Config.COULEURS.jaune })
-Eff.titre("X"); Eff.eclatPoing(roblox.Instance.new("Part"), 0.01); Eff.filmer(roblox.CFrame.new(), 1, {}, function() return nil end); Eff.finPrise()
+Eff.titre("X"); Eff.particules("gouttes", 5, roblox.CFrame.new(), Config.COULEURS.rouge); Eff.onde(roblox.CFrame.new(), 1, 4, Config.COULEURS.rouge, 0.01)
+Eff.sillage(roblox.Instance.new("Part"), Config.COULEURS.rouge, 0.01); Eff.solFendu(roblox.CFrame.new(), 8, Config.COULEURS.rouge); Eff.aura(V.zero, 1, Config.COULEURS.rouge)
+do
+	local p = roblox.Instance.new("Model")
+	for _, n in { "RightHand", "LeftHand", "RightFoot", "LeftFoot" } do local q = roblox.Instance.new("Part"); q.Name = n; q.Parent = p end
+	p.Parent = place
+	local Spec = charger(dossier("src/client/Spectacle"))
+	for i, n in charger(dossier("src/partage/Attaques")).ordre do
+		Spec.jouer(p, n, roblox.CFrame.new(), function() return true end); Spec.contact(n, roblox.CFrame.new(), roblox.CFrame.new(), math.min(i, 3), true)
+		charger(dossier("src/client/Sons")).elan(n)
+	end
+end Eff.eclatPoing(roblox.Instance.new("Part"), 0.01); Eff.filmer(roblox.CFrame.new(), 1, {}, function() return nil end); Eff.finPrise()
 if not pcall(Eff.degats, "12", V.zero, true) then print("(degats et onomatopee : à voir dans Studio, Attachment.WorldPosition)") end
 -- 5 bis. attaques : données complètes, noms des paliers, caméra jamais sous le sol ni dans le mur avant le coup
 do

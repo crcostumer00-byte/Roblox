@@ -6,6 +6,7 @@ local Partage = ReplicatedStorage:WaitForChild("Partage")
 local Config = require(Partage.Config)
 local Matieres = require(Partage.Matieres)
 local Fracture = require(Partage.Fracture)
+local Casse = require(Partage.Casse)
 local Catalogue = require(Partage.Catalogue)
 
 local L, H = Config.LARGEUR, Config.HAUTEUR
@@ -246,9 +247,10 @@ function Mur:fissurer(point: Vector3, intensite: number)
 	local impact = self:local2d(point)
 	local z = self.face + 0.08
 	local segments = Fracture.fissures(L, H, impact, 5 + math.floor(intensite * 5), 3 + intensite * 7, self.alea)
+	local couleur = Casse.recettes[self.matiere.id].onde or ENCRE
 	for _, s in segments do
 		local a, b, d = s[1], s[2], s[2] - s[1]
-		piece(modele, self.base * CFrame.new((a.X + b.X) / 2, (a.Y + b.Y) / 2, z) * CFrame.Angles(0, 0, math.atan2(d.Y, d.X)), Vector3.new(d.Magnitude + 0.08, s[3], 0.08), ENCRE, Enum.Material.SmoothPlastic)
+		piece(modele, self.base * CFrame.new((a.X + b.X) / 2, (a.Y + b.Y) / 2, z) * CFrame.Angles(0, 0, math.atan2(d.Y, d.X)), Vector3.new(d.Magnitude + 0.08, s[3], 0.08), couleur, Enum.Material.SmoothPlastic)
 	end
 	task.spawn(function()
 		for i = 6, 0, -1 do
@@ -302,19 +304,14 @@ function Mur:decouper(parent: Instance, impact: Vector2)
 
 	local original = source(m.id)
 	if original then -- débris modélisés : une grille un peu désordonnée de morceaux
-		local nx, ny = table.unpack(({ grains = { 9, 6 }, eclats = { 8, 5 }, feuilles = { 6, 4 }, briques = { 8, 6 } })[m.mode] or { 6, 4 })
-		local cx, cy = L / nx, H / ny
-		for i = 0, nx - 1 do
-			for j = 0, ny - 1 do
-				local modele = original:FindFirstChild(`Debris_{m.id}_{1 + math.floor(alea() * 5) % 5}`)
-				if modele then
-					local c = Vector2.new((i + 0.5 + (alea() - 0.5) * 0.4) * cx - L / 2, (j + 0.5 + (alea() - 0.5) * 0.4) * cy)
-					local p = modele:Clone()
-					p.Size = modele.Size * (math.max(cx, cy) * (0.95 + alea() * 0.5) / math.max(modele.Size.X, modele.Size.Y, modele.Size.Z))
-					p.CFrame = base * CFrame.new(c.X, c.Y, (alea() - 0.5) * 0.8) * CFrame.Angles((alea() - 0.5) * 0.8, (alea() - 0.5) * 0.8, alea() * math.pi * 2)
-					p.Parent = parent
-					ajouter(p, c, { p })
-				end
+		for _, q in Casse.morceaux(Casse.recettes[m.id], L, H, alea) do
+			local modele = original:FindFirstChild(`Debris_{m.id}_{q.modele}`)
+			if modele then
+				local p = modele:Clone()
+				p.Size = modele.Size * (q.longueur / math.max(modele.Size.X, modele.Size.Y, modele.Size.Z))
+				p.CFrame = base * CFrame.new(q.x, q.y, q.z) * CFrame.Angles(q.angles.X, q.angles.Y, q.angles.Z)
+				p.Parent = parent
+				ajouter(p, Vector2.new(q.x, q.y), { p })
 			end
 		end
 		if debris[1] then
@@ -378,14 +375,36 @@ function Mur:decouper(parent: Instance, impact: Vector2)
 	return debris
 end
 
--- Explosion du mur. gel = durée pendant laquelle les morceaux restent suspendus (arrêt sur image).
-function Mur:casser(point: Vector3, puissance: number, gel: number)
+-- Libère un morceau : il devient physique et part à sa vitesse.
+local function liberer(d, v: Vector3, tour: Vector3, recette)
+	for _, p in d.parts do
+		p.Anchored = false
+		p.CustomPhysicalProperties = PhysicalProperties.new(1, 0.6, recette.rebond, 1, 100)
+	end
+	if recette.flotte then -- le papier plane
+		local attache = Instance.new("Attachment")
+		attache.Parent = d.corps
+		local force = Instance.new("VectorForce")
+		force.Attachment0 = attache
+		force.RelativeTo = Enum.ActuatorRelativeTo.World
+		force.ApplyAtCenterOfMass = true
+		force.Force = Vector3.new(0, d.corps.AssemblyMass * workspace.Gravity * recette.flotte, 0)
+		force.Parent = d.corps
+	end
+	d.corps.AssemblyLinearVelocity = v
+	d.corps.AssemblyAngularVelocity = tour
+end
+
+-- Casse le mur. gel = durée pendant laquelle les morceaux restent suspendus (arrêt sur image).
+-- auSol(position, force) est appelé quand le gros des morceaux retombe.
+function Mur:casser(point: Vector3, puissance: number, gel: number, auSol: ((Vector3, number) -> ())?)
 	local m = self.matiere
 	if not m then
 		return
 	end
+	local recette = Casse.recettes[m.id]
 	local impact = self:local2d(point)
-	local base = self.base
+	local base, alea = self.base, self.alea
 	local modele = Instance.new("Model")
 	modele.Name = "Debris"
 	local debris = self:decouper(modele, impact)
@@ -401,38 +420,88 @@ function Mur:casser(point: Vector3, puissance: number, gel: number)
 		for _, p in d.parts do
 			p.CFrame = cf * p.CFrame
 		end
+		local delai, v, tour = Casse.lancer(recette, ecart.X, ecart.Y, puissance, alea)
+		d.delai, d.v, d.tour = delai, base:VectorToWorldSpace(v), tour
+	end
+	table.sort(debris, function(a, b)
+		return a.delai < b.delai
+	end)
+	local fissures = nil
+	if recette.onde then -- fissures lumineuses juste avant que tout parte
+		fissures = Instance.new("Folder")
+		for _, f in Fracture.fissures(L, H, impact, 11, 11, alea) do
+			local a, b, e = f[1], f[2], f[2] - f[1]
+			piece(fissures, base * CFrame.new((a.X + b.X) / 2, (a.Y + b.Y) / 2, self.face + 0.25) * CFrame.Angles(0, 0, math.atan2(e.Y, e.X)), Vector3.new(e.Magnitude + 0.1, f[3] + 0.05, 0.08), recette.onde, Enum.Material.Neon)
+		end
+		fissures.Parent = modele
 	end
 	modele.Parent = dossier
 
 	task.delay(gel, function()
-		local alea = self.alea
-		local leger = m.mode == "feuilles"
-		for _, d in debris do
-			local ecart = d.centre - impact
-			local f = math.exp(-ecart.Magnitude / 7)
-			local v = Vector3.new(
-				ecart.X * (2 + 4 * f) + (alea() - 0.5) * 14,
-				ecart.Y * (1.5 + 3 * f) + 6 + alea() * 16,
-				-(18 + 75 * f * (0.6 + alea() * 0.6))
-			) * puissance
-			for _, p in d.parts do
-				p.Anchored = false
-			end
-			if leger then -- le papier plane
-				local attache = Instance.new("Attachment")
-				attache.Parent = d.corps
-				local force = Instance.new("VectorForce")
-				force.Attachment0 = attache
-				force.RelativeTo = Enum.ActuatorRelativeTo.World
-				force.ApplyAtCenterOfMass = true
-				force.Force = Vector3.new(0, d.corps.AssemblyMass * workspace.Gravity * 0.82, 0)
-				force.Parent = d.corps
-				v *= 0.6
-			end
-			d.corps.AssemblyLinearVelocity = base:VectorToWorldSpace(v)
-			d.corps.AssemblyAngularVelocity = Vector3.new(alea() - 0.5, alea() - 0.5, alea() - 0.5) * 22 * puissance
+		local debut = os.clock()
+		if fissures then
+			task.delay(recette.attente, fissures.Destroy, fissures)
 		end
-		task.wait(1.9)
+		if auSol and recette.sol then
+			for i, t in { 0.6, 0.85, 1.15 } do
+				task.delay(t, auSol, (base * CFrame.new((alea() - 0.5) * L * 0.7, 0.4, -4 - i * 5)).Position, recette.sol)
+			end
+		end
+		local suspendus = {}
+		local i = 1
+		while i <= #debris or #suspendus > 0 do
+			local t = os.clock() - debut
+			while i <= #debris and debris[i].delai <= t do
+				local d = debris[i]
+				i += 1
+				if recette.suspens then
+					d.origines = {}
+					for k, p in d.parts do
+						d.origines[k] = p.CFrame
+					end
+					table.insert(suspendus, d)
+				else
+					liberer(d, d.v, d.tour, recette)
+				end
+			end
+			-- temps suspendu : les morceaux s'écartent doucement en tournant, puis partent d'un coup
+			for k = #suspendus, 1, -1 do
+				local d = suspendus[k]
+				local u = t - d.delai
+				if u >= recette.suspens then
+					table.remove(suspendus, k)
+					liberer(d, d.v, d.tour, recette)
+				else
+					local e = 1 - math.exp(-u * 7)
+					local centre = d.origines[1].Position
+					local cf = CFrame.new(centre + d.v * 0.05 * e) * CFrame.Angles(d.tour.X * 0.03 * u, d.tour.Y * 0.03 * u, 0) * CFrame.new(-centre)
+					for n, p in d.parts do
+						p.CFrame = cf * d.origines[n]
+					end
+				end
+			end
+			task.wait()
+		end
+		if recette.eclate then -- les gros blocs se brisent à leur tour
+			task.wait(recette.eclate)
+			for _, d in table.clone(debris) do
+				local c = d.corps
+				for _ = 1, 2 do
+					local p = c:Clone()
+					p:ClearAllChildren()
+					p.Size = c.Size * (0.4 + alea() * 0.2)
+					p.CFrame = c.CFrame * CFrame.new((alea() - 0.5) * c.Size.X, (alea() - 0.5) * c.Size.Y, 0)
+					p.Parent = modele
+					p.AssemblyLinearVelocity = c.AssemblyLinearVelocity + Vector3.new(alea() - 0.5, alea() * 0.7, alea() - 0.5) * 34
+					p.AssemblyAngularVelocity = Vector3.new(alea() - 0.5, alea() - 0.5, alea() - 0.5) * 40
+					table.insert(debris, { corps = p, parts = { p } })
+				end
+				if #d.parts == 1 then
+					c.Size *= 0.6
+				end
+			end
+		end
+		task.wait(math.max(0, recette.duree - (os.clock() - debut)))
 		h.Enabled = false
 		for etape = 1, 8 do
 			for _, d in debris do

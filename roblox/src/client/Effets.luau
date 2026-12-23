@@ -8,6 +8,8 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Partage").Config)
+local Casse = require(ReplicatedStorage:WaitForChild("Partage").Casse)
+local Fracture = require(ReplicatedStorage:WaitForChild("Partage").Fracture)
 local Plans = require(ReplicatedStorage:WaitForChild("Partage").Plans)
 local C = Config.COULEURS
 
@@ -378,6 +380,160 @@ function Effets.trainee(depuis: Vector3, vers: Vector3)
 		p.Parent = dossier
 		TweenService:Create(p, TweenInfo.new(0.28), { Transparency = 1, Size = Vector3.new(0.02, 0.02, d.Magnitude * 0.6) }):Play()
 		task.delay(0.3, p.Destroy, p)
+	end
+end
+
+---------------------------------------------------------------- petits éclats, traînées, ondes de choc
+local function bloc(taille: Vector3, cf: CFrame, couleur: Color3, brille: boolean?): Part
+	local p = Instance.new("Part")
+	p.Size, p.CFrame, p.Color = taille, cf, couleur
+	p.Material = if brille then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+	p.Parent = dossier
+	return p
+end
+
+local eclats = {} -- tous les petits éclats en vol, déplacés ensemble à chaque image
+local MAX_ECLATS = 420
+
+-- repere : point d'impact, +z vers le joueur. genre : voir Partage/Casse.
+function Effets.particules(nom: string, nombre: number, repere: CFrame, couleur: Color3)
+	local genre = Casse.genres[nom]
+	for _ = 1, math.min(nombre, MAX_ECLATS - #eclats) do
+		local teinte = (genre.couleur or couleur):Lerp(if math.random() < 0.5 then C.papier else C.encre, math.random() * 0.28)
+		local p = bloc(genre.taille * (0.7 + math.random() * 0.7), repere, teinte, genre.brille)
+		if genre.boule then
+			p.Shape = Enum.PartType.Ball
+			p.Size = Vector3.one * p.Size.X
+		end
+		table.insert(eclats, {
+			p = p, genre = genre, repere = repere, v = Casse.gerbe(genre, math.random), taille = p.Size,
+			debut = os.clock(), duree = genre.duree * (0.7 + math.random() * 0.5), tour = Vector3.new(math.random(), math.random(), math.random()) * 18,
+		})
+	end
+end
+
+RunService.Heartbeat:Connect(function()
+	local maintenant = os.clock()
+	for i = #eclats, 1, -1 do
+		local e = eclats[i]
+		local t = maintenant - e.debut
+		if t >= e.duree then
+			e.p:Destroy()
+			eclats[i] = eclats[#eclats]
+			eclats[#eclats] = nil
+			continue
+		end
+		local position = e.repere * Casse.vol(e.genre, e.v, t)
+		if e.genre.file then
+			e.p.CFrame = CFrame.lookAt(position, e.repere * Casse.vol(e.genre, e.v, t + 0.02))
+		else
+			e.p.CFrame = CFrame.new(position) * CFrame.Angles(e.tour.X * t, e.tour.Y * t, e.tour.Z * t)
+		end
+		local reste = 1 - t / e.duree
+		if reste < 0.4 then
+			e.p.Size = e.taille * (reste / 0.4)
+		end
+	end
+end)
+
+-- Anneau de choc plat qui s'élargit (ou se referme si depart > arrivee). cf : l'axe Z traverse l'anneau.
+function Effets.onde(cf: CFrame, depart: number, arrivee: number, couleur: Color3, duree: number)
+	local ancre = bloc(Vector3.one * 0.05, cf, couleur)
+	ancre.Transparency = 1
+	local a = Instance.new("CylinderHandleAdornment")
+	a.Adornee = ancre
+	a.Color3 = couleur
+	a.Height = 0.1
+	a.Radius = depart
+	a.InnerRadius = depart * 0.72
+	a.Transparency = 0.1
+	a.Parent = ancre
+	TweenService:Create(a, TweenInfo.new(duree, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Radius = arrivee, InnerRadius = arrivee * 0.97, Transparency = 1 }):Play()
+	task.delay(duree, ancre.Destroy, ancre)
+end
+
+-- Ruban de couleur derrière une main ou un pied.
+function Effets.sillage(membre: BasePart, couleur: Color3, duree: number)
+	local h, b = Instance.new("Attachment"), Instance.new("Attachment")
+	h.Position, b.Position = Vector3.new(0, 0.5, 0), Vector3.new(0, -0.5, 0)
+	local t = Instance.new("Trail")
+	t.Attachment0, t.Attachment1 = h, b
+	t.Color = ColorSequence.new(Color3.new(1, 1, 1), couleur)
+	t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(1, 1) })
+	t.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) })
+	t.Lifetime = 0.2
+	t.LightEmission = 0.8
+	t.LightInfluence = 0
+	t.FaceCamera = true
+	h.Parent, b.Parent, t.Parent = membre, membre, membre
+	task.delay(duree, function()
+		t.Enabled = false
+		task.wait(0.25)
+		t:Destroy()
+		h:Destroy()
+		b:Destroy()
+	end)
+end
+
+-- Silhouettes de couleur laissées derrière le personnage pendant un mouvement rapide.
+function Effets.remanence(personnage: Model, couleur: Color3, duree: number, images: number)
+	task.spawn(function()
+		for i = 1, images do
+			for _, p in personnage:GetChildren() do
+				if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" and p.Transparency < 1 then
+					local f = bloc(p.Size * 0.9, p.CFrame, couleur, true)
+					f.Transparency = 0.45
+					TweenService:Create(f, TweenInfo.new(0.22), { Transparency = 1 }):Play()
+					task.delay(0.23, f.Destroy, f)
+				end
+			end
+			if i < images then
+				task.wait(duree / images)
+			end
+		end
+	end)
+end
+
+-- Sol qui se fend entre deux points, avec des pierres soulevées de chaque côté.
+function Effets.solFendu(cf: CFrame, rayon: number, couleur: Color3)
+	local m = Instance.new("Folder")
+	for _, s in Fracture.fissures(rayon * 2, rayon * 2, Vector2.new(0, rayon), 9, rayon, math.random) do
+		local a, b, d = s[1], s[2], s[2] - s[1]
+		local p = bloc(Vector3.new(d.Magnitude + 0.1, 0.06, s[3] * 1.6), cf * CFrame.new((a.X + b.X) / 2, 0.08, (a.Y + b.Y) / 2 - rayon) * CFrame.Angles(0, -math.atan2(d.Y, d.X), 0), C.encre)
+		p.Parent = m
+	end
+	for i = 1, 20 do
+		local a, r = i / 20 * math.pi * 2 + math.random() * 0.4, rayon * (0.55 + math.random() * 0.45)
+		if math.cos(a) > -0.2 and math.sin(a) > -0.75 then
+			continue -- côté de la caméra : on laisse la vue libre
+		end
+		local taille = Vector3.new(1 + math.random() * 1.2, 0.8 + math.random() * 1.6, 1 + math.random())
+		local pose = cf * CFrame.new(math.cos(a) * r, 0, math.sin(a) * r) * CFrame.Angles(math.random() - 0.5, a, 0.5 + math.random() * 0.4)
+		local p = bloc(taille, pose * CFrame.new(0, -taille.Y, 0), couleur:Lerp(C.encre, math.random() * 0.3))
+		p.Parent = m
+		TweenService:Create(p, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { CFrame = pose * CFrame.new(0, taille.Y * 0.15, 0) }):Play()
+		task.delay(1.1, function()
+			TweenService:Create(p, TweenInfo.new(0.3), { CFrame = pose * CFrame.new(0, -taille.Y, 0) }):Play()
+		end)
+	end
+	m.Parent = dossier
+	task.delay(1.45, m.Destroy, m)
+end
+
+-- Aura de charge : flammèches qui montent autour du corps. intensite de 0 à 1.
+local derniereFlamme = 0
+function Effets.aura(position: Vector3, intensite: number, couleur: Color3)
+	if intensite < 0.15 or os.clock() - derniereFlamme < 0.05 then
+		return
+	end
+	derniereFlamme = os.clock()
+	for _ = 1, 1 + math.floor(intensite * 3) do
+		local a, r = math.random() * math.pi * 2, 1.6 + math.random() * 1.2
+		local base = position + Vector3.new(math.cos(a) * r, -2.6 + math.random() * 1.5, math.sin(a) * r)
+		local p = bloc(Vector3.new(0.12, 0.8 + intensite * 1.4, 0.12), CFrame.new(base), couleur, true)
+		TweenService:Create(p, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = CFrame.new(base + Vector3.new(0, 3 + intensite * 4, 0)), Size = Vector3.new(0.02, 0.4, 0.02) }):Play()
+		task.delay(0.36, p.Destroy, p)
 	end
 end
 

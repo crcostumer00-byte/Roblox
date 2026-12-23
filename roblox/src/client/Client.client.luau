@@ -10,12 +10,14 @@ local Attaques = require(Partage.Attaques)
 local Config = require(Partage.Config)
 local Economie = require(Partage.Economie)
 local Matieres = require(Partage.Matieres)
+local Casse = require(Partage.Casse)
 local Decor = require(script.Parent.Decor)
 local Effets = require(script.Parent.Effets)
 local Interface = require(script.Parent.Interface)
 local Mur = require(script.Parent.Mur)
 local Poing = require(script.Parent.Poing)
 local Sons = require(script.Parent.Sons)
+local Spectacle = require(script.Parent.Spectacle)
 
 local Evenements = ReplicatedStorage:WaitForChild("Evenements")
 local carte = workspace:WaitForChild("Carte")
@@ -137,6 +139,8 @@ local function liberer()
 	end
 end
 
+-- Poussière, fumée et brume : mêmes boules dessinées, autre couleur
+local NUAGES = { fumee = Color3.fromRGB(74, 58, 82), brume = Color3.fromRGB(224, 246, 255) }
 -- Couleurs des images d'impact
 local BLANC = Color3.new(1, 1, 1)
 local TEINTES = { { BLANC }, { BLANC, BLANC }, { BLANC, C.jaune, C.rouge } }
@@ -156,6 +160,7 @@ local function toucheLegere(v: Vue, personnage: Model, i: number, cestMoi: boole
 		Effets.secouer(0.25)
 	end
 	Sons.jouer("choc", 1.3 + math.random() * 0.3, 0.5)
+	Effets.onde(CFrame.lookAt(point, point + v.base.LookVector) * CFrame.new(0, 0, 0.3), 0.3, 2.6, C.jaune, 0.2)
 end
 
 -- Contact : tout ce qu'on voit et entend. d = données envoyées par le serveur.
@@ -176,10 +181,27 @@ local function contact(v: Vue, personnage: Model?, d)
 	Effets.etoile(point + recul * 0.3, recul, 0.8 + force * 1.2, if d.parfait then C.jaune else C.rouge)
 	local place = point + recul * 2 + Vector3.new(math.random(-4, 4), 4 + math.random() * 2, 0)
 
+	local face = CFrame.lookAt(point, point + base.LookVector) -- +z vers le joueur
+	local sol = base * CFrame.new(base:PointToObjectSpace(point).X, 0, v.mur.face + Config.DISTANCE_FRAPPE)
+	Spectacle.contact(d.attaque, face, sol, rang, d.casse)
 	if d.casse then
-		local debris = v.mur:casser(point, 0.75 + force * 0.6, gel)
+		local debris = v.mur:casser(point, 0.75 + force * 0.6, gel, function(position, lourd)
+			Effets.nuages(position, Vector3.zero, 3, m.couleur:Lerp(C.papier, 0.4), 0.7 + lourd * 0.35)
+			if cestMoi then
+				Effets.secouer(lourd * 0.28)
+			end
+			Sons.retombee(m.id)
+		end)
+		task.delay(gel, function()
+			for _, q in Casse.recettes[m.id].particules do
+				if Casse.genres[q[1]] then
+					Effets.particules(q[1], q[2], face, m.lueur or m.couleur)
+				else
+					Effets.nuages(point, recul * -9, math.ceil(q[2] / 3), NUAGES[q[1]] or m.couleur:Lerp(C.papier, 0.35), 1.1) -- derrière le mur : la caméra voit le poing
+				end
+			end
+		end)
 		Effets.onomatopee(m.onomatopee, m.kana, place, if d.parfait then C.jaune else C.rouge, 1 + force * 0.4)
-		task.delay(gel, Effets.nuages, point, base.LookVector * 10, 9, m.couleur, 1.3)
 		if cestMoi then
 			local h = {}
 			if personnage and contours[personnage] then
@@ -198,8 +220,7 @@ local function contact(v: Vue, personnage: Model?, d)
 				Effets.champ(0)
 			end)
 		end
-		Sons.jouer("grave", 0.8 + math.random() * 0.2)
-		Sons.jouer("choc", 0.7)
+		Sons.casse(m.id, rang)
 	else
 		v.mur:fissurer(point, math.clamp(1 - d.pv / d.pvMax, 0.15, 1))
 		Effets.nuages(point, recul * 3, 4, m.couleur, 0.6)
@@ -207,7 +228,7 @@ local function contact(v: Vue, personnage: Model?, d)
 			Effets.secouer(0.4 + force * 0.6)
 			Effets.champ(0)
 		end
-		Sons.jouer("choc", 1 + math.random() * 0.2)
+		Sons.coup(m.id)
 	end
 
 	if cestMoi then
@@ -231,7 +252,7 @@ function commencerCharge()
 		return
 	end
 	-- fonce devant le mur
-	local z = v.mur.matiere.epaisseur / 2 + Config.DISTANCE_FRAPPE * Poing.echelle(personnage)
+	local z = v.mur.face + Config.DISTANCE_FRAPPE * Poing.echelle(personnage)
 	local lateral = math.clamp(v.base:PointToObjectSpace(racine.Position).X, -1.5, 1.5) -- près du milieu : les caméras ont la place
 	local arrivee = v.base * CFrame.new(lateral, h.HipHeight + racine.Size.Y / 2, z)
 	Effets.finPrise()
@@ -281,10 +302,13 @@ local function finirCharge()
 	-- la caméra suit l'attaque ; repère : sol sous le joueur, à la distance de frappe du mur
 	local echelle = Poing.echelle(personnage)
 	local x = v.base:PointToObjectSpace(personnage:GetPivot().Position).X
-	local sol = v.base * CFrame.new(x, 0, v.mur.matiere.epaisseur / 2 + Config.DISTANCE_FRAPPE * echelle)
+	local sol = v.base * CFrame.new(x, 0, v.mur.face + Config.DISTANCE_FRAPPE * echelle)
 	Effets.champ(0)
 	Effets.titre(attaque.titre)
-	Sons.jouer("elan", 1.2 - rang * 0.2)
+	Sons.elan(nom)
+	Spectacle.jouer(personnage, nom, sol, function()
+		return coup == numeroCoup
+	end)
 	if rang > 1 then
 		Effets.lignes(0.3, tContact)
 	end
@@ -364,6 +388,10 @@ Evenements.Impact.OnClientEvent:Connect(function(d)
 		return
 	end
 	local attaque = Attaques.attaques[d.attaque]
+	local x = v.base:PointToObjectSpace(personnage:GetPivot().Position).X
+	Spectacle.jouer(personnage, d.attaque, v.base * CFrame.new(x, 0, v.mur.face + Config.DISTANCE_FRAPPE), function()
+		return true
+	end)
 	Poing.frapper(personnage, d.attaque, function(i)
 		toucheLegere(v, personnage, i, false)
 	end, function()
@@ -431,6 +459,8 @@ RunService.RenderStepped:Connect(function()
 		Interface.jauge(charge)
 		Poing.reglerCharge(moi.Character, charge)
 		Effets.lignes(charge * 0.45, 0.1)
+		local _, rang = Economie.palier(charge)
+		Effets.aura(moi.Character:GetPivot().Position, charge, if rang == 3 then C.rouge elseif rang == 2 then C.jaune else C.papier)
 	elseif etat == "libre" and moi.Character and Effets.filme() then
 		-- bouger coupe la pose de fin
 		local h = moi.Character:FindFirstChildOfClass("Humanoid")

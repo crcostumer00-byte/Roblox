@@ -15,6 +15,7 @@ de soleil : place et grand arbre, rue du marché, bureau de change, pavillon VIP
 - `src/serveur` : murs, dégâts, pièces, sauvegarde (le serveur décide de tout).
 - `src/serveur/Carte.luau` : pose le village. `src/partage/Plan.luau` et `Catalogue.luau` sont écrits par `modeles/kits.py`.
 - `modeles/` : scripts Blender. `plan.py` = où va chaque objet, `kits.py` = fichiers à importer, `assembler.py` = images de contrôle.
+- `src/partage/Casse.luau` : façon de se briser de chaque matière. `src/client/Spectacle.luau` : effets propres à chaque attaque. `src/client/Sons.luau` : sons.
 - `src/client` : animations, casse des murs, effets, interface.
 - `outils/generer_carte.py` : emplacements des murs et point d'arrivée.
 - `outils/attaques/attaques.py` : poses et caméras des 7 attaques, écrit `src/partage/Attaques.luau`. `outils/attaques/apercu` : rendu vidéo hors Roblox.
@@ -26,5 +27,5 @@ Tester hors Studio : `lune run tests/tests`
 ## Crédits
 
 - Attaques : animations originales, écrites en poses clés par script.
-- Sons : fichiers fournis avec Roblox (`rbxasset://sounds/`).
+- Sons : effets « (SFX) » publiés par Roblox sur le Creator Store, avec secours `rbxasset://sounds/`.
 - Décor : modèles originaux faits dans Blender par script. Effets et interface : dessinés par le code.
