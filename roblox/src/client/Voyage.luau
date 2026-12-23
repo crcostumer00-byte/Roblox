@@ -1,0 +1,403 @@
+-- L'onde de choc traverse les biomes : arc de lumière, dés de chance, nom des biomes, puis l'œuf et la créature.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Partage = ReplicatedStorage:WaitForChild("Partage")
+local Biomes = require(Partage.Biomes)
+local Config = require(Partage.Config)
+local Creatures = require(Partage.Creatures)
+local Economie = require(Partage.Economie)
+local Bestiaire = require(script.Parent.Bestiaire)
+local Effets = require(script.Parent.Effets)
+local Interface = require(script.Parent.Interface)
+local Monde = require(script.Parent.Monde)
+local Sons = require(script.Parent.Sons)
+local K = Interface.COULEURS
+local creer, texte = Interface.creer, Interface.texte
+local px, part = UDim2.fromOffset, UDim2.fromScale
+local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
+local BLANC = Color3.new(1, 1, 1)
+
+local Voyage = {}
+
+---------------------------------------------------------------- écran de cinéma
+local ecran = creer("ScreenGui", { Name = "Cinema", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 5, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, Players.LocalPlayer:WaitForChild("PlayerGui"))
+local bandes = creer("Frame", { Name = "Bandes", Size = part(1, 1), BackgroundTransparency = 1, Visible = false }, ecran)
+for _, y in { 0, 1 } do
+	creer("Frame", { BorderSizePixel = 0, BackgroundColor3 = Color3.new(0, 0, 0), AnchorPoint = Vector2.new(0, y), Position = part(0, y), Size = part(1, 0.1) }, bandes)
+end
+
+local function bloc(nom: string, y: number, ancre: number, l: number, haut: number): Frame
+	local f = creer("Frame", { Name = nom, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, ancre), Position = part(0.5, y), Size = px(l, haut), Visible = false }, ecran)
+	Interface.redimensionnable(f)
+	return f
+end
+
+local ARC = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 90, 90)), ColorSequenceKeypoint.new(0.2, Color3.fromRGB(255, 190, 60)), ColorSequenceKeypoint.new(0.4, Color3.fromRGB(250, 255, 90)),
+	ColorSequenceKeypoint.new(0.6, Color3.fromRGB(90, 240, 120)), ColorSequenceKeypoint.new(0.8, Color3.fromRGB(80, 200, 255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(220, 120, 255)),
+})
+local fVerdict = bloc("Verdict", 0.3, 0.5, 700, 120)
+local tVerdict = texte({ Size = part(1, 1), Text = "" }, fVerdict, 6)
+local arc = creer("UIGradient", { Color = ARC, Enabled = false }, tVerdict)
+
+local fBiome = bloc("Biome", 0.13, 0, 900, 66)
+local tBiome = texte({ Size = part(1, 1), Text = "" }, fBiome, 4.5)
+
+local fDes = bloc("Des", 0.88, 1, 700, 112)
+local rangee = creer("Frame", { Size = px(700, 52), BackgroundTransparency = 1 }, fDes)
+local tChance = texte({ Position = px(0, 62), Size = px(700, 48), Text = "", TextColor3 = K.jaune }, fDes, 4)
+
+local fOeuf = bloc("Oeuf", 0.2, 0.5, 700, 90)
+local tOeuf = texte({ Size = part(1, 1), Text = "" }, fOeuf, 5)
+
+local fCarte = bloc("Revelation", 0.885, 1, 900, 214)
+local tNouvelle = texte({ Size = px(900, 34), Text = "NOUVELLE CRÉATURE !", TextColor3 = K.jaune }, fCarte, 3)
+local tNom = texte({ Position = px(0, 34), Size = px(900, 74), Text = "" }, fCarte, 5)
+local tRarete = texte({ Position = px(0, 110), Size = px(900, 40), Text = "" }, fCarte, 3.5)
+local tRevenu = texte({ Position = px(0, 154), Size = px(900, 44), Text = "", TextColor3 = K.argent }, fCarte, 4)
+local fSuite = bloc("Suite", 0.95, 0.5, 700, 34)
+local tSuite = texte({ Size = part(1, 1), Text = "" }, fSuite, 3)
+
+-- Un texte arrive en rebondissant.
+local function surgir(f: GuiObject)
+	local e = f:FindFirstChild("Rebond") or creer("UIScale", { Name = "Rebond" }, f)
+	e.Scale = 0.3
+	TweenService:Create(e, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+end
+
+local COULEUR_VERDICT = { PARFAIT = BLANC, SUPER = K.vert, BIEN = K.jaune, ["RATÉ"] = K.gris }
+function Voyage.verdict(precision: number)
+	local v = Economie.verdict(precision)
+	tVerdict.Text = v .. (if v == "PARFAIT" or v == "SUPER" then " !" else "")
+	tVerdict.TextColor3 = COULEUR_VERDICT[v]
+	arc.Enabled = v == "PARFAIT"
+	fVerdict.Visible = true
+	surgir(tVerdict)
+	task.delay(0.6, function()
+		fVerdict.Visible = false
+	end)
+end
+
+---------------------------------------------------------------- l'arc de choc
+-- Un croissant qui avance vers -z : bord blanc, couleur derrière, traits d'encre et filets de vitesse.
+local function construireArc(parent: Instance, couleur: Color3, e: number)
+	local p = { parent = parent, origine = CFrame.identity, pieces = {} }
+	for couche, c in { { 9, 1.5, couleur, 1 }, { 10.1, 0.9, BLANC, 0.86 }, { 7.9, 0.9, couleur:Lerp(BLANC, 0.65), 0.72 }, { 7.2, 0.3, K.noir, 0.62 } } do
+		for i = -7, 7 do
+			if couche == 4 and i % 3 ~= 0 then
+				continue -- quelques traits d'encre seulement
+			end
+			local a = i / 7 * 1.25
+			local pointe = math.cos(a * 1.2) ^ 0.8
+			local o = Bestiaire.piece(p, V(c[1] * 0.2, 6.4 * pointe * c[4], c[2] * (0.35 + 0.65 * pointe)) * e, CF(V(math.sin(a) * c[1] * 1.15, 0, -math.cos(a) * c[1]) * e) * A(0, -a, 0), c[3], "bloc", couche ~= 4)
+			if couche == 4 then
+				o.Size = V(0.3, o.Size.Y, 0.3)
+			end
+			o.Transparency = if c[3] == couleur then 0.15 else 0
+			o.CastShadow = false
+		end
+	end
+	for i = 1, 14 do
+		local a, long = i * 2.4, 9 + i % 5 * 4
+		local r = 3 + i % 4 * 2.4
+		local o = Bestiaire.piece(p, V(0.18, 0.18, long) * e, CF(V(math.cos(a) * r, math.sin(a) * r * 0.45, long / 2 - 4) * e), if i % 3 == 0 then couleur else BLANC, "bloc", true)
+		o.Transparency, o.CastShadow = 0.3, false
+	end
+	local places, cadres = {}, {}
+	for i, o in p.pieces do
+		places[i] = o.CFrame
+	end
+	return function(cf: CFrame)
+		for i, l in places do
+			cadres[i] = cf * l
+		end
+		workspace:BulkMoveTo(p.pieces, cadres, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+Voyage.arc = construireArc
+
+-- L'onde d'un autre joueur : on la voit seulement partir sous son torii.
+function Voyage.depart(base: CFrame, couleur: Color3)
+	local m = creer("Model", { Name = "Onde" }, workspace)
+	local poser = construireArc(m, couleur, 0.8)
+	local debut = os.clock()
+	local suivi
+	suivi = RunService.Heartbeat:Connect(function()
+		local t = os.clock() - debut
+		if t > 0.7 then
+			suivi:Disconnect()
+			m:Destroy()
+		else
+			poser(base * CF(0, 4, 4 - t * 150))
+		end
+	end)
+end
+
+---------------------------------------------------------------- l'œuf : il grossit selon la taille de la créature
+local function construireOeuf(parent: Instance, b)
+	local p = { parent = parent, origine = CFrame.identity, pieces = {} }
+	local clair = b.plante2:Lerp(BLANC, 0.45)
+	Bestiaire.piece(p, V(3.2, 4.2, 3.2), CF(0, 2.1, 0), clair)
+	Bestiaire.piece(p, V(3.32, 0.7, 3.32), CF(0, 1.7, 0), b.plante)
+	for i = 0, 5 do
+		local a = i * 1.047
+		Bestiaire.piece(p, V(0.8, 0.8, 0.3), A(0, a, 0) * CF(0, 2.8 + i % 2 * 0.35, 1.34 - i % 2 * 0.14) * A(-0.35, 0, 0), b.plante)
+		Bestiaire.piece(p, V(0.6, 0.6, 0.3), A(0, a + 0.5, 0) * CF(0, 0.85, 1.22) * A(0.4, 0, 0), b.plante)
+	end
+	local places, tailles = {}, {}
+	for i, o in p.pieces do
+		places[i], tailles[i] = o.CFrame, o.Size
+	end
+	return function(cf: CFrame, e: number)
+		for i, o in p.pieces do
+			o.Size = tailles[i] * e
+			o.CFrame = cf * CF(places[i].Position * e) * places[i].Rotation
+		end
+	end
+end
+
+---------------------------------------------------------------- le voyage
+local enCours: { arreter: () -> () }? = nil
+
+local function onDoux(u: number): number
+	return 1 - (1 - math.clamp(u, 0, 1)) ^ 1.7
+end
+
+-- d : message « Onde » du serveur. base : torii. couleur : celle de l'attaque. fini : appelé à la fin.
+function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
+	Voyage.arreter()
+	local biome = Biomes.liste[d.biome]
+	local fiche = Biomes.parId[d.creature.id]
+	local rarete = Creatures.raretes[fiche.rarete]
+	local fin = Monde.profondeur(d.biome, d.avancee)
+	local duree = 1.5 + 0.42 * d.biome
+	local scene = creer("Model", { Name = "Voyage" }, workspace)
+	local poserArc = construireArc(scene, couleur, 1 + d.biome * 0.04)
+
+	bandes.Visible, fBiome.Visible, fDes.Visible = true, true, true
+	tBiome.Text = ""
+	fSuite.Visible = true
+	tSuite.Text = "CLIQUE POUR PASSER"
+
+	-- dés du gant, puis bonus du coup parfait et de la pluie d'étoiles
+	rangee:ClearAllChildren()
+	local des, chance = {}, 1
+	tChance.Text = "CHANCE x1"
+	local n = #d.des
+	for i, de in d.des do
+		local f, montrer = Interface.de({ Position = px(350 - n * 31 + (i - 1) * 62 + 5, 0), Size = px(52, 52) }, rangee, de.dore, 1)
+		des[i] = { cadre = f, montrer = montrer, arret = duree * (0.2 + 0.6 * i / n), fait = false, de = de }
+	end
+	local bonus = {}
+	if d.parfait then
+		table.insert(bonus, { duree * 0.88, 2, "PARFAIT x2" })
+	end
+	if d.etoiles then
+		table.insert(bonus, { duree * 0.95, Config.EVENEMENT_CHANCE, "ÉTOILES x" .. Config.EVENEMENT_CHANCE })
+	end
+
+	local t, phase, vu, dernierDe, derniereTrace = 0, "vol", 0, 0, 0
+	local passer, clics = false, nil
+	local poserOeuf, etape = nil, 0
+	local rayons, bete = nil, nil
+	local arrivee = Monde.point(0, 0, fin)
+	local tOuvert = 0
+
+	local function terminer()
+		Voyage.arreter()
+		fini()
+	end
+	enCours = {
+		arreter = function()
+			clics:Disconnect()
+			scene:Destroy()
+			Monde.passage(nil)
+			for _, f in { bandes, fBiome, fDes, fOeuf, fCarte, fSuite } do
+				f.Visible = false
+			end
+		end,
+	}
+	clics = UserInputService.InputBegan:Connect(function(i)
+		local clic = i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch
+		if clic or i.KeyCode == Enum.KeyCode.Space or i.KeyCode == Enum.KeyCode.ButtonA or i.KeyCode == Enum.KeyCode.ButtonR2 then
+			passer = true
+		end
+	end)
+
+	local function stopperDe(q)
+		q.fait = true
+		q.montrer(q.de.face)
+		chance *= q.de.mult
+		tChance.Text = "CHANCE x" .. Economie.format(chance)
+		surgir(q.cadre)
+		surgir(tChance)
+		Sons.jouer("de", 0.8 + math.log(chance, 2) * 0.08)
+	end
+
+	local function eclore()
+		phase, tOuvert = "carte", t
+		scene:ClearAllChildren()
+		fOeuf.Visible, fDes.Visible, fBiome.Visible = false, false, false
+		local m = creer("Model", { Name = "Creature" }, scene)
+		local pieces, places = Bestiaire.construire(d.creature, arrivee, m)
+		creer("Highlight", { FillTransparency = 1, OutlineColor = K.noir, DepthMode = Enum.HighlightDepthMode.Occluded }, m)
+		local haut, large = Bestiaire.mesure(places, pieces)
+		bete = { pieces = pieces, places = places, cadres = {}, haut = haut, rayon = math.max(haut * 0.62, large * 0.9, 2) }
+		rayons = {}
+		for i = 1, 16 do
+			local r = creer("Part", { Anchored = true, CanCollide = false, CanTouch = false, CanQuery = false, CastShadow = false, Material = Enum.Material.Neon, Transparency = 0.55, Color = if i % 2 == 0 then rarete.couleur else rarete.couleur:Lerp(BLANC, 0.6), Size = V(bete.rayon * 0.5, bete.rayon * 5, 0.1) }, scene)
+			creer("SpecialMesh", { MeshType = Enum.MeshType.Sphere }, r)
+			rayons[i] = r
+		end
+		local centre = arrivee * CF(0, haut * 0.5, 0)
+		Effets.particules("confettis", 40, centre, rarete.couleur)
+		Effets.particules("paillettes", 30, centre, K.jaune)
+		Effets.onde(centre, 1, bete.rayon * 5, rarete.couleur, 0.6)
+		Effets.secouer(0.5 + fiche.rarete * 0.25)
+		Sons.revelation(fiche.rarete)
+		local taille = Creatures.tailles[d.creature.taille].nom
+		tNouvelle.Visible = d.nouvelle
+		tNom.Text = Economie.majuscules(Creatures.nom(d.creature))
+		tNom.TextColor3 = rarete.couleur
+		tRarete.Text = rarete.nom .. (if taille ~= "" then "  •  " .. taille else "") .. `  •  1 SUR {Economie.format(Creatures.odds(d.creature))}`
+		tRevenu.Text = `+${Economie.format(Creatures.revenu(d.creature))}/s`
+		fCarte.Visible = true
+		surgir(tNom)
+		tSuite.Text = "CLIQUE POUR CONTINUER"
+		Interface.envoler("+$" .. Economie.format(d.prime), K.argent, 0.5, 0.4, "argent")
+	end
+
+	local function vol(): (CFrame, number)
+		local u = onDoux(t / duree)
+		local z = -4 + (fin + 4) * u
+		local ici = Monde.numero(z)
+		if ici ~= vu then
+			vu = ici
+			tBiome.Text = Economie.majuscules(Biomes.liste[ici].nom)
+			tBiome.TextColor3 = Biomes.liste[ici].sol:Lerp(BLANC, 0.5)
+			surgir(tBiome)
+			Sons.jouer("souffle", 0.8 + ici * 0.06, 0.7)
+			Effets.secouer(0.35)
+		end
+		local cf = Monde.point(0, 3.6, z)
+		poserArc(cf * A(0, 0, math.sin(t * 9) * 0.12))
+		Monde.passage(cf.Position)
+		if t - derniereTrace > 0.09 then -- terre soulevée et anneaux laissés derrière
+			derniereTrace = t
+			local sol = Biomes.liste[ici]
+			for _, x in { -7, 7 } do
+				Effets.nuages((cf * CF(x, -3, 2)).Position, base.LookVector * -6, 2, if x < 0 then sol.sol2 else sol.plante2, 0.9)
+			end
+			Effets.onde(cf * CF(0, 0, 3), 2, 12, if vu % 2 == 0 then BLANC else couleur, 0.45)
+		end
+		if t - dernierDe > 0.06 then
+			dernierDe = t
+			for _, q in des do
+				if not q.fait then
+					q.montrer(math.random(1, 6))
+					q.cadre.Rotation = math.random(-14, 14)
+				end
+			end
+		end
+		for _, q in des do
+			if not q.fait and t >= q.arret then
+				q.cadre.Rotation = 0
+				stopperDe(q)
+			end
+		end
+		while bonus[1] and t >= bonus[1][1] do
+			chance *= bonus[1][2]
+			tChance.Text = `CHANCE x{Economie.format(chance)}  •  {bonus[1][3]}`
+			surgir(tChance)
+			table.remove(bonus, 1)
+		end
+		-- la caméra part de derrière le joueur, passe sur le côté, puis revient dans l'axe
+		local cote = math.sin(math.min(1, t / duree) * math.pi) * (if d.biome % 2 == 0 then 17 else -17)
+		local recul = 22 - math.abs(cote) * 0.5
+		local vue = CFrame.lookAt(Monde.point(cote, 8 - math.abs(cote) * 0.12, z - recul).Position, Monde.point(0, 3.5, z + 9).Position)
+		return vue, 82 - 16 * u
+	end
+
+	Effets.cadrer(function(dt)
+		t += dt
+		if phase == "vol" then
+			if passer and t > 0.5 or t >= duree then
+				t = math.max(t, duree)
+				local cf, champ = vol()
+				passer = false
+				phase, t = "oeuf", 0
+				scene:ClearAllChildren()
+				Monde.passage(nil)
+				Effets.etoile(cf.Position, base.LookVector * -1, 0.1, couleur)
+				Effets.nuages((arrivee * CF(0, 1, 0)).Position, Vector3.zero, 12, biome.sol, 1.6)
+				Effets.secouer(1)
+				Sons.jouer("explosion", 1.2, 0.6)
+				poserOeuf = construireOeuf(scene, biome)
+				creer("Highlight", { FillTransparency = 1, OutlineColor = K.noir, DepthMode = Enum.HighlightDepthMode.Occluded }, scene)
+				fBiome.Visible, fOeuf.Visible = false, true
+				return cf, champ
+			end
+			return vol()
+		elseif phase == "oeuf" then
+			-- une étape par taille : l'œuf grossit d'un cran à chaque fois
+			local nb = d.creature.taille
+			local voulu = math.min(nb, 1 + math.floor(math.max(0, t - 0.45) / 0.5))
+			if voulu ~= etape then
+				etape = voulu
+				tOeuf.Text = if etape == 1 then `1 SUR {Economie.format(rarete.odds)}` else Creatures.tailles[etape].nom .. " !"
+				tOeuf.TextColor3 = if etape == 1 then rarete.couleur else K.jaune
+				surgir(tOeuf)
+				Sons.jouer("tic", 0.8 + etape * 0.25)
+				Effets.secouer(0.15 * etape)
+			end
+			local e = Creatures.tailles[etape].echelle * math.min(1, t / 0.2)
+			local fini2 = 0.45 + 0.5 * nb
+			local agite = math.sin(t * 34) * (0.04 + 0.16 * math.clamp(t / fini2, 0, 1))
+			poserOeuf(arrivee * CF(0, math.abs(math.sin(t * 9)) * 0.35, 0) * A(0, 0, agite), math.max(0.05, e))
+			local r = 6 + 5 * Creatures.tailles[etape].echelle
+			local cf = CFrame.lookAt((arrivee * CF(-r * 0.35, r * 0.35 + 1.5, r)).Position, (arrivee * CF(0, 2 * e, 0)).Position)
+			if t >= fini2 or passer then
+				passer = false
+				eclore()
+			end
+			return cf, 60
+		end
+		-- révélation : la créature bondit et tourne, rayons derrière elle
+		local s = t - tOuvert
+		local angle = -0.45 + s * 0.12
+		local r = bete.rayon * 4.3
+		local milieu = arrivee * CF(0, bete.haut * 0.3, 0)
+		local vue = CFrame.lookAt((milieu * CF(math.sin(angle) * r, bete.haut * 0.35, math.cos(angle) * r)).Position, milieu.Position)
+		local saut = math.abs(math.sin(s * 5)) * bete.haut * 0.12 + math.max(0, 1 - s * 3) * bete.haut * 0.5
+		local cf = arrivee * CF(0, saut, 0) * A(0, math.pi + math.sin(s * 1.3) * 0.5, 0)
+		for i, l in bete.places do
+			bete.cadres[i] = cf * l
+		end
+		workspace:BulkMoveTo(bete.pieces, bete.cadres, Enum.BulkMoveMode.FireCFrameChanged)
+		local fond = CFrame.lookAt((milieu * CF(0, bete.haut * 0.14, 0)).Position, vue.Position) * CF(0, 0, bete.rayon * 1.6)
+		for i, q in rayons do
+			q.CFrame = fond * A(0, 0, i / #rayons * math.pi * 2 + s * 0.5) * CF(0, bete.rayon * 2.6, 0)
+		end
+		if s < 0.35 then
+			passer = false
+		elseif passer or s > 9 then
+			task.defer(terminer)
+			passer = false
+		end
+		return vue, 50
+	end)
+end
+
+function Voyage.arreter()
+	if enCours then
+		local e = enCours
+		enCours = nil
+		e.arreter()
+	end
+end
+
+return Voyage

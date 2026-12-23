@@ -1,7 +1,7 @@
--- Chef d'orchestre côté joueur : entrées, déroulé du coup, murs de tout le monde.
+-- Chef d'orchestre côté joueur : entrées, visée, coup de poing, voyage de l'onde, entraînement.
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -9,18 +9,21 @@ local Partage = ReplicatedStorage:WaitForChild("Partage")
 local Attaques = require(Partage.Attaques)
 local Config = require(Partage.Config)
 local Economie = require(Partage.Economie)
-local Matieres = require(Partage.Matieres)
 local Objets = require(Partage.Objets)
-local Casse = require(Partage.Casse)
 local Boutique = require(script.Parent.Boutique)
 local Decor = require(script.Parent.Decor)
 local Effets = require(script.Parent.Effets)
+local Enclos = require(script.Parent.Enclos)
 local Gants = require(script.Parent.Gants)
+local Index = require(script.Parent.Index)
 local Interface = require(script.Parent.Interface)
-local Mur = require(script.Parent.Mur)
+local MesCreatures = require(script.Parent.MesCreatures)
+local Monde = require(script.Parent.Monde)
 local Poing = require(script.Parent.Poing)
 local Sons = require(script.Parent.Sons)
 local Spectacle = require(script.Parent.Spectacle)
+local Visee = require(script.Parent.Visee)
+local Voyage = require(script.Parent.Voyage)
 
 local Evenements = ReplicatedStorage:WaitForChild("Evenements")
 local carte = workspace:WaitForChild("Carte")
@@ -32,79 +35,26 @@ local moi = Players.LocalPlayer
 local C = Config.COULEURS
 
 local DISTANCE_EFFETS = 180
+local CHEZ_SOI = 58 -- jusqu'au bout de l'enclos
+local RECUL = 3.4 -- le joueur frappe à cette distance du torii
+local TAP = 0.12 -- un appui plus court n'est pas une visée
 
-type Vue = { dossier: Instance, base: CFrame, mur: any, idVu: number, occupe: boolean }
-local vues: { [string]: Vue } = {}
-local etat = "libre" -- libre | charge | frappe
+local etat = "libre" -- libre | visee | frappe | voyage | entrainement
+local numero = 0 -- change à chaque coup ou interruption
+local debut = 0
 local maintenu = false
-local debutCharge = 0
-local numeroCoup = 0
-local tours = { 0, 0, 0 } -- attaque suivante de chaque palier
-local possedees = Objets.lire("attaque", nil)
-local nouvelle: string? = nil -- attaque tout juste achetée : jouée dès que la charge le permet
+local appui = 0 -- numéro de l'appui en cours
+local doigt: InputObject? = nil -- doigt qui vise, sur écran tactile
+local recu = nil -- réponse du serveur au coup en cours
 local contours: { [Model]: Highlight } = {}
 
----------------------------------------------------------------- murs
-local function maVue(): Vue?
-	local nom = moi:GetAttribute("Emplacement")
-	return nom and vues[nom]
+local function baseDe(nom: string?): CFrame?
+	local e = nom and emplacements:FindFirstChild(nom)
+	local repere = e and e:FindFirstChild("Repere") :: BasePart?
+	return repere and repere.CFrame * CFrame.new(0, -repere.Size.Y / 2, 0)
 end
-
-local commencerCharge -- défini plus bas
-
-local function afficherMur(v: Vue)
-	if v == maVue() and v.mur.matiere then
-		Interface.mur(v.dossier:GetAttribute("PV") or 0, v.dossier:GetAttribute("PVMax") or 1)
-	end
-end
-
-local function installerMur(v: Vue)
-	v.occupe = true
-	v.idVu = v.dossier:GetAttribute("IdMur") or 0
-	if (v.dossier:GetAttribute("Proprio") or 0) == 0 then
-		v.mur:vider()
-		v.occupe = false
-		return
-	end
-	v.mur:construire(v.dossier:GetAttribute("Matiere"), v.dossier:GetAttribute("Graine"))
-	afficherMur(v)
-	v.mur:tomber()
-	v.occupe = false
-	if (v.dossier:GetAttribute("IdMur") or 0) ~= v.idVu then
-		return installerMur(v) -- le mur a changé pendant la chute
-	end
-	local proche = (workspace.CurrentCamera.CFrame.Position - v.base.Position).Magnitude < DISTANCE_EFFETS
-	if proche then
-		local bord = Config.LARGEUR / 2
-		for _, x in { -bord, 0, bord } do
-			Effets.nuages((v.base * CFrame.new(x, 0.5, 1.5)).Position, v.base.LookVector * -4, 4, C.papier, 1)
-		end
-	end
-	if v == maVue() then
-		Effets.secouer(0.7)
-		Sons.jouer("atterrit", 0.6)
-		if maintenu then
-			commencerCharge()
-		end
-	end
-end
-
-local function creerVue(dossier: Instance)
-	local repere = dossier:WaitForChild("Repere") :: BasePart
-	local base = repere.CFrame * CFrame.new(0, -repere.Size.Y / 2, 0)
-	local v: Vue = { dossier = dossier, base = base, mur = Mur.nouveau(base), idVu = 0, occupe = false }
-	vues[dossier.Name] = v
-	dossier:GetAttributeChangedSignal("IdMur"):Connect(function()
-		-- Normalement c'est l'événement Impact qui enchaîne. Ceci rattrape les autres cas
-		-- (arrivée ou départ d'un joueur).
-		task.wait(0.6)
-		if not v.occupe and dossier:GetAttribute("IdMur") ~= v.idVu then
-			installerMur(v)
-		end
-	end)
-	if (dossier:GetAttribute("Proprio") or 0) ~= 0 then
-		task.spawn(installerMur, v)
-	end
+local function maBase(): CFrame?
+	return baseDe(moi:GetAttribute("Emplacement"))
 end
 
 ---------------------------------------------------------------- personnages
@@ -134,430 +84,501 @@ local function bloquer(personnage: Model, oui: boolean)
 	end
 end
 
----------------------------------------------------------------- le coup
-local function liberer()
-	etat = "libre"
-	Interface.jauge(nil)
-	Effets.champ(0)
-	if moi.Character then
-		bloquer(moi.Character, false)
+-- Personnage vivant et debout, ou nil.
+local function valide(): (Model?, BasePart?, Humanoid?)
+	local personnage = moi.Character
+	local racine = personnage and personnage:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local h = personnage and personnage:FindFirstChildOfClass("Humanoid")
+	if personnage and racine and h and h.Health > 0 and not h.Sit then
+		return personnage, racine, h
 	end
+	return nil
 end
 
--- Poussière, fumée et brume : mêmes boules dessinées, autre couleur
-local NUAGES = { fumee = Color3.fromRGB(74, 58, 82), brume = Color3.fromRGB(224, 246, 255) }
--- Couleurs des images d'impact
-local BLANC = Color3.new(1, 1, 1)
-local TEINTES = { { BLANC }, { BLANC, BLANC }, { BLANC, C.jaune, C.rouge } }
-
--- Coup intermédiaire d'une rafale : petit choc, fissure une fois sur trois.
-local function toucheLegere(v: Vue, personnage: Model, i: number, cestMoi: boolean)
-	local main = Poing.mainAvancee(personnage, v.base)
-	if not main or not v.mur.matiere then
-		return
-	end
-	local point = v.mur:faceAvant(v.mur:local2d(main.Position))
-	Effets.etoile(point - v.base.LookVector * 0.3, -v.base.LookVector, 0.7, C.jaune)
-	if i % 3 == 1 then
-		v.mur:fissurer(point, 0.12)
-	end
-	if cestMoi then
-		Effets.secouer(0.25)
-	end
-	Sons.jouer("choc", 1.3 + math.random() * 0.3, 0.5)
-	Effets.onde(CFrame.lookAt(point, point + v.base.LookVector) * CFrame.new(0, 0, 0.3), 0.3, 2.6, C.jaune, 0.2)
-end
-
--- Contact : tout ce qu'on voit et entend. d = données envoyées par le serveur.
-local function contact(v: Vue, personnage: Model?, d)
-	local cestMoi = d.joueur == moi.UserId
-	local m = Matieres.parId[d.matiere]
-	local base = v.base
-	local rang = Economie.rang(d.attaque)
-	local main = personnage and Poing.main(personnage, d.attaque)
-	local point = v.mur.matiere and v.mur:faceAvant(v.mur:local2d(if main then main.Position else (base * CFrame.new(0, 4.2, 0)).Position)) or base.Position
-	local recul = -base.LookVector -- vers le joueur
-	local force = if d.parfait then 1 else 0.3 + d.charge * 0.5
-	local gel = if d.casse then 0.08 + rang * 0.03 else 0.06
-
-	if personnage then
-		Poing.figer(personnage, gel)
-	end
-	Effets.etoile(point + recul * 0.3, recul, 0.8 + force * 1.2, if d.parfait then C.jaune else C.rouge)
-
-	local face = CFrame.lookAt(point, point + base.LookVector) -- +z vers le joueur
-	local sol = base * CFrame.new(base:PointToObjectSpace(point).X, 0, v.mur.face + Config.DISTANCE_FRAPPE)
-	Spectacle.contact(d.attaque, face, sol, rang, d.casse)
-	if d.casse then
-		local debris = v.mur:casser(point, 0.75 + force * 0.6, gel, function(position, lourd)
-			Effets.nuages(position, Vector3.zero, 3, m.couleur:Lerp(C.papier, 0.4), 0.7 + lourd * 0.35)
-			if cestMoi then
-				Effets.secouer(lourd * 0.28)
-			end
-			Sons.retombee(m.id)
-		end)
-		task.delay(gel, function()
-			for _, q in Casse.recettes[m.id].particules do
-				if Casse.genres[q[1]] then
-					Effets.particules(q[1], q[2], face, m.lueur or m.couleur)
-				else
-					Effets.nuages(point, recul * -9, math.ceil(q[2] / 3), NUAGES[q[1]] or m.couleur:Lerp(C.papier, 0.35), 1.1) -- derrière le mur : la caméra voit le poing
-				end
-			end
-		end)
-		if cestMoi then
-			local h = {}
-			if personnage and contours[personnage] then
-				table.insert(h, contours[personnage])
-			end
-			local hd = debris and debris:FindFirstChildOfClass("Highlight")
-			if hd then
-				table.insert(h, hd)
-			end
-			task.spawn(Effets.imageImpact, h, gel, TEINTES[rang])
-			task.delay(gel, function()
-				Effets.champ(22 * force)
-				Effets.secouer(1 + force * 1.6)
-				Effets.lignes(0.55 + force * 0.4, 0.3)
-				task.wait(0.14)
-				Effets.champ(0)
-			end)
-		end
-		Sons.casse(m.id, rang)
-	else
-		v.mur:fissurer(point, math.clamp(1 - d.pv / d.pvMax, 0.15, 1))
-		Effets.nuages(point, recul * 3, 4, m.couleur, 0.6)
-		if cestMoi then
-			Effets.secouer(0.4 + force * 0.6)
-			Effets.champ(0)
-		end
-		Sons.coup(m.id)
-	end
-
-	if cestMoi then
-		Interface.mur(d.pv, d.pvMax)
-	end
-end
-
-function commencerCharge()
-	local v, personnage = maVue(), moi.Character
-	if etat ~= "libre" or not v or not v.mur.pret or not personnage then
-		return
-	end
-	local racine = personnage:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local h = personnage:FindFirstChildOfClass("Humanoid")
-	if not racine or not h or h.Health <= 0 or h.Sit then
-		return
-	end
-	if (racine.Position - v.base.Position).Magnitude > Config.PORTEE_APPROCHE then
-		return
-	end
-	-- fonce devant le mur
-	local z = v.mur.face + Config.DISTANCE_FRAPPE * Poing.echelle(personnage)
-	local lateral = math.clamp(v.base:PointToObjectSpace(racine.Position).X, -1.5, 1.5) -- près du milieu : les caméras ont la place
-	local arrivee = v.base * CFrame.new(lateral, h.HipHeight + racine.Size.Y / 2, z)
-	Effets.finPrise()
+-- Pose le personnage au sol à cet endroit, tourné vers -z.
+local function placer(personnage: Model, racine: BasePart, h: Humanoid, sol: CFrame)
+	local arrivee = sol * CFrame.new(0, h.HipHeight + racine.Size.Y / 2, 0)
 	Effets.trainee(racine.Position, arrivee.Position)
 	personnage:PivotTo(arrivee * racine.CFrame:ToObjectSpace(personnage:GetPivot()))
 	racine.AssemblyLinearVelocity = Vector3.zero
 	bloquer(personnage, true)
-
-	etat = "charge"
-	debutCharge = os.clock()
-	Poing.charger(personnage)
-	Evenements.DebutCharge:FireServer()
-	Effets.champ(-14)
-	Sons.jouer("charge", 0.8)
-	Interface.consigne("")
 end
 
-local recu = nil -- réponse du serveur pour le coup en cours
-
-local function finirCharge()
-	if etat ~= "charge" then
+---------------------------------------------------------------- consigne du haut
+local chezSoi = false
+local function consigne()
+	if etat ~= "libre" then
 		return
 	end
-	local v, personnage = maVue(), moi.Character
-	if not v or not personnage then
-		return liberer()
+	local portee, index = moi:GetAttribute("Portee") or 0, moi:GetAttribute("Index") or ""
+	Interface.objectif(if not chezSoi then ""
+		elseif index ~= "" and portee < Config.PORTEE_DEPART + 15 then "FRAPPE LE MANNEQUIN POUR GAGNER DE LA PORTÉE"
+		elseif UserInputService.TouchEnabled then "MAINTIENS LE POING POUR VISER"
+		else "MAINTIENS LE CLIC POUR VISER")
+end
+
+local function changer(nouvel: string)
+	etat = nouvel
+	Interface.etat(if nouvel == "frappe" or nouvel == "voyage" then "cinema" else nouvel)
+	ProximityPromptService.Enabled = nouvel == "libre"
+	consigne()
+end
+
+local function liberer()
+	numero += 1
+	Monde.toutMontrer(false)
+	Effets.champ(0)
+	if moi.Character then
+		bloquer(moi.Character, false)
 	end
-	etat = "frappe"
-	numeroCoup += 1
-	local coup = numeroCoup
-	local charge = Economie.jauge(os.clock() - debutCharge)
+	changer("libre")
+end
+
+---------------------------------------------------------------- 1. viser
+local function elan(): number
+	return math.clamp((os.clock() - debut) / Config.ELAN, 0, 1)
+end
+
+-- Portée du coup pour une précision donnée, avec tous les bonus (même calcul que le serveur).
+local function porteePour(precision: number): number
+	local bonus = Objets.bonus(moi:GetAttribute("Attaques"), moi:GetAttribute("Gant"))
+	return Economie.portee(moi:GetAttribute("Portee") or Config.PORTEE_DEPART, precision, elan(), bonus * Economie.bonusIndex(moi:GetAttribute("Index")))
+end
+
+local function viser(touche: InputObject?)
+	local base = maBase()
+	local personnage, racine, h = valide()
+	if etat ~= "libre" or not base or not personnage or not racine or not h or not Monde.pret() then
+		return
+	end
+	if (racine.Position - base.Position).Magnitude > CHEZ_SOI then
+		return
+	end
+	Effets.finPrise(true)
+	placer(personnage, racine, h, base * CFrame.new(0, 0, RECUL * Poing.echelle(personnage)))
+	debut = os.clock()
+	Poing.charger(personnage)
+	Evenements.Viser:FireServer()
+	Sons.jouer("charge", 0.8)
+	Monde.toutMontrer(true)
+	changer("visee")
+	Interface.objectif("")
+	Visee.ouvrir(base, touche, porteePour)
+	Effets.cadrer(Visee.camera)
+end
+
+local function annuler()
+	if etat ~= "visee" then
+		return
+	end
+	Visee.fermer()
+	Effets.finPrise(true)
+	if moi.Character then
+		Poing.arreter(moi.Character)
+	end
+	liberer()
+end
+Visee.surAnnuler = annuler
+
+---------------------------------------------------------------- 2. frapper
+local BLANC = Color3.new(1, 1, 1)
+local TEINTES = { { BLANC }, { BLANC, BLANC }, { BLANC, C.jaune, C.rouge } }
+
+-- Coup intermédiaire d'une rafale : petit choc dans l'air.
+local function toucheLegere(base: CFrame, personnage: Model, cestMoi: boolean)
+	local main = Poing.mainAvancee(personnage, base)
+	if not main then
+		return
+	end
+	local point = main.Position + base.LookVector * 0.6
+	Effets.etoile(point, -base.LookVector, 0.7, C.jaune)
+	Effets.onde(CFrame.lookAt(point, point + base.LookVector), 0.3, 2.6, C.jaune, 0.2)
+	Sons.jouer("choc", 1.3 + math.random() * 0.3, 0.5)
+	if cestMoi then
+		Effets.secouer(0.25)
+	end
+end
+
+-- Le poing touche l'air : l'onde naît ici. Renvoie la durée de l'arrêt sur image.
+local function contact(base: CFrame, personnage: Model, nom: string, precision: number, cestMoi: boolean): number
+	local rang = Spectacle.rang(nom)
+	local force = 0.35 + precision * 0.65
+	local gel = 0.08 + rang * 0.03
+	local main = Poing.main(personnage, nom)
+	local point = (if main then main.Position else personnage:GetPivot().Position) + base.LookVector * 0.8
+	local face = CFrame.lookAt(point, point + base.LookVector) -- +z vers le joueur
+	local sol = base * CFrame.new(base:PointToObjectSpace(point).X, 0, RECUL)
+	Poing.figer(personnage, gel)
+	Effets.etoile(point, -base.LookVector, 0.8 + force * 1.2, if precision >= Config.PARFAIT then C.jaune else C.rouge)
+	Spectacle.contact(nom, face, sol)
+	Effets.nuages((sol * CFrame.new(0, 0.5, -2)).Position, base.LookVector * 9, 6, C.papier, 1.1)
+	Sons.depart(rang)
+	if cestMoi then
+		task.spawn(Effets.imageImpact, { contours[personnage] }, gel, TEINTES[rang])
+		task.delay(gel, function()
+			Effets.champ(22 * force)
+			Effets.secouer(1 + force * 1.6)
+			Effets.lignes(0.55 + force * 0.4, 0.3)
+			task.wait(0.14)
+			Effets.champ(0)
+		end)
+	end
+	return gel
+end
+
+local function relacher()
+	maintenu = false
+	if etat ~= "visee" then
+		return
+	end
+	local base, personnage = maBase(), valide()
+	if not base or not personnage then
+		return annuler()
+	end
+	local e = elan()
+	local precision = Visee.fermer()
+	changer("frappe")
+	numero += 1
+	local coup = numero
 	recu = nil
-	local noms, rang = Economie.palier(charge, possedees)
-	tours[rang] = tours[rang] % #noms + 1
-	local nom = noms[tours[rang]]
-	if nouvelle and table.find(noms, nouvelle) then
-		nom, nouvelle = nouvelle, nil
-	end
+	Evenements.Frappe:FireServer(precision, e)
+	Voyage.verdict(precision)
+
+	local nom = moi:GetAttribute("Attaque") or "Eclair"
 	local attaque = Attaques.attaques[nom]
 	local tContact = attaque.touches[#attaque.touches]
-	Evenements.Frappe:FireServer(charge, nom)
-	Interface.jauge(charge)
-	Interface.consigne("")
-	task.delay(0.25, function() -- laisse la place à l'image
-		if etat == "frappe" and coup == numeroCoup then
-			Interface.jauge(nil)
-		end
-	end)
-
-	-- la caméra suit l'attaque ; repère : sol sous le joueur, à la distance de frappe du mur
-	local echelle = Poing.echelle(personnage)
-	local x = v.base:PointToObjectSpace(personnage:GetPivot().Position).X
-	local sol = v.base * CFrame.new(x, 0, v.mur.face + Config.DISTANCE_FRAPPE * echelle)
-	Effets.champ(0)
+	local sol = base * CFrame.new(0, 0, RECUL * Poing.echelle(personnage))
 	Sons.elan(nom)
 	Spectacle.jouer(personnage, nom, sol, Gants.sillage(moi), function()
-		return coup == numeroCoup
+		return coup == numero
 	end)
-	if rang > 1 then
+	if Spectacle.rang(nom) > 1 then
 		Effets.lignes(0.3, tContact)
 	end
 	if attaque.etoile then
 		task.delay(attaque.etoile, function()
 			local main = Poing.main(personnage, nom)
-			if main and coup == numeroCoup then
+			if main and coup == numero then
 				Effets.eclatPoing(main, tContact - attaque.etoile)
 				Sons.jouer("charge", 1.6)
 			end
 		end)
 	end
-	Poing.frapper(personnage, nom, function(i)
-		if coup == numeroCoup then
-			toucheLegere(v, personnage, i, true)
+	Effets.finPrise(true)
+	Poing.frapper(personnage, nom, function()
+		if coup == numero then
+			toucheLegere(base, personnage, true)
 		end
 	end, function()
-		-- attend la réponse du serveur si la connexion est lente : le poing reste figé contre le mur
+		-- connexion lente : le poing reste figé jusqu'à la réponse du serveur
 		local limite = os.clock() + 1.5
-		while not recu and os.clock() < limite and coup == numeroCoup do
+		while not recu and os.clock() < limite and coup == numero do
 			Poing.figer(personnage, 0.1)
 			task.wait()
 		end
-		local d = recu
-		if coup ~= numeroCoup then
+		if coup ~= numero then
 			return
 		end
+		local d = recu
 		if not d then -- coup refusé par le serveur
-			Effets.finPrise()
+			Effets.finPrise(true)
 			Poing.arreter(personnage)
 			return liberer()
 		end
-		contact(v, personnage, d)
-		task.wait(if d.casse then 0.35 else 0.22)
-		if coup == numeroCoup then
-			if not d.casse then -- le mur tient : on enchaîne sans attendre la pose de fin
-				Effets.finPrise()
-				Poing.arreter(personnage)
-			end
+		local gel = contact(base, personnage, nom, precision, true)
+		task.wait(gel + 0.16)
+		if coup ~= numero then
+			return
+		end
+		changer("voyage")
+		Voyage.jouer(d, base, Gants.sillage(moi) or Spectacle.couleur(nom), function()
+			Effets.finPrise(true)
+			Poing.arreter(personnage)
 			liberer()
-		end
-		if d.casse then
-			-- le mur suivant attend la fin de la pose
-			task.wait(math.max(Config.DELAI_NOUVEAU_MUR, attaque.duree - tContact) - 0.35)
-			installerMur(v)
-		else
-			v.occupe = false
-			if maintenu then
-				commencerCharge()
-			end
-		end
+		end)
 	end)
-	Effets.filmer(sol, echelle, attaque.camera, function()
+	Effets.filmer(sol, Poing.echelle(personnage), attaque.camera, function()
 		return Poing.temps(personnage)
 	end)
 end
 
-Evenements.Impact.OnClientEvent:Connect(function(d)
-	local v = vues[d.emplacement]
-	if not v then
-		return
-	end
-	if d.casse then
-		v.occupe = true -- on s'occupe nous-mêmes du mur suivant
-	end
+Evenements.Onde.OnClientEvent:Connect(function(d)
 	if d.joueur == moi.UserId then
 		recu = d
 		return
 	end
+	-- les autres : l'attaque, puis l'onde qui s'éloigne
 	local joueur = Players:GetPlayerByUserId(d.joueur)
 	local personnage = joueur and joueur.Character
-	local loin = (workspace.CurrentCamera.CFrame.Position - v.base.Position).Magnitude > DISTANCE_EFFETS
-	if not personnage or loin or not v.mur.modele then
-		if d.casse then
-			installerMur(v)
-		end
+	local base = baseDe(d.emplacement)
+	if not joueur or not personnage or not base or (workspace.CurrentCamera.CFrame.Position - base.Position).Magnitude > DISTANCE_EFFETS then
 		return
 	end
-	local attaque = Attaques.attaques[d.attaque]
-	local x = v.base:PointToObjectSpace(personnage:GetPivot().Position).X
-	Spectacle.jouer(personnage, d.attaque, v.base * CFrame.new(x, 0, v.mur.face + Config.DISTANCE_FRAPPE), Gants.sillage(joueur), function()
+	Spectacle.jouer(personnage, d.attaque, base * CFrame.new(0, 0, RECUL), Gants.sillage(joueur), function()
 		return true
 	end)
-	Poing.frapper(personnage, d.attaque, function(i)
-		toucheLegere(v, personnage, i, false)
+	Poing.frapper(personnage, d.attaque, function()
+		toucheLegere(base, personnage, false)
 	end, function()
-		contact(v, personnage, d)
-		if d.casse then
-			task.wait(math.max(Config.DELAI_NOUVEAU_MUR, attaque.duree - attaque.touches[#attaque.touches]))
-			installerMur(v)
-		end
+		contact(base, personnage, d.attaque, d.precision, false)
+		Voyage.depart(base, Gants.sillage(joueur) or Spectacle.couleur(d.attaque))
 	end)
 end)
 
+---------------------------------------------------------------- 3. s'entraîner sur le mannequin
+local dernierCoup = 0
+local function coupEntrainement()
+	local personnage = valide()
+	local base = maBase()
+	if etat ~= "entrainement" or not personnage or not base or os.clock() - dernierCoup < Config.DELAI_ENTRAINEMENT then
+		return
+	end
+	dernierCoup = os.clock()
+	Evenements.Entrainer:FireServer()
+	local niveau = moi:GetAttribute("Mannequin") or 1
+	Poing.frapper(personnage, "Eclair", function() end, function()
+		if etat ~= "entrainement" then
+			return
+		end
+		local main = Poing.main(personnage, "Eclair")
+		if main then
+			Effets.etoile(main.Position + base.LookVector * 0.4, -base.LookVector, 0.8, C.jaune)
+		end
+		Enclos.toucher(moi:GetAttribute("Emplacement"))
+		Effets.secouer(0.3)
+		Sons.mannequin(niveau)
+		local bonus = Objets.bonus(moi:GetAttribute("Attaques"), moi:GetAttribute("Gant")) * Economie.bonusIndex(moi:GetAttribute("Index"))
+		Interface.envoler("+" .. Economie.format(Economie.mannequins[niveau].gain * bonus), Interface.COULEURS.portee, 0.5 + math.random() * 0.12, 0.42, "portee")
+	end)
+end
+
+local function entrainer()
+	local base = maBase()
+	local personnage, racine, h = valide()
+	if etat ~= "libre" or not base or not personnage or not racine or not h then
+		return
+	end
+	local ici = base * Enclos.MANNEQUIN
+	placer(personnage, racine, h, ici * CFrame.new(-0.6, 0, 3.6 * Poing.echelle(personnage)))
+	changer("entrainement")
+	Interface.objectif(if UserInputService.TouchEnabled then "TOUCHE LE POING POUR FRAPPER" else "CLIQUE POUR FRAPPER")
+	Effets.cadrer(function()
+		return CFrame.lookAt((ici * CFrame.new(8.5, 6.4, 9)).Position, (ici * CFrame.new(0.2, 3.4, 1)).Position), 58
+	end)
+end
+
+local function quitter()
+	if etat == "entrainement" then
+		maintenu = false
+		Effets.finPrise()
+		if moi.Character then
+			Poing.arreter(moi.Character)
+		end
+		liberer()
+	end
+end
+Interface.surQuitter = quitter
+
 ---------------------------------------------------------------- entrées
-local function appuyer()
-	if Boutique.ouverte() then
+local function appuyer(touche: InputObject?)
+	if Interface.ouverte() then
 		return
 	end
 	maintenu = true
-	commencerCharge()
-end
-local function relacher()
-	maintenu = false
-	finirCharge()
-end
-Interface.surAppui = appuyer
-Interface.surRelache = relacher
-local function ameliorer(combien: number?)
-	if (moi:GetAttribute("Pieces") or 0) >= Economie.cout(moi:GetAttribute("Niveau") or 1) then
-		Sons.jouer("achat", 1.2)
-		Evenements.Ameliorer:FireServer(combien or 1)
+	doigt = touche
+	appui += 1
+	local ici = appui
+	if etat == "entrainement" then
+		coupEntrainement()
+	elseif etat == "libre" then
+		task.delay(TAP, function()
+			if maintenu and appui == ici then
+				viser(touche)
+			end
+		end)
 	end
 end
-Interface.surAmelioration = ameliorer
-Interface.surBoutique = function()
-	Boutique.ouvrir(not Boutique.ouverte())
+Interface.surAppui = appuyer
+
+local function ameliorer(quoi: string, monnaie: string, prix: number?)
+	if prix and (moi:GetAttribute(monnaie) or 0) >= prix then
+		Sons.jouer("achat", 1.2)
+		Evenements.Ameliorer:FireServer(quoi)
+	else
+		Sons.jouer("tic", 0.6)
+	end
 end
-Boutique.surForce = ameliorer
+Boutique.surDe = function()
+	local dores = moi:GetAttribute("Des") or 0
+	ameliorer("de", "Cristaux", if dores < Economie.DES_MAX then Economie.coutDe(dores) else nil)
+end
 Boutique.surObjet = function(genre: string, id: string)
-	local avoir = { Pieces = moi:GetAttribute("Pieces") or 0, Attaques = moi:GetAttribute("Attaques") or "", Gants = moi:GetAttribute("Gants") or "", Gant = moi:GetAttribute("Gant") or "" }
+	local avoir = {}
+	for _, a in { "Pieces", "Attaques", "Attaque", "Gants", "Gant" } do
+		avoir[a] = moi:GetAttribute(a) or (if a == "Pieces" then 0 else "")
+	end
 	local r = Objets.acheter(genre, id, avoir) -- même règle que le serveur, pour répondre tout de suite par un son
 	if r then
 		Sons.jouer("achat", if r.Pieces then 0.9 else 1.4)
 		Evenements.Acheter:FireServer(genre, id)
+	else
+		Sons.jouer("tic", 0.6)
 	end
 end
 Boutique.surEssai = function()
 	Evenements.Essai:FireServer()
 end
--- Bouton « mon mur » : du lobby à son emplacement en un clic.
-Interface.surMonMur = function()
-	local v, personnage = maVue(), moi.Character
-	if v and personnage and etat == "libre" then
-		personnage:PivotTo(v.base * CFrame.new(0, 4, 16))
+MesCreatures.surAction = function(action: string, rang: number?)
+	Sons.jouer(if action == "vendre" or action == "toutVendre" then "achat" else "tic", 1.1)
+	Evenements.Creature:FireServer(action, rang)
+end
+-- Barre du bas : choisir l'attaque, ou ouvrir la boutique si elle n'est pas achetée.
+Interface.surAttaque = function(i: number)
+	local a = Objets.attaques[i]
+	if Objets.lire("attaque", moi:GetAttribute("Attaques"))[a.id] then
+		Boutique.surObjet("attaque", a.id)
+	else
+		Boutique.page("Attaques")
+		if Interface.ouverte() ~= "Boutique" then
+			Interface.ouvrir("Boutique")
+		end
+	end
+end
+-- Du lobby à son torii en un clic.
+Interface.surRetour = function()
+	local base = maBase()
+	if base and moi.Character and etat == "libre" then
+		moi.Character:PivotTo(base * CFrame.new(0, 4, 20))
 	end
 end
 ProximityPromptService.PromptTriggered:Connect(function(invite)
-	if invite.Name == "Boutique" then
-		Boutique.ouvrir(true)
+	if etat ~= "libre" then
+		return
+	elseif invite.Name == "Boutique" then
+		if Interface.ouverte() ~= "Boutique" then
+			Interface.ouvrir("Boutique")
+		end
+	elseif invite.Name == "Mannequin" then
+		entrainer()
+	elseif invite.Name == "AmeliorerMannequin" then
+		local m = Economie.mannequins[(moi:GetAttribute("Mannequin") or 1) + 1]
+		ameliorer("mannequin", "Pieces", m and m.prix)
+	elseif invite.Name == "Places" then
+		ameliorer("places", "Pieces", Economie.places[moi:GetAttribute("Places") or Config.PLACES_DEPART])
 	end
 end)
 
 local function estFrappe(i: InputObject): boolean
 	return i.UserInputType == Enum.UserInputType.MouseButton1 or i.KeyCode == Enum.KeyCode.F or i.KeyCode == Enum.KeyCode.ButtonR2
 end
+local CHIFFRES = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five, Enum.KeyCode.Six, Enum.KeyCode.Seven }
 UserInputService.InputBegan:Connect(function(i, traite)
+	if etat == "visee" and (i.KeyCode == Enum.KeyCode.S or i.KeyCode == Enum.KeyCode.ButtonB or i.UserInputType == Enum.UserInputType.MouseButton2) then
+		return annuler() -- S sert aussi à reculer : à traiter même si le jeu l'a déjà vue
+	end
 	if traite then
 		return
 	end
 	if estFrappe(i) then
-		appuyer()
-	elseif i.KeyCode == Enum.KeyCode.R or i.KeyCode == Enum.KeyCode.ButtonY then
-		ameliorer()
+		return appuyer(nil)
+	end
+	if etat ~= "libre" then
+		return
+	end
+	local n = table.find(CHIFFRES, i.KeyCode)
+	if n then
+		Interface.surAttaque(n)
 	elseif i.KeyCode == Enum.KeyCode.B or i.KeyCode == Enum.KeyCode.ButtonX then
-		Interface.surBoutique()
+		Interface.ouvrir("Boutique")
 	end
 end)
 UserInputService.InputEnded:Connect(function(i)
-	if estFrappe(i) then
+	if estFrappe(i) and not doigt or doigt and i == doigt then
+		doigt = nil
 		relacher()
 	end
 end)
-UserInputService.WindowFocusReleased:Connect(relacher)
+UserInputService.WindowFocusReleased:Connect(function()
+	maintenu = false
+	annuler()
+end)
 
-RunService.RenderStepped:Connect(function()
-	if etat == "charge" and moi.Character then
-		local charge = Economie.jauge(os.clock() - debutCharge)
-		Interface.jauge(charge)
-		Poing.reglerCharge(moi.Character, charge)
-		Effets.lignes(charge * 0.45, 0.1)
-		local _, rang = Economie.palier(charge, possedees)
-		Effets.aura(moi.Character:GetPivot().Position, charge, if rang == 3 then C.rouge elseif rang == 2 then C.jaune else C.papier)
-	elseif etat == "libre" and moi.Character and Effets.filme() then
-		-- bouger coupe la pose de fin
-		local h = moi.Character:FindFirstChildOfClass("Humanoid")
-		if h and h.MoveDirection.Magnitude > 0.1 then
-			Poing.arreter(moi.Character)
-			Effets.finPrise()
+---------------------------------------------------------------- à chaque image
+local dernierEvenement = 0
+RunService.RenderStepped:Connect(function(dt)
+	Interface.defiler(dt)
+	if etat == "visee" and moi.Character then
+		Poing.reglerCharge(moi.Character, elan())
+	elseif etat == "entrainement" and maintenu then
+		coupEntrainement()
+	end
+	if os.clock() - dernierEvenement > 0.25 then
+		dernierEvenement = os.clock()
+		Interface.evenement(Economie.evenement(workspace:GetServerTimeNow()))
+		local base, personnage = maBase(), moi.Character
+		local ici = base ~= nil and personnage ~= nil and (personnage:GetPivot().Position - base.Position).Magnitude < CHEZ_SOI
+		if ici ~= chezSoi then
+			chezSoi = ici
+			Interface.chezSoi(ici)
+			consigne()
 		end
 	end
 end)
 
 moi.CharacterAdded:Connect(function()
-	numeroCoup += 1 -- annule un coup en cours
-	local v = maVue()
-	if v and etat == "frappe" and v.occupe then
-		task.delay(1, installerMur, v)
+	if etat == "visee" then
+		Visee.fermer()
 	end
-	etat = "libre"
-	Interface.jauge(nil)
-	Effets.champ(0)
-	Effets.finPrise()
+	Voyage.arreter()
+	Effets.finPrise(true)
+	liberer()
 end)
 
 ---------------------------------------------------------------- démarrage
+local indexVu = nil
 local function majStats()
-	Interface.stats(moi:GetAttribute("Pieces") or 0, moi:GetAttribute("Murs") or 0, moi:GetAttribute("Niveau") or 1, (Objets.bonus(moi:GetAttribute("Attaques"), moi:GetAttribute("Gant"))))
-	Boutique.maj()
+	local attaques, gant = moi:GetAttribute("Attaques"), moi:GetAttribute("Gant")
+	local index = moi:GetAttribute("Index") or ""
+	local bonus = Objets.bonus(attaques, gant) * Economie.bonusIndex(index)
+	Interface.stats(moi:GetAttribute("Pieces") or 0, (moi:GetAttribute("Portee") or 0) * bonus, moi:GetAttribute("Cristaux") or 0, bonus)
+	Interface.attaques(Objets.lire("attaque", attaques), moi:GetAttribute("Attaque") or "Eclair")
+	indexVu = if Interface.ouverte() == "Index" or indexVu == nil then index else indexVu
+	Interface.pastilles(Boutique.maj(), index ~= indexVu)
+	Index.maj()
+	Enclos.maj()
+	consigne()
 end
-for _, a in { "Pieces", "Murs", "Niveau", "Attaques", "Gants", "Gant" } do
-	moi:GetAttributeChangedSignal(a):Connect(majStats)
-end
-local function majAttaques()
-	local avant = possedees
-	possedees = Objets.lire("attaque", moi:GetAttribute("Attaques"))
-	for id in possedees do
-		if not avant[id] then
-			nouvelle = id
+local prevu = false
+for _, a in { "Pieces", "Portee", "Cristaux", "Des", "Attaques", "Attaque", "Gants", "Gant", "Index", "Mannequin", "Places" } do
+	moi:GetAttributeChangedSignal(a):Connect(function()
+		if not prevu then -- plusieurs attributs changent ensemble : une seule mise à jour
+			prevu = true
+			task.defer(function()
+				prevu = false
+				majStats()
+			end)
 		end
-	end
+	end)
 end
-majAttaques()
-nouvelle = nil
-moi:GetAttributeChangedSignal("Attaques"):Connect(majAttaques)
-Gants.demarrer()
-moi:GetAttributeChangedSignal("Emplacement"):Connect(function()
-	local v = maVue()
-	if v then
-		afficherMur(v)
-	end
-end)
+for _, a in { "Enclos", "Sac", "Places" } do
+	moi:GetAttributeChangedSignal(a):Connect(MesCreatures.maj)
+end
+
 majStats()
-local CONSIGNE = if UserInputService.TouchEnabled then "MAINTIENS LE BOUTON ROUGE" else "MAINTIENS LE CLIC (OU F) POUR CHARGER TON POING"
+changer("libre")
+Interface.chezSoi(false)
+Gants.demarrer()
 Decor.demarrer()
 if (carte:GetAttribute("Manquants") or 0) > 0 and RunService:IsStudio() then
-	Interface.alerte(`VILLAGE INCOMPLET : {carte:GetAttribute("Manquants")} MORCEAUX MANQUENT. ARRÊTE LE TEST, PUIS FILE > IMPORT ET CHOISIS LES 5 FICHIERS .GLB`)
+	Interface.alerte(`VILLAGE INCOMPLET : {carte:GetAttribute("Manquants")} MORCEAUX MANQUENT. ARRÊTE LE TEST ET ROUVRE LE FICHIER D'ORIGINE.`)
 end
-
--- Barre du mur, consigne et bouton de frappe seulement devant son mur ; ailleurs, le bouton « mon mur ».
-task.spawn(function()
-	local avant = nil
-	while true do
-		local v, personnage = maVue(), moi.Character
-		local pres = v ~= nil and personnage ~= nil and (personnage:GetPivot().Position - v.base.Position).Magnitude < Config.PORTEE_APPROCHE
-		if pres ~= avant then
-			avant = pres
-			Interface.devantMur(pres)
-			if etat == "libre" then
-				Interface.consigne(if pres then CONSIGNE else "")
-			end
-		end
-		task.wait(0.25)
+for _, e in emplacements:GetChildren() do
+	local base = baseDe(e.Name)
+	if base then
+		Enclos.creer(e, base)
 	end
-end)
-
-for _, dossier in emplacements:GetChildren() do
-	creerVue(dossier)
 end
+while not maBase() do -- le serveur donne un torii à chaque joueur
+	moi:GetAttributeChangedSignal("Emplacement"):Wait()
+end
+Monde.construire(maBase() :: CFrame)

@@ -1,0 +1,173 @@
+-- Une partie complète : le vrai serveur relié au vrai client. Écrit aussi /tmp/apercu-*.json pour outils/attaques/apercu/ecran.cjs.
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local F = require("./faux")
+local roblox, charger, moi = F.roblox, F.charger, F.moi
+local CF, V3 = roblox.CFrame, roblox.Vector3
+local function M(n) return charger("src/partage/" .. n) end
+local Config, Eco, Bio, Cre, Obj = M("Config"), M("Economie"), M("Biomes"), M("Creatures"), M("Objets")
+
+local I = roblox.Instance.new
+local carte = I("Folder"); carte.Name = "Carte"; carte:SetAttribute("Prete", true); carte.Parent = F.monde
+local emplacements = I("Folder"); emplacements.Name = "Emplacements"; emplacements.Parent = carte
+for i = 1, Config.NB_EMPLACEMENTS do
+	local e = I("Folder"); e.Name = tostring(i); e:SetAttribute("Proprio", 0); e.Parent = emplacements
+	local r = I("Part"); r.Name = "Repere"; r.Size = V3.new(18, 1, 1); r.CFrame = CF.new(-180 + i * 40, 1.4, -170); r.Position = r.CFrame.Position; r.Parent = e
+end
+F.cache["src/serveur/Carte"] = { construire = function() end, position = function() return CF.new(0, 0, 50) end }
+local corps = I("Model"); corps.Name = "Perso"
+for n, y in { HumanoidRootPart = 0, Head = 1.6, UpperTorso = 0.2, RightHand = -0.4, LeftHand = -0.4, RightLowerArm = 0, LeftLowerArm = 0, RightFoot = -2.8, LeftFoot = -2.8 } do
+	local p = I("Part"); p.Name = n; p.Size = V3.new(1, 1, 1); p.CFrame = CF.new(if n:find("Right") then 1.2 elseif n:find("Left") then -1.2 else 0, 3 + y, if n:find("Hand") then -1 else 0); p.Parent = corps
+end
+local h = I("Humanoid"); h.HipHeight = 2; h.Health = 100; h.Sit = false; h.WalkSpeed = Config.VITESSE; h.Parent = corps
+corps.Parent = F.monde
+moi.Character = corps
+corps:FindFirstChild("HumanoidRootPart").Size = V3.new(2, 2, 1)
+
+F.lancer("src/serveur/Serveur.server.luau")
+F.avancer(0.2)
+local E = moi:GetAttribute("Emplacement"); assert(E == "4", "emplacement " .. tostring(E))
+local base = CF.new(-20, 0.9, -170)
+corps:PivotTo(base * CF.new(0, 3.5, 20))
+F.lancer("src/client/Client.client.luau")
+F.avancer(1.5)
+local UIS, UI, Visee, Voy = F.services.UserInputService, charger("src/client/Interface"), charger("src/client/Visee"), charger("src/client/Voyage")
+assert(charger("src/client/Monde").pret(), "couloir pas construit")
+local function trouver(nom, racine) for _, o in (racine or F.gui):GetDescendants() do if o.Name == nom then return o end end end
+local clic = { UserInputType = roblox.Enum.UserInputType.MouseButton1 }
+local function touche(nom) UIS.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode[nom] }, false) end
+local function objectif() return trouver("Objectif").Text end
+assert(objectif():find("VISER"), objectif())
+
+-- aperçus : l'écran et le monde à cet instant
+local apercus = {}
+local function photo(nom)
+	apercus[nom] = { gui = F.arbre(F.gui), scene = F.vue() }
+	apercus[nom].scene.pieces = F.scene(F.monde)
+end
+local function ecrirePhotos()
+	for nom, a in apercus do fs.writeFile(`/tmp/apercu-{nom}.json`, serde.encode("json", a)) end
+end
+
+-- un tir ; ecart : distance entre la croix et la cible. Renvoie le message du serveur.
+local dernier = nil
+F.evenements.Onde.OnClientEvent:Connect(function(d) dernier = d end)
+local function croix(ecart)
+	for _ = 1, 4 do -- la souris suit la cible comme un joueur
+		local c = trouver("Cible").Position
+		F.souris.position = roblox.Vector2.new(640 + ((c.X.Scale - 0.5) * 0.84 + ecart) * 720, 360 + (c.Y.Scale - 0.5) * 0.84 * 720)
+		F.avancer(1 / 60)
+	end
+end
+local function tirer(ecart, nom)
+	dernier = nil
+	UIS.InputBegan:Fire(clic, false)
+	F.avancer(1)
+	assert(trouver("Lunette").Enabled, "la lunette ne s'ouvre pas")
+	croix(ecart)
+	if nom then photo(nom .. "-visee") end
+	UIS.InputEnded:Fire(clic, false)
+	F.avancer(0.12)
+	assert(not trouver("Lunette").Enabled)
+	if nom then photo(nom .. "-verdict") end
+	assert(F.avancer(4, function() return trouver("Bandes").Visible end), "l'onde ne part pas")
+	assert(dernier, "pas de réponse du serveur")
+	return dernier
+end
+local function finir(nom)
+	local d = dernier
+	if nom then
+		F.avancer((1.5 + 0.42 * d.biome) * 0.3); photo(nom .. "-vol")
+		F.avancer((1.5 + 0.42 * d.biome) * 0.45); photo(nom .. "-vol2")
+	end
+	assert(F.avancer(9, function() return trouver("Oeuf").Visible end), "pas d'œuf")
+	if nom then F.avancer(0.6); photo(nom .. "-oeuf") end
+	assert(F.avancer(4, function() return trouver("Revelation").Visible end), "pas de révélation")
+	F.avancer(0.7)
+	if nom then photo(nom .. "-carte") end
+	UIS.InputBegan:Fire(clic, false); UIS.InputEnded:Fire(clic, false)
+	F.avancer(0.3)
+	assert(not trouver("Bandes").Visible and not F.monde:FindFirstChild("Voyage") and trouver("Jeu").Visible, "le voyage ne se ferme pas")
+	assert(h.WalkSpeed == Config.VITESSE and objectif() ~= "", "joueur encore bloqué")
+end
+do
+	F.env.CAMERA.CFrame = CF.lookAt((base * CF.new(5, 11, 36)).Position, (base * CF.new(0, 4, 0)).Position); photo("depart")
+	-- un clic bref ne tire pas ; S annule
+	UIS.InputBegan:Fire(clic, false); F.avancer(0.05); UIS.InputEnded:Fire(clic, false); F.avancer(0.5)
+	assert(not trouver("Lunette").Enabled and h.WalkSpeed == Config.VITESSE)
+	UIS.InputBegan:Fire(clic, false); F.avancer(0.6); assert(trouver("Lunette").Enabled)
+	touche("S"); F.avancer(0.2); assert(not trouver("Lunette").Enabled and h.WalkSpeed == Config.VITESSE)
+	UIS.InputEnded:Fire(clic, false); F.avancer(3)
+	assert(moi:GetAttribute("Enclos") == "")
+
+	local d = tirer(0)
+	assert(d.parfait and d.precision > 0.95, "précision " .. d.precision); finir()
+	assert(#Cre.lire(moi:GetAttribute("Enclos")) == 1 and moi:GetAttribute("Cristaux") == 1 and moi:GetAttribute("Pieces") > 0)
+	assert(#F.monde:GetDescendants() > 100)
+	F.avancer(3)
+	d = tirer(0.19); assert(d.precision < 0.2, "précision " .. d.precision); finir(); F.avancer(3)
+
+	-- entraînement
+	local avant = moi:GetAttribute("Portee")
+	F.services.ProximityPromptService.PromptTriggered:Fire({ Name = "Mannequin" }); F.avancer(0.3)
+	assert(trouver("Quitter").Visible)
+	UIS.InputBegan:Fire(clic, false); F.avancer(3); photo("entrainement"); UIS.InputEnded:Fire(clic, false)
+	local gagne = moi:GetAttribute("Portee") - avant
+	assert(gagne >= 7 and gagne <= 11, "portée gagnée " .. gagne)
+	F.signalDe(trouver("Quitter"), "Activated"):Fire(); F.avancer(0.3)
+	assert(not trouver("Quitter").Visible and h.WalkSpeed == Config.VITESSE)
+
+	-- triche : tirer sans viser, valeurs folles, loin de chez soi
+	local n = moi:GetAttribute("Portee"); dernier = nil
+	F.evenements.Frappe:FireServer(1, 1); F.avancer(0.2); assert(not dernier, "tir sans viser")
+	F.evenements.Viser:FireServer(); F.evenements.Frappe:FireServer(0 / 0, 1); F.evenements.Frappe:FireServer("x", {}); F.avancer(0.2); assert(not dernier)
+	for _ = 1, 30 do F.evenements.Entrainer:FireServer() end; F.avancer(0.1); assert(moi:GetAttribute("Portee") <= n + 1)
+	F.evenements.Creature:FireServer("vendre", 1.5); F.evenements.Creature:FireServer("poser", -1); F.evenements.Ameliorer:FireServer({}); F.avancer(0.2)
+
+	-- un joueur avancé
+	F.services.RunService.studio = false
+	local avantEssai = moi:GetAttribute("Portee"); F.evenements.Essai:FireServer(); F.avancer(0.2); assert(moi:GetAttribute("Portee") == avantEssai)
+	F.services.RunService.studio = true
+	F.evenements.Essai:FireServer(); F.avancer(0.2); assert(moi:GetAttribute("Pieces") >= 1e6)
+	for k, v in { Portee = 4.2e6, Pieces = 3.4e6, Cristaux = 14, Des = 2, Attaques = "Eclair,Toupie,Dragon,Pluie", Attaque = "Dragon", Gants = "bandes,cuir,bambou,fer", Gant = "fer", Mannequin = 5, Places = 12,
+		Enclos = "6a:1:1,5c:2:1,6b:1:2,4d:1:1,5e:1:1,3c:3:1,5b:1:1,6c:1:1,4b:1:3,2d:1:1,1e:2:1,3a:4:1", Sac = "1a:1:1,1a:1:1,2b:1:1,3d:2:1", Index = "1a,1b,1c,1d,1e,2a,2b,2d,3a,3c,3d,4b,4d,5b,5c,5e,6a,6b,6c" } do moi:SetAttribute(k, v) end
+	F.avancer(1)
+	F.env.CAMERA.CFrame = CF.lookAt((base * CF.new(20, 17, 74)).Position, (base * CF.new(0, 1, 32)).Position); photo("avance")
+	F.services.ProximityPromptService.PromptTriggered:Fire({ Name = "Places" }); F.avancer(0.3); assert(moi:GetAttribute("Places") == 12) -- trop cher
+	F.services.ProximityPromptService.PromptTriggered:Fire({ Name = "AmeliorerMannequin" }); F.avancer(0.3); assert(moi:GetAttribute("Mannequin") == 5)
+	touche("One"); F.avancer(0.3); assert(moi:GetAttribute("Attaque") == "Eclair"); touche("Three"); F.avancer(0.3); assert(moi:GetAttribute("Attaque") == "Dragon")
+	touche("Seven"); F.avancer(0.3); assert(UI.ouverte() == "Boutique" and trouver("Attaques", trouver("Boutique")).Visible)
+	photo("attaques")
+	local B = charger("src/client/Boutique")
+	B.page("Gants"); F.avancer(0.1); photo("gants"); B.page("Dés"); F.avancer(0.1); photo("des")
+	F.signalDe(trouver("AcheterDe"), "Activated"):Fire(); F.avancer(0.3); assert(moi:GetAttribute("Des") == 3)
+	UI.ouvrir("Index"); F.avancer(0.2); photo("index")
+	UI.ouvrir("MesCreatures"); F.avancer(1); photo("creatures")
+	local sac = #Cre.lire(moi:GetAttribute("Sac"))
+	F.signalDe(trouver("Vendre", trouver("Liste")), "Activated"):Fire(); F.avancer(0.2)
+	F.evenements.Creature:FireServer("vendre", 1); F.avancer(0.3); assert(#Cre.lire(moi:GetAttribute("Sac")) < sac)
+	F.signalDe(trouver("Meilleures"), "Activated"):Fire(); F.avancer(0.3)
+	UI.ouvrir(nil)
+	F.avancer(1)
+	d = tirer(0.02, "tir"); assert(d.biome >= 5, "biome " .. d.biome); finir("tir"); F.avancer(3)
+	-- chaque attaque va jusqu'au bout
+	for _, a in Obj.attaques do
+		moi:SetAttribute("Attaques", "Eclair,Toupie,Dragon,Pluie,Meteore,Seisme,Final"); moi:SetAttribute("Attaque", a.id); F.avancer(0.1)
+		tirer(0.05); finir(); F.avancer(3)
+	end
+	-- mort pendant la visée, puis pendant le voyage
+	UIS.InputBegan:Fire(clic, false); F.avancer(0.5); moi.CharacterAdded:Fire(corps); UIS.InputEnded:Fire(clic, false); F.avancer(1)
+	assert(not trouver("Lunette").Enabled and trouver("Jeu").Visible); corps:PivotTo(base * CF.new(0, 3.5, 20)); F.avancer(3)
+	tirer(0); moi.CharacterAdded:Fire(corps); F.avancer(1); assert(not trouver("Bandes").Visible and trouver("Jeu").Visible)
+	-- l'onde d'un autre joueur
+	local autre = F.joueur(8); autre.Character = corps; table.insert(F.services.Players.joueurs, autre)
+	corps:PivotTo(base * CF.new(0, 3.5, 20)); F.avancer(3)
+	local copie = table.clone(d); copie.joueur, copie.emplacement = 8, "5"
+	F.evenements.Onde:FireAllClients(copie); F.avancer(3); assert(not F.monde:FindFirstChild("Onde"))
+	-- loin de chez soi : bouton de retour, pas de tir
+	corps:PivotTo(CF.new(0, 4, 40)); F.avancer(0.5); assert(trouver("Retour").Visible)
+	UIS.InputBegan:Fire(clic, false); F.avancer(0.6); UIS.InputEnded:Fire(clic, false); assert(not trouver("Lunette").Enabled)
+	F.signalDe(trouver("Retour"), "Activated"):Fire(); F.avancer(0.5); assert(not trouver("Retour").Visible)
+	ecrirePhotos()
+	print("PARTIE COMPLÈTE : bonne")
+end

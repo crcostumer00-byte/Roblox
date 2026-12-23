@@ -1,4 +1,4 @@
--- Script serveur : seul maître des murs, des dégâts et des pièces. Le client ne fait que demander.
+-- Script serveur : seul maître de la portée, de l'argent et des créatures. Le client ne fait que demander.
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local PhysicsService = game:GetService("PhysicsService")
@@ -6,7 +6,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Partage = ReplicatedStorage:WaitForChild("Partage")
+local Biomes = require(Partage.Biomes)
 local Config = require(Partage.Config)
+local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
 local Objets = require(Partage.Objets)
 local Carte = require(script.Parent.Carte)
@@ -20,35 +22,19 @@ local function alea(): number
 	return hasard:NextNumber()
 end
 
--- Les débris traversent les joueurs et les murs, mais rebondissent sur le sol.
-for _, groupe in { "Debris", "Joueurs", "JoueursVIP", "Murs", "PorteVIP" } do
+-- Les joueurs se traversent ; seuls les VIP traversent la porte du pavillon.
+for _, groupe in { "Joueurs", "JoueursVIP", "Murs", "PorteVIP" } do
 	PhysicsService:RegisterCollisionGroup(groupe)
 end
-PhysicsService:CollisionGroupSetCollidable("Debris", "Debris", false)
-PhysicsService:CollisionGroupSetCollidable("Debris", "Joueurs", false)
-PhysicsService:CollisionGroupSetCollidable("Debris", "Murs", false)
 PhysicsService:CollisionGroupSetCollidable("Joueurs", "Joueurs", false)
 PhysicsService:CollisionGroupSetCollidable("Joueurs", "JoueursVIP", false)
 PhysicsService:CollisionGroupSetCollidable("JoueursVIP", "JoueursVIP", false)
-PhysicsService:CollisionGroupSetCollidable("JoueursVIP", "Debris", false)
 PhysicsService:CollisionGroupSetCollidable("JoueursVIP", "PorteVIP", false)
 
 Carte.construire()
 
-type Etat = { debut: number?, dernier: number, pretA: number, emplacement: Instance? }
+type Etat = { debut: number?, dernier: number, coup: number, emplacement: Instance? }
 local etats: { [Player]: Etat } = {}
-
-local function nouveauMur(joueur: Player, emplacement: Instance)
-	local murs = joueur:GetAttribute("Murs")
-	local id = Economie.tirerMatiere(murs, emplacement:GetAttribute("Matiere"), alea)
-	local pv = Economie.pvMur(id, murs)
-	emplacement:SetAttribute("Matiere", id)
-	emplacement:SetAttribute("PVMax", pv)
-	emplacement:SetAttribute("PV", pv)
-	emplacement:SetAttribute("Graine", hasard:NextInteger(1, 1e6))
-	-- en dernier : c'est ce changement que les clients surveillent
-	emplacement:SetAttribute("IdMur", (emplacement:GetAttribute("IdMur") or 0) + 1)
-end
 
 local function repere(emplacement: Instance): BasePart
 	return emplacement:WaitForChild("Repere") :: BasePart
@@ -68,6 +54,11 @@ local function preparerPersonnage(joueur: Player, personnage: Model)
 	personnage.DescendantAdded:Connect(function(p)
 		groupe(joueur, p)
 	end)
+	local etat = etats[joueur]
+	if etat and etat.emplacement then -- on arrive chez soi, face à son torii
+		task.wait() -- Roblox place d'abord le personnage au point de départ
+		personnage:PivotTo(repere(etat.emplacement).CFrame * CFrame.new(0, 3.5, 20))
+	end
 	local h = personnage:WaitForChild("Humanoid", 10)
 	if h then
 		h.WalkSpeed = Config.VITESSE
@@ -137,7 +128,7 @@ local function arrivee(joueur: Player)
 	if etats[joueur] then
 		return
 	end
-	local etat: Etat = { debut = nil, dernier = 0, pretA = 0, emplacement = nil }
+	local etat: Etat = { debut = nil, dernier = 0, coup = 0, emplacement = nil }
 	etats[joueur] = etat
 	Sauvegarde.charger(joueur)
 	if not joueur.Parent then
@@ -145,17 +136,16 @@ local function arrivee(joueur: Player)
 		Sauvegarde.oublier(joueur)
 		return
 	end
-	joueur:SetAttribute("Combo", 0)
 	task.spawn(verifierVIP, joueur)
 
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
-	for _, nom in { "Murs", "Niveau" } do
+	for nom, attribut in { ["Portée"] = "Portee", ["Argent"] = "Pieces" } do
 		local v = Instance.new("NumberValue")
 		v.Name = nom
-		v.Value = joueur:GetAttribute(nom)
-		joueur:GetAttributeChangedSignal(nom):Connect(function()
-			v.Value = joueur:GetAttribute(nom)
+		v.Value = joueur:GetAttribute(attribut)
+		joueur:GetAttributeChangedSignal(attribut):Connect(function()
+			v.Value = joueur:GetAttribute(attribut)
 		end)
 		v.Parent = stats
 	end
@@ -169,7 +159,6 @@ local function arrivee(joueur: Player)
 			e:SetAttribute("Proprio", joueur.UserId)
 			etat.emplacement = e
 			joueur:SetAttribute("Emplacement", e.Name)
-			nouveauMur(joueur, e)
 			break
 		end
 	end
@@ -187,123 +176,190 @@ local function depart(joueur: Player)
 	etats[joueur] = nil
 	if etat and etat.emplacement then
 		etat.emplacement:SetAttribute("Proprio", 0)
-		etat.emplacement:SetAttribute("IdMur", (etat.emplacement:GetAttribute("IdMur") or 0) + 1)
 	end
-	if joueur:GetAttribute("Murs") then
+	if joueur:GetAttribute("Portee") then
 		Sauvegarde.enregistrer(joueur)
 	end
 	Sauvegarde.oublier(joueur)
 end
 
-Evenements.DebutCharge.OnServerEvent:Connect(function(joueur)
+---------------------------------------------------------------- jeu
+-- Attributs du joueur, ou nil si la sauvegarde n'est pas encore chargée.
+local function pret(joueur: Player): Etat?
 	local etat = etats[joueur]
+	return if etat and etat.emplacement and joueur:GetAttribute("Portee") then etat else nil
+end
+
+local function chezLui(joueur: Player, etat: Etat): boolean
+	local racine = joueur.Character and joueur.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return racine ~= nil and (racine.Position - repere(etat.emplacement :: Instance).Position).Magnitude <= Config.DISTANCE_SERVEUR
+end
+
+local function fraction(v): number? -- nombre valide ramené entre 0 et 1
+	return if type(v) == "number" and v == v then math.clamp(v, 0, 1) else nil
+end
+
+local function ranger(joueur: Player, enclos, sac)
+	joueur:SetAttribute("Enclos", Creatures.ecrire(enclos))
+	joueur:SetAttribute("Sac", Creatures.ecrire(sac))
+end
+
+-- Un coup sur le mannequin : la portée augmente.
+Evenements.Entrainer.OnServerEvent:Connect(function(joueur)
+	local etat = pret(joueur)
+	local maintenant = os.clock()
+	if not etat or maintenant - etat.coup < Config.DELAI_ENTRAINEMENT * 0.8 or not chezLui(joueur, etat) then
+		return
+	end
+	etat.coup = maintenant
+	joueur:SetAttribute("Portee", joueur:GetAttribute("Portee") + Economie.mannequins[joueur:GetAttribute("Mannequin")].gain)
+end)
+
+Evenements.Viser.OnServerEvent:Connect(function(joueur)
+	local etat = pret(joueur)
 	if etat then
 		etat.debut = os.clock()
 	end
 end)
 
-Evenements.Frappe.OnServerEvent:Connect(function(joueur, charge, attaque)
-	local etat = etats[joueur]
-	if not (etat and etat.emplacement and etat.debut) then
+-- Le coup part. precision : place du curseur sur la cible ; elan : temps d'appui (tous deux de 0 à 1).
+Evenements.Frappe.OnServerEvent:Connect(function(joueur, precision, elan)
+	local etat = pret(joueur)
+	precision, elan = fraction(precision), fraction(elan)
+	if not etat or not etat.debut or not precision or not elan then
 		return
 	end
-	if type(charge) ~= "number" or charge ~= charge then
-		return
-	end
-	charge = math.clamp(charge, 0, 1)
-	-- l'attaque n'est que visuelle, mais elle est montrée aux autres joueurs : seulement un nom permis
-	local permises = Economie.palier(charge, Objets.lire("attaque", joueur:GetAttribute("Attaques")))
-	if not table.find(permises, attaque) then
-		attaque = permises[1]
-	end
-
 	local maintenant = os.clock()
-	if maintenant < etat.pretA or maintenant - etat.dernier < Config.DELAI_ENTRE_COUPS then
+	if maintenant - etat.dernier < Config.DELAI_TIR or not chezLui(joueur, etat) then
 		return
 	end
-	-- impossible d'être à 100 % juste après avoir appuyé (0.35 = marge pour la latence)
-	if charge > (maintenant - etat.debut) / Config.DUREE_MONTEE + 0.35 then
-		return
-	end
-	local personnage = joueur.Character
-	local racine = personnage and personnage:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not racine or (racine.Position - repere(etat.emplacement).Position).Magnitude > Config.PORTEE_SERVEUR then
-		return
-	end
-	etat.dernier = maintenant
-	etat.debut = nil
+	-- impossible d'avoir tout son élan juste après avoir appuyé (0.35 : marge pour la connexion)
+	elan = math.min(elan, (maintenant - etat.debut) / Config.ELAN + 0.35)
+	etat.dernier, etat.debut = maintenant, nil
 
-	local e = etat.emplacement
-	local matiere, pvMax = e:GetAttribute("Matiere"), e:GetAttribute("PVMax")
-	local bonusForce, bonusPieces = Objets.bonus(joueur:GetAttribute("Attaques"), joueur:GetAttribute("Gant"))
-	local degats = Economie.degats(joueur:GetAttribute("Niveau"), charge, bonusForce)
-	local pv = math.max(0, e:GetAttribute("PV") - degats)
-	local combo = if charge >= Config.SEUIL_COMBO then joueur:GetAttribute("Combo") + 1 else 0
-	joueur:SetAttribute("Combo", combo)
-	if combo > joueur:GetAttribute("MeilleurCombo") then
-		joueur:SetAttribute("MeilleurCombo", combo)
+	local parfait = precision >= Config.PARFAIT
+	local bonus, nombre = Objets.bonus(joueur:GetAttribute("Attaques"), joueur:GetAttribute("Gant"))
+	local index = joueur:GetAttribute("Index")
+	local portee = Economie.portee(joueur:GetAttribute("Portee"), precision, elan, bonus * Economie.bonusIndex(index))
+	local biome, avancee = Biomes.position(portee)
+	local des, chance = Economie.lancer(nombre, joueur:GetAttribute("Des"), alea)
+	if parfait then
+		chance *= 2
+		joueur:SetAttribute("Cristaux", joueur:GetAttribute("Cristaux") + 1)
 	end
+	local etoiles = Economie.evenement(workspace:GetServerTimeNow())
+	if etoiles then
+		chance *= Config.EVENEMENT_CHANCE
+	end
+	local creature = Creatures.tirer(biome, chance, alea)
+	local prime = Economie.prime(biome)
+	joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") + prime)
 
-	local casse, gain = pv <= 0, 0
-	if casse then
-		gain = Economie.gain(matiere, pvMax, combo, bonusPieces)
-		etat.pretA = maintenant + Config.DELAI_SERVEUR
+	local vus = Economie.lireIndex(index)
+	local nouvelle = not vus[creature.id]
+	if nouvelle then
+		joueur:SetAttribute("Index", index .. (if index ~= "" then "," else "") .. creature.id)
 	end
-	Evenements.Impact:FireAllClients({
-		emplacement = e.Name,
-		joueur = joueur.UserId,
-		idMur = e:GetAttribute("IdMur"),
-		matiere = matiere,
-		charge = charge,
-		attaque = attaque,
-		parfait = Economie.estParfait(charge),
-		degats = degats,
-		pv = pv,
-		pvMax = pvMax,
-		combo = combo,
-		casse = casse,
-		gain = gain,
+	-- dans l'enclos s'il reste une place, sinon dans le sac ; sac plein : la moins bonne du sac est vendue
+	local enclos, sac = Creatures.lire(joueur:GetAttribute("Enclos")), Creatures.lire(joueur:GetAttribute("Sac"))
+	table.insert(if #enclos < joueur:GetAttribute("Places") then enclos else sac, creature)
+	if #sac > Config.SAC_MAX then
+		local pire = 1
+		for i, c in sac do
+			if Creatures.revenu(c) < Creatures.revenu(sac[pire]) then
+				pire = i
+			end
+		end
+		joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") + Creatures.revenu(table.remove(sac, pire)) * Config.VENTE)
+	end
+	ranger(joueur, enclos, sac)
+
+	Evenements.Onde:FireAllClients({
+		joueur = joueur.UserId, emplacement = etat.emplacement.Name, attaque = joueur:GetAttribute("Attaque"),
+		precision = precision, parfait = parfait, portee = portee, biome = biome, avancee = avancee,
+		des = des, chance = chance, etoiles = etoiles, creature = creature, nouvelle = nouvelle, prime = prime,
 	})
-	if casse then
-		joueur:SetAttribute("Murs", joueur:GetAttribute("Murs") + 1)
-		joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") + gain)
-		nouveauMur(joueur, e)
-	else
-		e:SetAttribute("PV", pv)
+end)
+
+-- Panneaux en bois et dés dorés.
+Evenements.Ameliorer.OnServerEvent:Connect(function(joueur, quoi)
+	if not pret(joueur) then
+		return
+	end
+	local pieces = joueur:GetAttribute("Pieces")
+	if quoi == "mannequin" then
+		local n = joueur:GetAttribute("Mannequin") + 1
+		local m = Economie.mannequins[n]
+		if m and pieces >= m.prix then
+			joueur:SetAttribute("Pieces", pieces - m.prix)
+			joueur:SetAttribute("Mannequin", n)
+		end
+	elseif quoi == "places" then
+		local places = joueur:GetAttribute("Places")
+		local prix = Economie.places[places]
+		if prix and pieces >= prix then
+			joueur:SetAttribute("Pieces", pieces - prix)
+			joueur:SetAttribute("Places", places + 2)
+		end
+	elseif quoi == "de" then
+		local des, cristaux = joueur:GetAttribute("Des"), joueur:GetAttribute("Cristaux")
+		if des < Economie.DES_MAX and cristaux >= Economie.coutDe(des) then
+			joueur:SetAttribute("Cristaux", cristaux - Economie.coutDe(des))
+			joueur:SetAttribute("Des", des + 1)
+		end
 	end
 end)
 
-Evenements.Ameliorer.OnServerEvent:Connect(function(joueur, combien)
-	local niveau, pieces = joueur:GetAttribute("Niveau"), joueur:GetAttribute("Pieces")
-	if not (etats[joueur] and niveau and pieces) then
+-- Créatures : poser (sac vers enclos), retirer, vendre (du sac), toutVendre, meilleures. i : rang dans la liste.
+Evenements.Creature.OnServerEvent:Connect(function(joueur, action, i)
+	if not pret(joueur) then
 		return
 	end
-	local n, prix = Economie.achat(niveau, pieces, if combien == 10 then 10 else 1)
-	if n > 0 then
-		joueur:SetAttribute("Pieces", pieces - prix)
-		joueur:SetAttribute("Niveau", niveau + n)
+	local enclos, sac = Creatures.lire(joueur:GetAttribute("Enclos")), Creatures.lire(joueur:GetAttribute("Sac"))
+	local places = joueur:GetAttribute("Places")
+	local rang = if type(i) == "number" and i % 1 == 0 then i else 0
+	local gain = 0
+	if action == "poser" and sac[rang] and #enclos < places then
+		table.insert(enclos, table.remove(sac, rang))
+	elseif action == "retirer" and enclos[rang] and #sac < Config.SAC_MAX then
+		table.insert(sac, table.remove(enclos, rang))
+	elseif action == "vendre" and sac[rang] then
+		gain = Creatures.revenu(table.remove(sac, rang)) * Config.VENTE
+	elseif action == "toutVendre" then
+		gain = Creatures.total(sac) * Config.VENTE
+		sac = {}
+	elseif action == "meilleures" then
+		enclos, sac = Creatures.meilleures(enclos, sac, places)
+	else
+		return
 	end
+	if gain > 0 then
+		joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") + gain)
+	end
+	ranger(joueur, enclos, sac)
 end)
 
 -- Boutique : attaques et gants. Toutes les règles sont dans Objets.acheter.
 Evenements.Acheter.OnServerEvent:Connect(function(joueur, genre, id)
+	if not pret(joueur) then
+		return
+	end
 	local avoir = {}
-	for _, c in { "Pieces", "Attaques", "Gants", "Gant" } do
+	for _, c in { "Pieces", "Attaques", "Attaque", "Gants", "Gant" } do
 		avoir[c] = joueur:GetAttribute(c)
-		if avoir[c] == nil then
-			return -- sauvegarde pas encore chargée
-		end
 	end
 	for c, v in Objets.acheter(genre, id, avoir) or {} do
 		joueur:SetAttribute(c, v)
 	end
 end)
 
--- Pièces de test, dans Studio seulement. La partie n'est alors plus sauvegardée.
+-- Aide de test, dans Studio seulement. La partie n'est alors plus sauvegardée.
 Evenements.Essai.OnServerEvent:Connect(function(joueur)
-	if RunService:IsStudio() and joueur:GetAttribute("Pieces") then
+	if RunService:IsStudio() and joueur:GetAttribute("Portee") then
 		joueur:SetAttribute("Essai", true)
-		joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") + 1e6)
+		joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") * 10 + 1e6)
+		joueur:SetAttribute("Portee", joueur:GetAttribute("Portee") * 10)
+		joueur:SetAttribute("Cristaux", joueur:GetAttribute("Cristaux") + 20)
 	end
 end)
 
@@ -313,11 +369,24 @@ for _, j in Players:GetPlayers() do
 	task.spawn(arrivee, j)
 end
 
+-- Les créatures de l'enclos rapportent chaque seconde.
+task.spawn(function()
+	while true do
+		task.wait(1)
+		for joueur in etats do
+			local gain = Creatures.total(Creatures.lire(joueur:GetAttribute("Enclos")))
+			if gain > 0 then
+				joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") + gain)
+			end
+		end
+	end
+end)
+
 task.spawn(function()
 	while true do
 		task.wait(Config.SAUVEGARDE_AUTO)
 		for _, j in Players:GetPlayers() do
-			if etats[j] and j:GetAttribute("Murs") then
+			if etats[j] and j:GetAttribute("Portee") then
 				task.spawn(Sauvegarde.enregistrer, j)
 			end
 		end
@@ -327,7 +396,7 @@ end)
 game:BindToClose(function()
 	local restants = 0
 	for _, j in Players:GetPlayers() do
-		if etats[j] and j:GetAttribute("Murs") then
+		if etats[j] and j:GetAttribute("Portee") then
 			restants += 1
 			task.spawn(function()
 				Sauvegarde.enregistrer(j)

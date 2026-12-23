@@ -1,116 +1,120 @@
 -- Calculs purs (aucun objet Roblox) : utilisés par le serveur, le client et les tests.
 local Config = require(script.Parent.Config)
-local Matieres = require(script.Parent.Matieres)
+local Biomes = require(script.Parent.Biomes)
+local Creatures = require(script.Parent.Creatures)
 
 local Economie = {}
 
-function Economie.force(niveau: number): number
-	return Config.FORCE_BASE * Config.FORCE_CROISSANCE ^ (niveau - 1)
+-- Mannequins d'entraînement : portée gagnée à chaque coup.
+Economie.mannequins = {
+	{ nom = "PAILLE", gain = 1, prix = 0 },
+	{ nom = "BOIS", gain = 6, prix = 150 },
+	{ nom = "PIERRE", gain = 40, prix = 8e3 },
+	{ nom = "TERRE CUITE", gain = 260, prix = 200e3 },
+	{ nom = "FER", gain = 1700, prix = 5e6 },
+	{ nom = "GLACE", gain = 11e3, prix = 120e6 },
+	{ nom = "OR", gain = 72e3, prix = 2.5e9 },
+	{ nom = "MAGMA", gain = 470e3, prix = 50e9 },
+	{ nom = "ÉTOILE", gain = 3e6, prix = 900e9 },
+}
+-- Places d'enclos : prix pour passer de n à n + 2.
+Economie.places = { [6] = 1e3, [8] = 80e3, [10] = 10e6, [12] = 800e6, [14] = 60e9, [16] = 4e12 }
+
+---------------------------------------------------------------- précision et portée
+-- distance : écart entre le curseur et le centre de la cible, en part de la hauteur d'écran.
+function Economie.precision(distance: number): number
+	return math.clamp(1 - math.max(distance - 0.008, 0) / Config.RAYON_CIBLE, 0, 1)
 end
 
-function Economie.cout(niveau: number): number
-	return math.floor(Config.COUT_BASE * Config.COUT_CROISSANCE ^ (niveau - 1))
+-- elan : 0 à 1, temps d'appui. Relâcher trop tôt coûte de la portée.
+function Economie.portee(portee: number, precision: number, elan: number, bonus: number): number
+	return portee * bonus * (0.25 + 0.75 * elan) * Config.PORTEE_MIN * Config.PORTEE_ECART ^ precision
 end
 
--- Combien de niveaux on peut acheter (au plus max) et à quel prix.
-function Economie.achat(niveau: number, pieces: number, max: number): (number, number)
-	local n, total = 0, 0
-	while n < max do
-		local c = Economie.cout(niveau + n)
-		if total + c > pieces then
-			break
+function Economie.verdict(precision: number): string
+	return if precision >= Config.PARFAIT then "PARFAIT" elseif precision >= Config.SUPER then "SUPER" elseif precision >= Config.BIEN then "BIEN" else "RATÉ"
+end
+
+-- Biomes complets dans l'index : +10 % de portée chacun.
+function Economie.bonusIndex(index: string?): number
+	local vus = Economie.lireIndex(index)
+	local complets = 0
+	for _, b in Biomes.liste do
+		local n = 0
+		for _, c in b.creatures do
+			n += if vus[c.id] then 1 else 0
 		end
-		total += c
-		n += 1
+		complets += if n == #b.creatures then 1 else 0
 	end
-	return n, total
+	return 1 + 0.1 * complets
 end
 
--- Position de la jauge (aller-retour 0 -> 1 -> 0) après t secondes d'appui.
-function Economie.jauge(t: number): number
-	local x = (math.max(t, 0) / Config.DUREE_MONTEE) % 2
-	return if x <= 1 then x else 2 - x
-end
-
-function Economie.estParfait(charge: number): boolean
-	return charge >= Config.SEUIL_PARFAIT
-end
-
--- Attaques permises pour cette charge parmi celles du joueur, et leur rang (1 = légère, 3 = spéciale).
--- Sans attaque achetée à ce palier, on redescend au palier d'avant.
-function Economie.palier(charge: number, possedees: { [string]: boolean }): ({ string }, number)
-	local noms, rang = { Config.ATTAQUES[1].noms[1] }, 1
-	for i, p in Config.ATTAQUES do
-		local ici = {}
-		for _, nom in p.noms do
-			if possedees[nom] then
-				table.insert(ici, nom)
-			end
-		end
-		if charge >= p.seuil and #ici > 0 then
-			noms, rang = ici, i
-		end
-	end
-	return noms, rang
-end
-
-function Economie.rang(attaque: string): number
-	for i, p in Config.ATTAQUES do
-		if table.find(p.noms, attaque) then
-			return i
+function Economie.lireIndex(index: string?): { [string]: boolean }
+	local r = {}
+	for id in string.gmatch(index or "", "%w+") do
+		if Biomes.parId[id] then
+			r[id] = true
 		end
 	end
-	return 1
+	return r
 end
 
--- bonus : multiplicateur des attaques et du gant (Partage/Objets).
-function Economie.degats(niveau: number, charge: number, bonus: number): number
-	local mult = if Economie.estParfait(charge) then Config.MULT_PARFAIT else Config.MULT_MIN + Config.MULT_CHARGE * charge
-	return math.max(1, math.floor(Economie.force(niveau) * mult * bonus + 0.5))
-end
+---------------------------------------------------------------- chance : les dés
+local NORMAL, DORE = { 1, 1, 1, 2, 2, 3 }, { 2, 2, 3, 3, 4, 5 }
 
-function Economie.pvMur(idMatiere: string, murs: number): number
-	local m = Matieres.parId[idMatiere]
-	return math.max(1, math.floor(Config.PV_BASE * m.pv * Config.PV_CROISSANCE ^ murs + 0.5))
-end
-
-function Economie.gain(idMatiere: string, pvMax: number, combo: number, bonusPieces: number): number
-	local m = Matieres.parId[idMatiere]
-	local bonus = 1 + Config.BONUS_COMBO * math.min(combo, Config.COMBO_MAX_BONUS)
-	return math.max(1, math.floor(pvMax * Config.GAIN_PAR_PV * (m.valeur or 1) * bonus * bonusPieces + 0.5))
-end
-
--- Tire une matière débloquée, toujours différente de la précédente.
--- alea() renvoie un nombre dans [0, 1[.
-function Economie.tirerMatiere(murs: number, precedente: string?, alea: () -> number): string
-	local choix, total = {}, 0
-	for _, m in Matieres.liste do
-		if murs >= m.seuil and m.id ~= precedente then
-			total += m.poids
-			table.insert(choix, m)
-		end
+-- nombre : dés du gant ; dores : combien sont dorés. Renvoie les faces et leur produit.
+function Economie.lancer(nombre: number, dores: number, alea: () -> number): ({ { dore: boolean, face: number, mult: number } }, number)
+	local des, produit = {}, 1
+	for i = 1, nombre do
+		local dore = i <= dores
+		local face = math.min(6, 1 + math.floor(alea() * 6))
+		local mult = (if dore then DORE else NORMAL)[face]
+		des[i] = { dore = dore, face = face, mult = mult }
+		produit *= mult
 	end
-	local r = alea() * total
-	for _, m in choix do
-		r -= m.poids
-		if r < 0 then
-			return m.id
-		end
+	return des, produit
+end
+
+-- Prix en cristaux du prochain dé doré.
+Economie.DES_MAX = 9
+function Economie.coutDe(dores: number): number
+	return 3 + dores * (dores + 2)
+end
+
+---------------------------------------------------------------- événement
+-- Le même calcul partout, à partir de l'horloge du serveur : en cours ?, secondes avant le prochain changement.
+function Economie.evenement(horloge: number): (boolean, number)
+	local t = horloge % Config.EVENEMENT_PERIODE
+	local debut = Config.EVENEMENT_PERIODE - Config.EVENEMENT_DUREE
+	return t >= debut, if t >= debut then Config.EVENEMENT_PERIODE - t else debut - t
+end
+
+-- Argent gagné sur le chemin de l'onde.
+function Economie.prime(biome: number): number
+	local s = 0
+	for b = 1, biome do
+		s += Creatures.base(b)
 	end
-	return choix[#choix].id
+	return math.floor(s * Config.PRIME_BIOME)
+end
+
+-- string.upper et string.lower laissent les lettres accentuées telles quelles.
+local ACCENTS = { ["é"] = "É", ["è"] = "È", ["ê"] = "Ê", ["à"] = "À", ["â"] = "Â", ["ç"] = "Ç", ["î"] = "Î", ["ô"] = "Ô", ["œ"] = "Œ" }
+function Economie.majuscules(t: string): string
+	return (string.upper(t):gsub(utf8.charpattern, ACCENTS))
 end
 
 local SUFFIXES = { "", "K", "M", "Md", "T", "Qa", "Qi", "Sx", "Sp", "Oc" }
 function Economie.format(n: number): string
 	local i = 1
-	while n >= 1000 and i < #SUFFIXES do
+	while n >= 999.5 and i < #SUFFIXES do
 		n /= 1000
 		i += 1
 	end
 	if i == 1 then
-		return tostring(math.floor(n))
+		return if n < 10 and n % 1 > 0.05 then string.format("%.1f", n) else tostring(math.floor(n + 0.5))
 	end
-	return (string.format(if n < 100 then "%.1f" else "%.0f", n):gsub("%.0$", "")) .. SUFFIXES[i]
+	return (string.format(if n < 99.95 then "%.1f" else "%.0f", n):gsub("%.0$", "")) .. SUFFIXES[i]
 end
 
 return Economie

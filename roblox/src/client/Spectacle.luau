@@ -1,5 +1,5 @@
 -- Mise en scène propre à chaque attaque : ce qui se passe pendant le mouvement, puis au contact.
--- Les instants sont ceux des poses de Partage/Attaques. sol : pied du joueur, le mur vers -z.
+-- Les instants sont ceux des poses de Partage/Attaques. sol : pied du joueur, le torii vers -z.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Partage").Config)
@@ -20,6 +20,9 @@ local COULEURS = {
 	Seisme = rgb(214, 150, 90),
 	Final = C.rouge,
 }
+
+-- 1 légère, 2 moyenne, 3 spéciale
+local RANGS = { Eclair = 1, Toupie = 2, Dragon = 2, Pluie = 2, Meteore = 3, Seisme = 3, Final = 3 }
 
 local Spectacle = {}
 
@@ -104,13 +107,18 @@ function Spectacle.couleur(nom: string): Color3
 	return COULEURS[nom]
 end
 
--- Contact. face : point d'impact, +z vers le joueur.
-function Spectacle.contact(nom: string, face: CFrame, sol: CFrame, rang: number, casse: boolean)
-	local couleur = COULEURS[nom]
+function Spectacle.rang(nom: string): number
+	return RANGS[nom]
+end
+
+-- Contact avec l'air : l'onde part d'ici. face : point d'impact, +z vers le joueur.
+function Spectacle.contact(nom: string, face: CFrame, sol: CFrame)
+	local couleur, rang = COULEURS[nom], RANGS[nom]
 	local devant = face * CFrame.new(0, 0, 0.4)
 	Effets.onde(devant, 0.5, 4 + rang * 3, couleur, 0.35)
-	if rang > 1 then
-		task.delay(0.05, Effets.onde, devant, 0.5, 7 + rang * 4, BLANC, 0.45)
+	task.delay(0.05, Effets.onde, devant, 0.5, 7 + rang * 4, BLANC, 0.45)
+	for i = 1, 2 + rang do
+		task.delay(i * 0.05, Effets.onde, face * CFrame.new(0, 0, -i * 4), 1, 6 + i * 3, if i % 2 == 0 then BLANC else couleur, 0.5)
 	end
 	if nom == "Meteore" then
 		Effets.particules("braises", 45, devant, couleur)
@@ -120,11 +128,6 @@ function Spectacle.contact(nom: string, face: CFrame, sol: CFrame, rang: number,
 		Effets.onde(sol * CFrame.new(0, 0.3, 0) * PLAT, 1, 18, BLANC, 0.6)
 	elseif nom == "Final" then
 		Effets.particules("etincelles", 50, devant, couleur)
-		if casse then -- le souffle continue derrière le mur
-			for i = 1, 4 do
-				task.delay(i * 0.06, Effets.onde, face * CFrame.new(0, 0, -i * 5), 1, 8 + i * 3, if i % 2 == 0 then BLANC else couleur, 0.5)
-			end
-		end
 	end
 end
 

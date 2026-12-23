@@ -1,4 +1,4 @@
--- Effets manga : images d'impact, lignes de vitesse, onomatopées, nuages de poussière, caméra.
+-- Effets manga : images d'impact, lignes de vitesse, nuages de poussière, caméra.
 -- Tout est dessiné par le code, aucune image à importer.
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
@@ -8,7 +8,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Partage").Config)
-local Casse = require(ReplicatedStorage:WaitForChild("Partage").Casse)
+local Particules = require(ReplicatedStorage:WaitForChild("Partage").Particules)
 local Fracture = require(ReplicatedStorage:WaitForChild("Partage").Fracture)
 local Plans = require(ReplicatedStorage:WaitForChild("Partage").Plans)
 local C = Config.COULEURS
@@ -85,7 +85,9 @@ local secousse, champ = 0, 0
 local CHAMP_NORMAL = 70
 local champLisse = 0
 -- Plans de caméra de l'attaque en cours ; horloge() donne l'instant de l'animation, nil quand elle est finie.
-local prise: { base: CFrame, echelle: number, plans: any, horloge: () -> number? }? = nil
+-- vue : à la place des plans, une fonction qui donne la caméra à chaque image (visée, voyage de l'onde, entraînement).
+type Prise = { base: CFrame?, echelle: number?, plans: any, horloge: (() -> number?)?, vue: ((number) -> (CFrame, number))? }
+local prise: Prise? = nil
 local derniereVue: { cf: CFrame, champ: number }? = nil
 local retour = 1 -- 0 -> 1 : retour en douceur vers la caméra normale
 local DUREE_RETOUR = 0.3
@@ -101,17 +103,22 @@ function Effets.champ(decalage: number)
 	champ = decalage
 end
 
--- base : sol sous le joueur, le mur vers -z.
+function Effets.cadrer(vue: (number) -> (CFrame, number))
+	prise = { vue = vue }
+end
+
+-- base : sol sous le joueur, le torii vers -z.
 function Effets.filmer(base: CFrame, echelle: number, plans, horloge: () -> number?)
 	if not calme() then
 		prise = { base = base, echelle = echelle, plans = plans, horloge = horloge }
 	end
 end
 
-function Effets.finPrise()
+-- sec : la caméra normale revient d'un coup, sans glisser.
+function Effets.finPrise(sec: boolean?)
 	if prise then
 		prise = nil
-		retour = 0
+		retour = if sec then 1 else 0
 	end
 end
 
@@ -123,8 +130,11 @@ RunService:BindToRenderStep("CameraManga", Enum.RenderPriority.Camera.Value + 1,
 	local camera = workspace.CurrentCamera
 	champLisse += (champ - champLisse) * math.min(1, dt * 18)
 	local champBase = CHAMP_NORMAL
-	local t = prise and prise.horloge()
-	if prise and t then
+	local t = prise and prise.horloge and prise.horloge()
+	if prise and prise.vue then
+		camera.CFrame, champBase = prise.vue(dt)
+		derniereVue = { cf = camera.CFrame, champ = champBase }
+	elseif prise and t then
 		local position, cible, roulis, c = Plans.a(prise.plans, t)
 		local e = prise.echelle
 		camera.CFrame = CFrame.lookAt(prise.base * (position * e), prise.base * (cible * e)) * CFrame.Angles(0, 0, math.rad(-roulis))
@@ -266,7 +276,7 @@ function Effets.etoile(position: Vector3, normale: Vector3, taille: number, coul
 	end
 end
 
--- Images rémanentes quand le joueur fonce vers son mur.
+-- Images rémanentes quand le joueur fonce vers son torii.
 function Effets.trainee(depuis: Vector3, vers: Vector3)
 	local d = vers - depuis
 	if d.Magnitude < 4 then
@@ -298,9 +308,9 @@ end
 local eclats = {} -- tous les petits éclats en vol, déplacés ensemble à chaque image
 local MAX_ECLATS = 420
 
--- repere : point d'impact, +z vers le joueur. genre : voir Partage/Casse.
+-- repere : point d'impact, +z vers le joueur. genre : voir Partage/Particules.
 function Effets.particules(nom: string, nombre: number, repere: CFrame, couleur: Color3)
-	local genre = Casse.genres[nom]
+	local genre = Particules.genres[nom]
 	for _ = 1, math.min(nombre, MAX_ECLATS - #eclats) do
 		local teinte = (genre.couleur or couleur):Lerp(if math.random() < 0.5 then C.papier else C.encre, math.random() * 0.28)
 		local p = bloc(genre.taille * (0.7 + math.random() * 0.7), repere, teinte, genre.brille)
@@ -309,7 +319,7 @@ function Effets.particules(nom: string, nombre: number, repere: CFrame, couleur:
 			p.Size = Vector3.one * p.Size.X
 		end
 		table.insert(eclats, {
-			p = p, genre = genre, repere = repere, v = Casse.gerbe(genre, math.random), taille = p.Size,
+			p = p, genre = genre, repere = repere, v = Particules.gerbe(genre, math.random), taille = p.Size,
 			debut = os.clock(), duree = genre.duree * (0.7 + math.random() * 0.5), tour = Vector3.new(math.random(), math.random(), math.random()) * 18,
 		})
 	end
@@ -326,9 +336,9 @@ RunService.Heartbeat:Connect(function()
 			eclats[#eclats] = nil
 			continue
 		end
-		local position = e.repere * Casse.vol(e.genre, e.v, t)
+		local position = e.repere * Particules.vol(e.genre, e.v, t)
 		if e.genre.file then
-			e.p.CFrame = CFrame.lookAt(position, e.repere * Casse.vol(e.genre, e.v, t + 0.02))
+			e.p.CFrame = CFrame.lookAt(position, e.repere * Particules.vol(e.genre, e.v, t + 0.02))
 		else
 			e.p.CFrame = CFrame.new(position) * CFrame.Angles(e.tour.X * t, e.tour.Y * t, e.tour.Z * t)
 		end

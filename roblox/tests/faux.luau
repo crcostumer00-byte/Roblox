@@ -1,0 +1,317 @@
+-- Faux Roblox pour les tests hors Studio : vraies Instances (Lune), horloge et tâches simulées, signaux qui se déclenchent.
+-- Une propriété inconnue de Roblox provoque une erreur, comme dans Studio.
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+local CF = roblox.CFrame
+
+local PAS = 1 / 30
+local F = { heure = 100, roblox = roblox }
+
+---------------------------------------------------------------- tâches
+local file = {}
+local numero = 0
+local function reprendre(co, ...)
+	local ok, e = coroutine.resume(co, ...)
+	if not ok then error(debug.traceback(co, tostring(e)), 0) end
+end
+local function planifier(delai, f, ...)
+	numero += 1
+	table.insert(file, { t = F.heure + (delai or 0), n = numero, f = f, args = table.pack(...) })
+end
+local tache = {}
+function tache.wait(d)
+	local co, debut = coroutine.running(), F.heure
+	planifier(math.max(d or 0, PAS), function() reprendre(co, F.heure - debut) end)
+	return coroutine.yield()
+end
+function tache.spawn(f, ...)
+	local co = if type(f) == "thread" then f else coroutine.create(f)
+	reprendre(co, ...)
+	return co
+end
+function tache.delay(d, f, ...) planifier(d, function(...) tache.spawn(f, ...) end, ...) end
+function tache.defer(f, ...) planifier(0, function(...) tache.spawn(f, ...) end, ...) end
+
+---------------------------------------------------------------- signaux
+local function signal()
+	local s = { liens = {} }
+	function s:Connect(f)
+		local l = { f = f }
+		function l:Disconnect() l.f = nil end
+		table.insert(s.liens, l)
+		return l
+	end
+	s.Once = s.Connect
+	function s:Wait()
+		local co = coroutine.running()
+		local l; l = s:Connect(function(...) l:Disconnect(); reprendre(co, ...) end)
+		return coroutine.yield()
+	end
+	function s:Fire(...)
+		for _, l in table.clone(s.liens) do
+			if l.f then tache.spawn(l.f, ...) end
+		end
+	end
+	return s
+end
+F.signal = signal
+-- signaux des Instances : retrouvés par un numéro écrit en attribut
+local parInstance, compte = {}, 0
+local function de(o, nom)
+	local id = o:GetAttribute("_id")
+	if not id then
+		compte += 1; id = compte
+		o:SetAttribute("_id", id)
+	end
+	local cle = id .. nom
+	parInstance[cle] = parInstance[cle] or signal()
+	return parInstance[cle]
+end
+F.signalDe = de
+for classe, noms in {
+	Instance = { "Destroying", "Changed", "DescendantAdded" }, GuiObject = { "InputBegan", "InputEnded" }, GuiButton = { "Activated" }, BasePart = { "Touched" },
+} do
+	for _, n in noms do
+		roblox.implementProperty(classe, n, function(o) return de(o, n) end, function() end)
+	end
+end
+roblox.implementMethod("Instance", "GetPropertyChangedSignal", function(o, n) return de(o, "p" .. n) end)
+roblox.implementMethod("Instance", "GetAttributeChangedSignal", function(o, n) return de(o, "a" .. n) end)
+roblox.implementMethod("Instance", "WaitForChild", function(i, n) return i:FindFirstChild(n) or error("absent : " .. n) end)
+
+---------------------------------------------------------------- géométrie et moteur
+local function pieces(m) local t = {} for _, p in m:GetDescendants() do if p:IsA("BasePart") then table.insert(t, p) end end return t end
+F.pieces = pieces
+local function pivot(m)
+	if not m:IsA("Model") then return m.CFrame end
+	local r = m:FindFirstChild("HumanoidRootPart")
+	return if r then r.CFrame else m:GetAttribute("_pivot") or CF.new()
+end
+roblox.implementMethod("PVInstance", "GetPivot", pivot)
+roblox.implementMethod("PVInstance", "PivotTo", function(m, cf)
+	if not m:IsA("Model") then m.CFrame = cf return end
+	local d = cf * pivot(m):Inverse()
+	for _, p in pieces(m) do p.CFrame = d * p.CFrame; p.Position = p.CFrame.Position end -- Lune ne relie pas les deux
+	m:SetAttribute("_pivot", cf)
+end)
+roblox.implementMethod("Model", "ScaleTo", function(m, e)
+	for _, p in pieces(m) do
+		p.Size = p.Size * e
+		p.CFrame = CF.new(p.CFrame.Position * e) * (p.CFrame - p.CFrame.Position)
+	end
+end)
+roblox.implementMethod("Model", "GetBoundingBox", function(m)
+	local a, b = roblox.Vector3.new(1e9, 1e9, 1e9), roblox.Vector3.new(-1e9, -1e9, -1e9)
+	for _, p in pieces(m) do a, b = a:Min(p.CFrame.Position - p.Size / 2), b:Max(p.CFrame.Position + p.Size / 2) end
+	return CF.new((a + b) / 2), b - a
+end)
+roblox.implementMethod("Sound", "Play", function() end)
+roblox.implementProperty("BasePart", "AssemblyLinearVelocity", function() return roblox.Vector3.zero end, function() end)
+roblox.implementProperty("Attachment", "WorldPosition", function() return roblox.Vector3.zero end, function() end)
+roblox.implementMethod("Folder", "BulkMoveTo", function(_, liste, cadres)
+	assert(#liste == #cadres, "BulkMoveTo : listes inégales")
+	for i, p in liste do
+		local c = cadres[i]
+		assert(c.X == c.X and math.abs(c.X) + math.abs(c.Y) + math.abs(c.Z) < 1e5, "position impossible")
+		p.CFrame = c
+	end
+end)
+roblox.implementMethod("Folder", "GetServerTimeNow", function() return F.heure end)
+
+---------------------------------------------------------------- lieux et services
+local monde = roblox.Instance.new("Folder"); monde.Name = "Workspace"
+local terrain = roblox.Instance.new("Part"); terrain.Name = "Terrain"; terrain.Parent = monde
+local camera = roblox.Instance.new("Camera"); camera.Name = "CurrentCamera"; camera.Parent = monde
+F.monde = monde
+local gui = roblox.Instance.new("Folder"); gui.Name = "PlayerGui"
+F.gui = gui
+local hote = roblox.Instance.new("Folder")
+gui.Parent = hote
+local reserve = roblox.Instance.new("Folder")
+F.reserve = reserve
+
+-- joueur : attributs qui préviennent quand ils changent
+function F.joueur(id)
+	local a, s = {}, {}
+	local j = { UserId = id, Parent = monde, CharacterAdded = signal(), CharacterAppearanceLoaded = signal(), Character = nil }
+	function j:SetAttribute(k, v)
+		local avant = a[k]; a[k] = v
+		if avant ~= v and s[k] then s[k]:Fire() end
+	end
+	function j:GetAttribute(k) return a[k] end
+	function j:GetAttributeChangedSignal(k) s[k] = s[k] or signal(); return s[k] end
+	function j:WaitForChild(n) return assert(n == "PlayerGui" and gui) end
+	function j:FindFirstChild() end
+	return j
+end
+F.moi = F.joueur(7)
+
+local souris = { position = roblox.Vector2.new(640, 360) }
+F.souris = souris
+F.tweens = {}
+F.services = {
+	Players = { LocalPlayer = F.moi, PlayerAdded = signal(), PlayerRemoving = signal(), joueurs = { F.moi },
+		GetPlayers = function(s) return s.joueurs end,
+		GetPlayerByUserId = function(s, id) for _, j in s.joueurs do if j.UserId == id then return j end end end,
+		GetPlayerFromCharacter = function() end },
+	UserInputService = { TouchEnabled = false, MouseEnabled = true, MouseIconEnabled = true, InputBegan = signal(), InputEnded = signal(), InputChanged = signal(), WindowFocusReleased = signal(), GetMouseLocation = function() return souris.position end },
+	ProximityPromptService = { Enabled = true, PromptTriggered = signal() },
+	GuiService = { ReducedMotionEnabled = false },
+	Lighting = roblox.Instance.new("Folder"),
+	ContentProvider = { PreloadAsync = function() end },
+	SoundService = roblox.Instance.new("Folder"),
+	DataStoreService = { GetDataStore = function() return { GetAsync = function() end, UpdateAsync = function() end } end },
+	CollectionService = { AddTag = function() end, GetTagged = function() return {} end },
+	MarketplaceService = { PromptGamePassPurchaseFinished = signal() },
+	PhysicsService = { RegisterCollisionGroup = function() end, CollisionGroupSetCollidable = function() end },
+	TweenService = { Create = function(_, o, info, props)
+		for k in props do local _ = o[k] end -- la propriété existe ?
+		return { Completed = signal(), Play = function()
+			planifier(info[1] or 0, function() if o.Parent then for k, v in props do o[k] = v end end end)
+		end }
+	end },
+	RunService = { studio = true, IsStudio = function(s) return s.studio end, rendu = {}, BindToRenderStep = function(s, _, _, f) table.insert(s.rendu, f) end, PreSimulation = signal(), Heartbeat = signal(), RenderStepped = signal() },
+}
+
+-- ReplicatedStorage : les modules d'un côté, les vrais objets de l'autre
+local cache = {}
+F.cache = cache
+local function dossier(chemin)
+	return setmetatable({}, { __index = function(_, k)
+		if k == "WaitForChild" then return function(_, n) return dossier(chemin .. "/" .. n) end end
+		if k == "Parent" then return dossier((chemin:gsub("/[^/]+$", ""))) end
+		if k == "chemin" then return chemin end
+		return dossier(chemin .. "/" .. k)
+	end })
+end
+F.dossier = dossier
+F.evenements = {}
+F.services.ReplicatedStorage = setmetatable({}, { __index = function(_, k)
+	if k == "WaitForChild" then return function(_, n) return if n == "Evenements" then F.evenements else dossier("RS/" .. n) end end
+	return function(_, ...) return reserve[k](reserve, ...) end
+end })
+-- serveur <-> joueur : les vrais appels passent par ici
+for nom in require("@lune/serde").decode("json", fs.readFile("default.project.json")).tree.ReplicatedStorage.Evenements do
+	if nom:sub(1, 1) ~= "$" then
+		local serveur, client = signal(), signal()
+		F.evenements[nom] = {
+			OnServerEvent = serveur, OnClientEvent = client,
+			FireServer = function(_, ...) tache.delay(0.05, function(...) serveur:Fire(F.moi, ...) end, ...) end,
+			FireAllClients = function(_, ...) tache.delay(0.05, function(...) client:Fire(...) end, ...) end,
+		}
+	end
+end
+
+local env
+local sources = {} -- lus d'avance : lire un fichier met la tâche en attente
+for _, d in { "src/partage", "src/client", "src/serveur" } do
+	for _, f in fs.readDir(d) do sources[d .. "/" .. f] = fs.readFile(d .. "/" .. f) end
+end
+function F.source(chemin)
+	return (assert(sources[chemin], chemin):gsub("[%w_]+%.AbsoluteSize", "TAILLE_ECRAN"):gsub("%.Parent = ReplicatedStorage", ".Parent = RESERVE"):gsub("workspace%.Terrain", "TERRAIN"):gsub("workspace%.CurrentCamera", "CAMERA"):gsub("%.Parent = joueur\n", ".Parent = RESERVE\n"))
+end
+local function charger(d)
+	local c = if type(d) == "string" then d else d.chemin:gsub("^RS/Partage", "src/partage")
+	if cache[c] == nil then
+		local avant = env.script
+		env.script = dossier(c)
+		cache[c] = luau.load(F.source(c .. ".luau"), { debugName = c, environment = env })()
+		env.script = avant
+	end
+	return cache[c]
+end
+F.charger = charger
+env = {
+	game = { GetService = function(_, n) return assert(F.services[n], n) end, BindToClose = function() end },
+	workspace = monde, require = charger, task = tache, warn = function(...) print("ALERTE", ...) end, print = print,
+	os = { clock = function() return F.heure end },
+	math = setmetatable({ random = function(a, b) if a then return math.random(a, b) end return math.random() end }, { __index = math }),
+	Random = { new = function(g)
+		local s = g or math.random(1, 1e6)
+		return { NextNumber = function() s = (s * 1103515245 + 12345) % 2147483648 return s / 2147483648 end }
+	end },
+	TweenInfo = { new = function(...) return { ... } end },
+	Instance = roblox.Instance, Enum = roblox.Enum, RESERVE = reserve, TERRAIN = terrain, CAMERA = camera,
+	TAILLE_ECRAN = roblox.Vector2.new(1280, 720), -- propriété calculée par le moteur, absente ici
+}
+for _, n in { "CFrame", "Color3", "Vector2", "Vector3", "UDim", "UDim2", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "ColorSequence", "ColorSequenceKeypoint", "PhysicalProperties" } do
+	env[n] = roblox[n]
+end
+F.env = env
+
+-- Lance un script (pas un module) comme Roblox.
+function F.lancer(chemin)
+	env.script = dossier((chemin:gsub("%.%w+%.luau$", "")))
+	local f = luau.load(F.source(chemin), { debugName = chemin, environment = env })
+	tache.spawn(f)
+end
+
+-- Fait passer le temps, image par image.
+function F.avancer(duree, chaque)
+	local fin = F.heure + duree
+	local R = F.services.RunService
+	while F.heure < fin - 1e-6 do
+		F.heure += PAS
+		table.sort(file, function(a, b) return if a.t ~= b.t then a.t < b.t else a.n < b.n end)
+		local garde = 0
+		while file[1] and file[1].t <= F.heure do
+			local q = table.remove(file, 1)
+			q.f(table.unpack(q.args, 1, q.args.n))
+			garde += 1
+			assert(garde < 20000, "boucle sans fin")
+			table.sort(file, function(a, b) return if a.t ~= b.t then a.t < b.t else a.n < b.n end)
+		end
+		R.PreSimulation:Fire(PAS)
+		R.Heartbeat:Fire(PAS)
+		for _, f in R.rendu do f(PAS) end
+		R.RenderStepped:Fire(PAS)
+		if chaque and chaque() then return true end
+	end
+	return false
+end
+
+---------------------------------------------------------------- copies pour les aperçus
+local function c3(c) return { c.R, c.G, c.B } end
+function F.scene(racine, liste)
+	liste = liste or {}
+	for _, p in racine:GetDescendants() do
+		if p:IsA("BasePart") and p ~= terrain then
+			local m = p:FindFirstChildOfClass("SpecialMesh")
+			table.insert(liste, { cf = { p.CFrame:GetComponents() }, s = { p.Size.X, p.Size.Y, p.Size.Z }, c = c3(p.Color), t = p.Transparency, f = if m then m.MeshType.Name elseif p:IsA("Part") then p.Shape.Name else "Block", n = p.Material.Name == "Neon" })
+		end
+	end
+	return liste
+end
+function F.vue()
+	local cf = camera.CFrame
+	local but = cf * CF.new(0, 0, -10)
+	return { cam = { cf.X, cf.Y, cf.Z }, cible = { but.X, but.Y, but.Z }, champ = camera.FieldOfView }
+end
+function F.arbre(o)
+	local t = { classe = o.ClassName, nom = o.Name, enfants = {} }
+	local function v2(u) return { u.X.Scale, u.X.Offset, u.Y.Scale, u.Y.Offset } end
+	local function seq(q) local r = {} for _, k in q.Keypoints do table.insert(r, { k.Time, c3(k.Value) }) end return r end
+	if o:IsA("ScreenGui") then t.actif, t.ordre, t.plein = o.Enabled, o.DisplayOrder, o.IgnoreGuiInset end
+	if o:IsA("GuiObject") then
+		t.p, t.s, t.a, t.r, t.v, t.z = v2(o.Position), v2(o.Size), { o.AnchorPoint.X, o.AnchorPoint.Y }, o.Rotation, o.Visible, o.ZIndex
+		t.fond, t.ft = c3(o.BackgroundColor3), o.BackgroundTransparency
+		if not t.v then return t end
+	end
+	if o:IsA("TextLabel") or o:IsA("TextButton") then t.texte, t.c, t.tt, t.x, t.w = o.Text, c3(o.TextColor3), o.TextTransparency, o.TextXAlignment.Name, o.TextWrapped end
+	if o:IsA("UIStroke") then t.e, t.c = o.Thickness, c3(o.Color) end
+	if o:IsA("UICorner") then t.rayon = { o.CornerRadius.Scale, o.CornerRadius.Offset } end
+	if o:IsA("UIGradient") then t.couleurs, t.tour, t.actif = seq(o.Color), o.Rotation, o.Enabled end
+	if o:IsA("UIScale") then t.echelle = o.Scale end
+	if o:IsA("ScrollingFrame") then t.defile = { o.CanvasPosition.X, o.CanvasPosition.Y }; t.barre = { v2(o.CanvasSize), o.ScrollBarThickness } end
+	if o:IsA("ViewportFrame") then
+		t.pieces = F.scene(o)
+		local k = o:FindFirstChildOfClass("Camera")
+		t.camera = { cf = { k.CFrame:GetComponents() }, champ = k.FieldOfView }
+		return t
+	end
+	for _, e in o:GetChildren() do table.insert(t.enfants, F.arbre(e)) end
+	return t
+end
+
+return F

@@ -1,50 +1,42 @@
 -- Tous les réglages du jeu. C'est ici qu'on équilibre.
 return {
 	NB_EMPLACEMENTS = 8,
-
 	VITESSE = 24, -- marche, en studs par seconde (16 dans Roblox par défaut)
 
 	-- Salle VIP : numéro du game pass. Tant qu'il vaut 0, tout le monde entre (pratique pour tester).
 	PASS_VIP = 0,
 
-	-- Mur (studs)
-	LARGEUR = 18,
-	HAUTEUR = 12,
-	DISTANCE_FRAPPE = 3.4, -- entre la face du mur et le joueur
-	PORTEE_APPROCHE = 45, -- distance max pour foncer vers son mur
-	PORTEE_SERVEUR = 25, -- tolérance du serveur
+	-- Visée : le curseur doit être au centre de la cible quand on relâche.
+	RAYON_CIBLE = 0.2, -- rayon de la cible, en part de la hauteur d'écran
+	ELAN = 0.6, -- secondes pour armer le poing (en dessous, le coup part moins loin)
+	PARFAIT = 0.92, -- précision à partir de laquelle le coup est parfait
+	SUPER = 0.7,
+	BIEN = 0.4,
+	-- portée du coup = portée du joueur x PORTEE_MIN x PORTEE_ECART ^ précision (de 0,01 à 1,5)
+	PORTEE_MIN = 0.01,
+	PORTEE_ECART = 150,
 
-	-- Jauge
-	DUREE_MONTEE = 0.75, -- secondes pour aller de 0 à 1
-	SEUIL_PARFAIT = 0.9,
-	SEUIL_COMBO = 0.7,
-	MULT_MIN = 0.4,
-	MULT_CHARGE = 0.8,
-	MULT_PARFAIT = 2,
+	-- Parcours des biomes (studs)
+	LONGUEUR_BIOME = 130,
+	LARGEUR_COULOIR = 64,
+	DEPART_COULOIR = 14, -- du torii au premier biome
 
-	-- Attaques selon la charge au moment du relâchement (elles s'enchaînent à tour de rôle)
-	ATTAQUES = {
-		{ seuil = 0, noms = { "Eclair" } },
-		{ seuil = 0.45, noms = { "Toupie", "Dragon", "Pluie" } },
-		{ seuil = 0.9, noms = { "Meteore", "Seisme", "Final" } },
-	},
+	PORTEE_DEPART = 10,
+	DELAI_ENTRAINEMENT = 0.3, -- entre deux coups sur le mannequin
+	DELAI_TIR = 2.5, -- entre deux ondes
+	DISTANCE_SERVEUR = 60, -- tolérance du serveur autour de son torii
 
-	-- Rythme (secondes)
-	DELAI_NOUVEAU_MUR = 0.95, -- après la casse, avant que le suivant tombe
-	DUREE_CHUTE = 0.35,
-	DELAI_SERVEUR = 1.2,
-	DELAI_ENTRE_COUPS = 0.35,
+	-- Enclos et sac
+	PLACES_DEPART = 6,
+	PLACES_MAX = 18,
+	SAC_MAX = 60,
+	PRIME_BIOME = 4, -- argent gagné par biome traversé, en secondes de revenu d'une créature commune de ce biome
+	VENTE = 30, -- une créature se vend 30 secondes de son revenu
 
-	-- Économie
-	FORCE_BASE = 10,
-	FORCE_CROISSANCE = 1.16,
-	COUT_BASE = 14,
-	COUT_CROISSANCE = 1.185,
-	PV_BASE = 10,
-	PV_CROISSANCE = 1.036,
-	GAIN_PAR_PV = 0.55,
-	BONUS_COMBO = 0.1, -- +10 % de pièces par coup de combo
-	COMBO_MAX_BONUS = 10,
+	-- Pluie d'étoiles : chance doublée pour tout le monde
+	EVENEMENT_PERIODE = 300,
+	EVENEMENT_DUREE = 60,
+	EVENEMENT_CHANCE = 2,
 
 	SAUVEGARDE_AUTO = 90,
 

@@ -1,162 +1,133 @@
--- Boutique : onglets Force, Attaques et Gants, avec une vitrine animée par objet.
+-- Boutique : gants, attaques et dés. Cartes colorées selon la rareté, qui défilent de gauche à droite.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Partage = ReplicatedStorage:WaitForChild("Partage")
 local Attaques = require(Partage.Attaques)
-local Config = require(Partage.Config)
+local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
 local Objets = require(Partage.Objets)
 local Figurine = require(script.Parent.Figurine)
-local Gants = require(script.Parent.Gants)
 local Interface = require(script.Parent.Interface)
-local C = Config.COULEURS
-local creer, case, texte = Interface.creer, Interface.case, Interface.texte
+local Portrait = require(script.Parent.Portrait)
+local K = Interface.COULEURS
+local creer, cadre, texte = Interface.creer, Interface.cadre, Interface.texte
+local px = UDim2.fromOffset
 local moi = Players.LocalPlayer
 
-local Boutique = { surForce = nil, surObjet = nil, surEssai = nil }
+local Boutique = { surObjet = nil, surDe = nil, surEssai = nil }
 
-local GAUCHE = Enum.TextXAlignment.Left
-local GRIS = C.papier:Lerp(C.encre, 0.25)
-local CARTE = Vector2.new(197, 200)
-local DECLENCHE = { "TOUJOURS PRÊTE", "DEMI-CHARGE", "PLEINE CHARGE" }
-
----------------------------------------------------------------- cadre
-local panneau = case({ Name = "Boutique", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(860, 560), Visible = false, Active = true, ZIndex = 10 }, Interface.racine)
-Interface.redimensionnable(panneau)
-local titre = creer("Frame", { Size = UDim2.new(1, 0, 0, 62), BackgroundColor3 = C.rouge, BorderSizePixel = 0 }, panneau)
-texte({ Size = UDim2.fromOffset(300, 48), Position = UDim2.fromOffset(18, 7), Text = "BOUTIQUE", TextColor3 = C.papier, TextXAlignment = GAUCHE }, titre)
-local tBourse = texte({ AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(380, 38), Position = UDim2.new(1, -72, 0, 12), Text = "", TextColor3 = C.jaune, TextXAlignment = Enum.TextXAlignment.Right }, titre)
-local bFermer = case({ Classe = "TextButton", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(42, 42), Text = "X", Font = Enum.Font.Bangers, TextScaled = true, TextColor3 = C.encre }, titre)
-bFermer.Activated:Connect(function()
-	Boutique.ouvrir(false)
-end)
+local fenetre = Interface.fenetre("Boutique", "Boutique", K.vert, 780, 470)
+local corps = fenetre.corps
 
 local pages, onglets = {}, {}
-local pageActive = "Attaques"
+local active = "Gants"
 local function montrer(nom: string)
-	pageActive = nom
+	active = nom
 	for n, p in pages do
 		p.Visible = n == nom
-		onglets[n].BackgroundColor3 = if n == nom then C.jaune else GRIS
+		onglets[n].BackgroundColor3 = if n == nom then K.orange else K.gris
 	end
 end
-for i, nom in { "Attaques", "Gants", "Force" } do
-	local b = case({ Classe = "TextButton", Name = "Onglet" .. nom, Position = UDim2.fromOffset(18 + (i - 1) * 279, 76), Size = UDim2.fromOffset(266, 44), Text = "" }, panneau)
-	texte({ Size = UDim2.new(1, -16, 1, -10), Position = UDim2.fromOffset(8, 5), Text = string.upper(nom) }, b)
-	onglets[nom] = b
-	pages[nom] = creer("Frame", { Name = nom, BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 134), Size = UDim2.fromOffset(824, 412), Visible = false }, panneau)
-	b.Activated:Connect(function()
+for i, nom in { "Gants", "Attaques", "Dés" } do
+	onglets[nom] = Interface.bouton({ Name = "Onglet" .. nom, Position = px((i - 1) * 254, 0), Size = px(244, 40) }, corps, K.gris, nom)
+	pages[nom] = creer("ScrollingFrame", {
+		Name = nom, BackgroundTransparency = 1, BorderSizePixel = 0, Position = px(0, 54), Size = px(752, 338), Visible = false,
+		CanvasSize = px(0, 0), ScrollingDirection = Enum.ScrollingDirection.X, ScrollBarThickness = 10, ScrollBarImageColor3 = K.gris,
+	}, corps)
+	onglets[nom].Activated:Connect(function()
 		montrer(nom)
 	end)
 end
 
 ---------------------------------------------------------------- cartes
-type Carte = { objet: any, genre: string, bouton: TextButton, prix: TextLabel, bande: Frame, animer: (number) -> () }
+local LARGEUR, HAUTEUR = 184, 314
+type Carte = { objet: any, genre: string, bouton: TextButton, legende: TextLabel, animer: ((number) -> ())? }
 local cartes: { Carte } = {}
 
-local function pourcent(x: number): string
-	return `+{math.floor(x * 100 + 0.5)} %`
-end
-
-local function vitrine(parent: Instance, fond: Color3): (ViewportFrame, Camera)
-	local v = creer("ViewportFrame", {
-		Size = UDim2.new(1, 0, 0, 112), BackgroundColor3 = fond, BorderSizePixel = 0,
-		Ambient = Color3.fromRGB(170, 140, 160), LightColor = Color3.fromRGB(255, 226, 200), LightDirection = Vector3.new(-1, -1.4, 0.7),
-	}, parent)
-	local camera = creer("Camera", { FieldOfView = 34 }, v)
-	v.CurrentCamera = camera
-	return v, camera
-end
-
-local function carte(genre: string, objet, i: number, page: Frame, fond: Color3, detail: string): (Carte, ViewportFrame, Camera)
-	local x, y = (i - 1) % 4, math.floor((i - 1) / 4)
-	local b = case({ Classe = "TextButton", Name = objet.id, Position = UDim2.fromOffset(x * (CARTE.X + 12), y * (CARTE.Y + 12)), Size = UDim2.fromOffset(CARTE.X, CARTE.Y), Text = "", AutoButtonColor = true }, page)
-	local v, camera = vitrine(b, fond)
-	texte({ Size = UDim2.new(1, -16, 0, 26), Position = UDim2.fromOffset(8, 115), Text = objet.nom }, b)
-	texte({ Size = UDim2.new(1, -16, 0, 19), Position = UDim2.fromOffset(8, 142), Text = detail, TextColor3 = C.rouge }, b)
-	local bande = creer("Frame", { Size = UDim2.new(1, 0, 0, 34), Position = UDim2.new(0, 0, 1, -34), BackgroundColor3 = C.jaune, BorderSizePixel = 0 }, b)
-	local prix = texte({ Size = UDim2.new(1, -16, 1, -8), Position = UDim2.fromOffset(8, 4), Text = "" }, bande)
+local function carte(genre: string, objet, i: number, page): (Carte, Frame)
+	local r = Creatures.raretes[objet.rarete]
+	local f = cadre({ Name = objet.id, Position = px(4 + (i - 1) * (LARGEUR + 12), 4), Size = px(LARGEUR, HAUTEUR), BackgroundColor3 = r.couleur:Lerp(Color3.new(0, 0, 0), 0.12) }, page, 12, 3.5)
+	creer("UIGradient", { Rotation = 70, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(130, 120, 150)) }, f)
+	texte({ Size = px(LARGEUR - 14, 30), Position = px(7, 7), Text = objet.nom }, f)
+	texte({ Size = px(LARGEUR - 14, 18), Position = px(7, 37), Text = r.nom, TextColor3 = r.couleur:Lerp(Color3.new(1, 1, 1), 0.55) }, f, 2)
+	local b, legende = Interface.bouton({ Name = "Acheter", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = px(LARGEUR - 20, 42) }, f, K.vert, "")
 	b.Activated:Connect(function()
 		if Boutique.surObjet then
 			Boutique.surObjet(genre, objet.id)
 		end
 	end)
-	local c: Carte = { objet = objet, genre = genre, bouton = b, prix = prix, bande = bande, animer = function() end }
+	local c: Carte = { objet = objet, genre = genre, bouton = b, legende = legende }
 	table.insert(cartes, c)
-	return c, v, camera
+	page.CanvasSize = px(i * (LARGEUR + 12) + 4, 0)
+	return c, f
 end
 
-local FONDS = { Color3.fromRGB(255, 176, 102), Color3.fromRGB(224, 112, 138), Color3.fromRGB(110, 70, 150) }
+local function bandeau(f: Frame): Frame
+	return cadre({ Position = px(10, 206), Size = px(LARGEUR - 20, 48), BackgroundColor3 = K.noir, BackgroundTransparency = 0.45 }, f, 9)
+end
+
+local facesDes = {} -- dés dessinés, repeints quand on achète un dé doré
+for i, g in Objets.gants do
+	local _, f = carte("gant", g, i, pages.Gants)
+	Portrait.gant(g, { Position = px(12, 56), Size = px(160, 148) }, f)
+	local b = bandeau(f)
+	for k = 1, g.des do
+		local t = 15
+		local de = Interface.de({ Position = px((LARGEUR - 20 - g.des * (t + 2.5)) / 2 + (k - 1) * (t + 2.5), 5), Size = px(t, t) }, b, false, (k * 2) % 6 + 1)
+		table.insert(facesDes, { de = de, rang = k })
+	end
+	texte({ Position = px(4, 25), Size = px(LARGEUR - 28, 19), Text = if g.portee > 0 then `+{math.floor(g.portee * 100 + 0.5)} % PORTÉE` else `{g.des} DÉS DE CHANCE`, TextColor3 = K.portee:Lerp(Color3.new(1, 1, 1), 0.35) }, b, 2)
+end
+
 for i, a in Objets.attaques do
-	local rang = Economie.rang(a.id)
-	local detail = if a.force > 0 then `{pourcent(a.force)} FORCE, {DECLENCHE[rang]}` else DECLENCHE[rang]
-	local c, v, camera = carte("attaque", a, i, pages.Attaques, FONDS[rang], detail)
-	local f = Figurine.nouvelle(v)
+	local c, f = carte("attaque", a, i, pages.Attaques)
+	local v = creer("ViewportFrame", { Position = px(8, 56), Size = px(168, 148), BackgroundTransparency = 1, Ambient = Color3.fromRGB(180, 160, 180), LightColor = Color3.fromRGB(255, 240, 224), LightDirection = Vector3.new(-1, -1.4, 0.7) }, f)
+	local camera = creer("Camera", { FieldOfView = 34 }, v)
+	v.CurrentCamera = camera
+	local figurine = Figurine.nouvelle(v)
 	local duree = Attaques.attaques[a.id].duree
 	local porte = nil
 	c.animer = function(t)
 		if moi:GetAttribute("Gant") ~= porte then
 			porte = moi:GetAttribute("Gant")
-			f:habiller(Objets.parId.gant[porte or ""])
+			figurine:habiller(Objets.parId.gant[porte or ""])
 		end
-		local p = f:poser(a.id, math.max(0, t % (duree + 0.9) - 0.35))
-		camera.CFrame = CFrame.lookAt(Vector3.new(9.6, p.Y + 1.5, p.Z - 4.6), Vector3.new(p.X * 0.5, p.Y + 0.45, p.Z - 0.7))
+		local p = figurine:poser(a.id, math.max(0, t % (duree + 0.9) - 0.35))
+		camera.CFrame = CFrame.lookAt(Vector3.new(11.6, p.Y + 1.7, p.Z - 5.4), Vector3.new(p.X * 0.5, p.Y + 0.35, p.Z - 0.6))
 	end
 	c.animer(0.35 + Attaques.attaques[a.id].touches[1])
-end
-local tTotal
-do -- huitième case : bonus total des attaques
-	local f = case({ Position = UDim2.fromOffset(3 * (CARTE.X + 12), CARTE.Y + 12), Size = UDim2.fromOffset(CARTE.X, CARTE.Y), BackgroundColor3 = C.encre }, pages.Attaques)
-	texte({ Size = UDim2.new(1, -24, 0, 56), Position = UDim2.fromOffset(12, 22), Text = "CHAQUE ATTAQUE REND TOUS TES COUPS PLUS FORTS", TextColor3 = C.papier, TextWrapped = true }, f)
-	tTotal = texte({ Size = UDim2.new(1, -24, 0, 54), Position = UDim2.fromOffset(12, 98), Text = "", TextColor3 = C.jaune }, f)
-end
-
-for i, g in Objets.gants do
-	local t = {}
-	if g.force > 0 then
-		table.insert(t, pourcent(g.force) .. " FORCE")
-	end
-	if g.pieces > 0 then
-		table.insert(t, pourcent(g.pieces) .. " PIÈCES")
-	end
-	local c, v, camera = carte("gant", g, i, pages.Gants, FONDS[if i <= 3 then 1 elseif i <= 6 then 2 else 3], table.concat(t, ", "))
-	local groupe = creer("Model", {}, v)
-	local peau = { Color = Color3.fromRGB(240, 180, 138), Material = Enum.Material.SmoothPlastic, Anchored = true }
-	peau.Size = Vector3.new(1, 0.3, 1)
-	local main = creer("Part", peau, groupe)
-	peau.Size = Vector3.new(1, 1.052, 1)
-	local bras = creer("Part", peau, groupe)
-	-- le poing vers le haut
-	main.CFrame = CFrame.Angles(math.pi, 0, 0)
-	bras.CFrame = main.CFrame * CFrame.new(0, 0.676, 0)
-	Gants.construire(g, main, bras, groupe, function(p, membre, decalage)
-		p.Anchored = true
-		p.CFrame = membre.CFrame * decalage
-	end)
-	c.animer = function(s)
-		local a = s * 0.9 + i
-		camera.CFrame = CFrame.lookAt(Vector3.new(math.sin(a) * 4.7, 1.7, math.cos(a) * 4.7), Vector3.new(0, -0.42, 0))
-	end
-	c.animer(0)
+	texte({ Position = px(4, 13), Size = px(LARGEUR - 28, 22), Text = if a.portee > 0 then `+{math.floor(a.portee * 100 + 0.5)} % PORTÉE` else "DE DÉPART", TextColor3 = K.portee:Lerp(Color3.new(1, 1, 1), 0.35) }, bandeau(f), 2)
+	-- la même pose, en petit, dans la barre du bas
+	local case = Interface.casesAttaques[a.id].contenu
+	local w = creer("ViewportFrame", { Position = UDim2.fromScale(0.04, 0.04), Size = UDim2.fromScale(0.92, 0.92), BackgroundTransparency = 1, Ambient = Color3.fromRGB(200, 180, 200), LightColor = Color3.new(1, 1, 1), LightDirection = Vector3.new(-1, -1.4, 0.7) }, case)
+	local petite = Figurine.nouvelle(w)
+	local p = petite:poser(a.id, Attaques.attaques[a.id].touches[1])
+	w.CurrentCamera = creer("Camera", { FieldOfView = 32, CFrame = CFrame.lookAt(Vector3.new(11.6, p.Y + 1.7, p.Z - 5.4), Vector3.new(p.X * 0.5, p.Y + 0.2, p.Z - 0.6)) }, w)
 end
 
----------------------------------------------------------------- force
-local tForce = texte({ Size = UDim2.fromOffset(824, 60), Position = UDim2.fromOffset(0, 14), Text = "" }, pages.Force)
-local boutonsForce = {}
-for i, n in { 1, 10 } do
-	local b = case({ Classe = "TextButton", Name = "Force" .. n, Position = UDim2.fromOffset(112, 96 + (i - 1) * 100), Size = UDim2.fromOffset(600, 80), Text = "" }, pages.Force)
-	boutonsForce[n] = { bouton = b, texte = texte({ Size = UDim2.new(1, -24, 1, -26), Position = UDim2.fromOffset(12, 13), Text = "" }, b) }
-	b.Activated:Connect(function()
-		if Boutique.surForce then
-			Boutique.surForce(n)
-		end
-	end)
+---------------------------------------------------------------- dés dorés (payés en cristaux)
+local page = pages["Dés"]
+local rangDes = creer("Frame", { BackgroundTransparency = 1, Position = px(26, 26), Size = px(700, 70) }, page)
+local grands = {}
+for i = 1, Economie.DES_MAX do
+	for _, dore in { false, true } do
+		local d = Interface.de({ Position = px((i - 1) * 78, 0), Size = px(62, 62) }, rangDes, dore, (i * 2) % 6 + 1)
+		grands[i] = grands[i] or {}
+		grands[i][if dore then 2 else 1] = d
+	end
 end
-if RunService:IsStudio() then -- pour essayer les achats sans jouer des heures ; le serveur refuse hors de Studio
-	local b = case({ Classe = "TextButton", Name = "Essai", Position = UDim2.fromOffset(112, 318), Size = UDim2.fromOffset(600, 56), Text = "", BackgroundColor3 = GRIS }, pages.Force)
-	texte({ Size = UDim2.new(1, -24, 1, -16), Position = UDim2.fromOffset(12, 8), Text = "TEST (STUDIO SEULEMENT) : +1M PIÈCES" }, b)
+texte({ Position = px(26, 112), Size = px(700, 32), Text = "Un dé doré multiplie beaucoup plus ta chance." }, page)
+texte({ Position = px(26, 148), Size = px(700, 26), Text = "Chaque coup PARFAIT te donne 1 cristal.", TextColor3 = K.cristal }, page)
+local bDe, tDe = Interface.bouton({ Name = "AcheterDe", Position = px(216, 196), Size = px(320, 62) }, page, K.vert, "")
+bDe.Activated:Connect(function()
+	if Boutique.surDe then
+		Boutique.surDe()
+	end
+end)
+if RunService:IsStudio() then -- pour tout essayer sans jouer des heures ; le serveur refuse hors de Studio
+	local b = Interface.bouton({ Name = "Essai", Position = px(216, 276), Size = px(320, 42) }, page, K.violet, "TEST STUDIO : ARGENT ET PORTÉE x10")
 	b.Activated:Connect(function()
 		if Boutique.surEssai then
 			Boutique.surEssai()
@@ -166,61 +137,45 @@ end
 
 ---------------------------------------------------------------- mises à jour
 function Boutique.maj()
-	local pieces, niveau = moi:GetAttribute("Pieces") or 0, moi:GetAttribute("Niveau") or 1
+	local pieces = moi:GetAttribute("Pieces") or 0
 	local possedes = { attaque = Objets.lire("attaque", moi:GetAttribute("Attaques")), gant = Objets.lire("gant", moi:GetAttribute("Gants")) }
-	local porte = moi:GetAttribute("Gant")
+	local porte = { attaque = moi:GetAttribute("Attaque"), gant = moi:GetAttribute("Gant") }
 	local achetable = false
 	for _, c in cartes do
 		local a = possedes[c.genre][c.objet.id]
 		local peut = not a and pieces >= c.objet.prix
 		achetable = achetable or peut
-		if a then
-			c.prix.Text = if c.genre == "attaque" then "ACQUISE" elseif porte == c.objet.id then "PORTÉ" else "METTRE"
-		else
-			c.prix.Text = Economie.format(c.objet.prix) .. " PIÈCES"
-		end
-		local actif = a and (c.genre == "attaque" or porte == c.objet.id)
-		c.bande.BackgroundColor3 = if actif then C.rouge elseif a or peut then C.jaune else GRIS
-		c.prix.TextColor3 = if actif then C.papier else C.encre
-		c.prix.TextTransparency = if a or peut then 0 else 0.4
+		c.legende.Text = if not a then "$" .. Economie.format(c.objet.prix) elseif porte[c.genre] == c.objet.id then "ÉQUIPÉ" else "ÉQUIPER"
+		c.bouton.BackgroundColor3 = if a then (if porte[c.genre] == c.objet.id then K.bleu else K.gris) elseif peut then K.vert else K.rouge
 	end
-	tBourse.Text = Economie.format(pieces) .. " PIÈCES"
-	local mult = Objets.bonus(moi:GetAttribute("Attaques"), porte)
-	tTotal.Text = pourcent(Objets.bonus(moi:GetAttribute("Attaques"), nil) - 1)
-	tForce.Text = `TA FORCE : {Economie.format(Economie.force(niveau) * mult)}`
-	local n, prix = Economie.achat(niveau, pieces, 10)
-	boutonsForce[1].texte.Text = "FORCE +1 : " .. Economie.format(Economie.cout(niveau)) .. " PIÈCES"
-	boutonsForce[10].texte.Text = if n > 1 then "FORCE +" .. n .. " : " .. Economie.format(prix) .. " PIÈCES" else "FORCE +10 : PAS ASSEZ DE PIÈCES"
-	boutonsForce[1].bouton.BackgroundColor3 = if n >= 1 then C.jaune else C.papier
-	boutonsForce[10].bouton.BackgroundColor3 = if n > 1 then C.jaune else C.papier
-	Interface.achatPossible(achetable)
+	local dores, cristaux = moi:GetAttribute("Des") or 0, moi:GetAttribute("Cristaux") or 0
+	for i, g in grands do
+		g[1].Visible, g[2].Visible = i > dores, i <= dores
+	end
+	for _, d in facesDes do
+		d.de.BackgroundColor3 = if d.rang <= dores then K.jaune else K.blanc
+	end
+	local cout = if dores < Economie.DES_MAX then Economie.coutDe(dores) else nil
+	tDe.Text = if cout then `DORER UN DÉ : {cout} CRISTAUX` else "MAX"
+	bDe.BackgroundColor3 = if not cout then K.gris elseif cristaux >= cout then K.vert else K.rouge
+	return achetable or (cout ~= nil and cristaux >= cout)
 end
+fenetre.maj = Boutique.maj
 
-function Boutique.ouvrir(oui: boolean, page: string?)
-	panneau.Visible = oui
-	if page then
-		montrer(page)
-	end
-	if oui then
-		Boutique.maj()
-	end
-end
-
-function Boutique.ouverte(): boolean
-	return panneau.Visible
+function Boutique.page(nom: string)
+	montrer(nom)
 end
 
 RunService.RenderStepped:Connect(function()
-	if not panneau.Visible then
+	if not fenetre.cadre.Visible or active ~= "Attaques" then
 		return
 	end
-	local genre = if pageActive == "Attaques" then "attaque" elseif pageActive == "Gants" then "gant" else nil
 	for _, c in cartes do
-		if c.genre == genre then
+		if c.animer then
 			c.animer(os.clock())
 		end
 	end
 end)
-montrer("Attaques")
+montrer("Gants")
 
 return Boutique

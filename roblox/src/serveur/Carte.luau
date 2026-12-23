@@ -1,4 +1,4 @@
--- Pose le village. Les 5 kits importés dans Studio (jeu/kits/*.glb) peuvent être n'importe où dans
+-- Pose le village. Les 4 kits importés dans Studio (jeu/kits/*.glb) peuvent être n'importe où dans
 -- Workspace, ReplicatedStorage ou ServerStorage : on les retrouve par le nom de leurs maillages, on remet
 -- chaque morceau à sa place dans son modèle, puis on copie les modèles selon Partage.Plan.
 local CollectionService = game:GetService("CollectionService")
@@ -293,13 +293,13 @@ function Carte.construire()
 		attendus += 1
 	end
 	if n < attendus then
-		warn(`[Carte] {n} morceaux trouvés sur {attendus}. Importe les 5 fichiers du dossier kits (File > Import).`)
+		warn(`[Carte] {n} morceaux trouvés sur {attendus}. Importe les 4 fichiers du dossier kits (File > Import).`)
 	end
 	carte:SetAttribute("Manquants", attendus - n)
 	if not modeles.Ciel then -- le ciel peint est dans le kit 2_Nature ; sans lui, couchant de Roblox
 		Lighting.ClockTime = if Lighting.ClockTime > 12 then 17.8 else 6.2
 	end
-	local reserve = Instance.new("Folder") -- murs, débris et effets : copiés par les clients
+	local reserve = Instance.new("Folder") -- petits modèles copiés par les clients
 	reserve.Name = "Modeles"
 	if next(modeles) then
 		collisions(murets)
@@ -316,7 +316,7 @@ function Carte.construire()
 		end
 	end
 	for nom, m in modeles do
-		if nom:find("^Mur_") or nom:find("^Fx_") then
+		if nom:find("^Fx_") then
 			m.Parent = reserve
 		else
 			m:Destroy()

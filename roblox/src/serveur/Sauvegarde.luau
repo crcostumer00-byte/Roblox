@@ -3,18 +3,25 @@
 local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Objets = require(ReplicatedStorage:WaitForChild("Partage").Objets)
+local Partage = ReplicatedStorage:WaitForChild("Partage")
+local Config = require(Partage.Config)
+local Creatures = require(Partage.Creatures)
+local Economie = require(Partage.Economie)
+local Objets = require(Partage.Objets)
 
-local CHAMPS = { "Pieces", "Niveau", "Murs", "MeilleurCombo" }
-local TEXTES = { "Attaques", "Gants", "Gant" } -- achats de la boutique
-local DEFAUT = { Pieces = 0, Niveau = 1, Murs = 0, MeilleurCombo = 0, Attaques = "", Gants = "", Gant = "" }
+local CHAMPS = { "Pieces", "Portee", "Cristaux", "Mannequin", "Places", "Des" }
+local TEXTES = { "Attaques", "Attaque", "Gants", "Gant", "Enclos", "Sac", "Index" }
+local DEFAUT = {
+	Pieces = 0, Portee = Config.PORTEE_DEPART, Cristaux = 0, Mannequin = 1, Places = Config.PLACES_DEPART, Des = 0,
+	Attaques = "", Attaque = "Eclair", Gants = "", Gant = "", Enclos = "", Sac = "", Index = "",
+}
 
 local Sauvegarde = {}
 local magasin = nil
 local chargees: { [number]: boolean } = {}
 
 local okMagasin, erreur = pcall(function()
-	magasin = DataStoreService:GetDataStore("PoingFinal_v1")
+	magasin = DataStoreService:GetDataStore("PoingFinal_v2")
 end)
 if not okMagasin then
 	warn("[Sauvegarde] désactivée :", erreur)
@@ -51,12 +58,25 @@ function Sauvegarde.charger(joueur: Player)
 			task.wait(essai)
 		end
 	end
-	donnees.Niveau = math.max(1, math.floor(donnees.Niveau))
-	-- seulement des objets qui existent, et un gant porté qui est bien acheté
-	donnees.Attaques = Objets.ecrire("attaque", Objets.lire("attaque", donnees.Attaques))
-	local gants = Objets.lire("gant", donnees.Gants)
-	donnees.Gants = Objets.ecrire("gant", gants)
+	-- valeurs remises dans les limites du jeu, et seulement des objets et des créatures qui existent
+	donnees.Portee = math.max(Config.PORTEE_DEPART, donnees.Portee)
+	donnees.Mannequin = math.clamp(math.floor(donnees.Mannequin), 1, #Economie.mannequins)
+	donnees.Places = math.clamp(math.floor(donnees.Places / 2) * 2, Config.PLACES_DEPART, Config.PLACES_MAX)
+	donnees.Des = math.clamp(math.floor(donnees.Des), 0, Economie.DES_MAX)
+	local attaques, gants = Objets.lire("attaque", donnees.Attaques), Objets.lire("gant", donnees.Gants)
+	donnees.Attaques, donnees.Gants = Objets.ecrire("attaque", attaques), Objets.ecrire("gant", gants)
+	donnees.Attaque = if attaques[donnees.Attaque] then donnees.Attaque else "Eclair"
 	donnees.Gant = if gants[donnees.Gant] then donnees.Gant else ""
+	local enclos, sac = Creatures.lire(donnees.Enclos), Creatures.lire(donnees.Sac)
+	while #enclos > donnees.Places do
+		table.insert(sac, table.remove(enclos))
+	end
+	donnees.Enclos, donnees.Sac = Creatures.ecrire(enclos), Creatures.ecrire(sac)
+	local vus, index = Economie.lireIndex(donnees.Index), {}
+	for id in vus do
+		table.insert(index, id)
+	end
+	donnees.Index = table.concat(index, ",")
 	for c, v in donnees do
 		joueur:SetAttribute(c, v)
 	end

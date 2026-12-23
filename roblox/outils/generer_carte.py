@@ -8,7 +8,7 @@ def part(nom, pos, taille, classe="Part", **plus):
 places = []
 for i in range(NB):
     x = (i+1-(NB+1)/2)*PAS          # le bas du repere = le pied du mur, pose sur le socle
-    places.append({"Name": str(i+1), "ClassName": "Folder", "attributes": {"Proprio": 0, "IdMur": 0}, "Children": [
+    places.append({"Name": str(i+1), "ClassName": "Folder", "attributes": {"Proprio": 0}, "Children": [
         part("Repere", (x, SOL+.9, Z), (18, 1, 1), CanCollide=False), part("Barriere", (x, 8, Z-1.6), (PAS, 16, 1), CollisionGroup="Murs")]})
 # les joueurs arrivent au bord de la place, face au grand arbre et aux murs
 carte = {"ClassName": "Folder", "Children": [{"Name": "Emplacements", "ClassName": "Folder", "Children": places},

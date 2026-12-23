@@ -8,7 +8,13 @@
       },
       "Evenements": {
         "$className": "Folder",
-        "DebutCharge": {
+        "Entrainer": {
+          "$className": "RemoteEvent"
+        },
+        "Viser": {
+          "$className": "RemoteEvent"
+        },
+        "Creature": {
           "$className": "RemoteEvent"
         },
         "Frappe": {
@@ -23,7 +29,7 @@
         "Essai": {
           "$className": "RemoteEvent"
         },
-        "Impact": {
+        "Onde": {
           "$className": "RemoteEvent"
         }
       }
@@ -66,9 +72,6 @@
       },
       "4_VIP": {
         "$path": "carte/village/4_VIP.rbxm"
-      },
-      "5_Murs": {
-        "$path": "carte/village/5_Murs.rbxm"
       }
     },
     "Lighting": {

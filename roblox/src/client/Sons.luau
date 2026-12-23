@@ -17,40 +17,13 @@ local FICHIERS = {
 	souffle = { 9113081793, SOUFFLE, 0.8 }, -- Airy Whoosh Blast 4
 	explosion = { 9120705982, GRAVE, 0.9 }, -- Whoosh Explosion 1
 	supersonique = { 9120769331, GRAVE, 1 }, -- Wind Whoosh Sonic Boom
-	papier = { 9120080332, SOUFFLE, 1 }, -- Tissue Paper Impact 10
-	carton = { 9117221130, SOUFFLE, 1 }, -- Paper Handling 9
-	verre = { 9114615843, CHOC, 1 }, -- Glass Splat 6
-	bouteille = { 9113850618, CHOC, 0.9 }, -- Coke Glass Smash 1
-	schiste = { 9119049084, CHOC, 1 }, -- Shale Break 2
 	gravats = { 9125929705, CHOC, 0.9 }, -- Shale Burst
-	boisCraque = { 9120827361, CHOC, 1 }, -- Wood Crack Snapping
-	boisCasse = { 9120801707, CHOC, 1 }, -- Wood Break 2
-	boisTombe = { 9120907213, CHOC, 0.6 }, -- Wood Impact 2
-	roche = { 9118627630, CHOC, 1 }, -- Rock Impacts 11
-	rocheTombe = { 9118628948, CHOC, 0.6 }, -- Rock Impacts 13
+	bois = { 9120907213, CHOC, 0.7 }, -- Wood Impact 2
+	roche = { 9118627630, CHOC, 0.8 }, -- Rock Impacts 11
 	tremblement = { 9114224800, GRAVE, 1 }, -- Earthquake Explosion 2
-	metal = { 9116669896, CHOC, 1 }, -- Metal Impact 3
-	tole = { 9116546593, CHOC, 1 }, -- Metal Crash 4
-	enclume = { 9113134016, CHOC, 0.8 }, -- Anvil Hits
 	cristal = { 9125719267, "rbxasset://sounds/electronicpingshort.wav", 1 }, -- Ominous Crystal
-}
-
--- { son, hauteur } joués ensemble ; coup : le mur tient, casse : il cède, chute : les morceaux retombent
-local MATIERES = {
-	papier = { coup = { { "papier", 1.2 } }, casse = { { "papier", 0.8 }, { "carton", 1.2 } } },
-	sable = { coup = { { "gravats", 1.4 } }, casse = { { "gravats", 0.9 }, { "souffle", 0.7 } }, chute = { "gravats", 1.2 } },
-	verre = { coup = { { "bouteille", 1.5 } }, casse = { { "verre", 1 }, { "bouteille", 0.9 } } },
-	carton = { coup = { { "carton", 1 } }, casse = { { "carton", 0.75 }, { "papier", 0.7 } } },
-	gelee = { coup = { { "papier", 0.45 } }, casse = { { "papier", 0.4 }, { "souffle", 0.6 } } },
-	bambou = { coup = { { "boisCraque", 1.5 } }, casse = { { "boisCraque", 1.25 }, { "boisCasse", 1.4 } }, chute = { "boisTombe", 1.5 } },
-	bois = { coup = { { "boisCraque", 1 } }, casse = { { "boisCasse", 0.9 }, { "boisCraque", 0.85 } }, chute = { "boisTombe", 1 } },
-	glace = { coup = { { "schiste", 1.6 } }, casse = { { "schiste", 1.3 }, { "verre", 0.8 } } },
-	brique = { coup = { { "roche", 1.2 } }, casse = { { "roche", 0.9 }, { "gravats", 1 } }, chute = { "rocheTombe", 1.1 } },
-	beton = { coup = { { "roche", 0.9 } }, casse = { { "roche", 0.7 }, { "tremblement", 1.1 } }, chute = { "rocheTombe", 0.75 } },
-	acier = { coup = { { "metal", 1.1 } }, casse = { { "tole", 0.85 }, { "metal", 0.7 } }, chute = { "tole", 1.2 } },
-	obsidienne = { coup = { { "roche", 0.75 } }, casse = { { "tremblement", 0.85 }, { "schiste", 0.7 } }, chute = { "rocheTombe", 0.7 } },
-	cristal = { coup = { { "cristal", 1.6 } }, casse = { { "cristal", 1.1 }, { "verre", 1.4 } } },
-	["or"] = { coup = { { "enclume", 1.2 } }, casse = { { "enclume", 1.4 }, { "metal", 1.4 } }, chute = { "enclume", 1.9 } },
+	de = { nil, "rbxasset://sounds/electronicpingshort.wav", 0.35 },
+	tic = { nil, "rbxasset://sounds/clickfast.wav", 0.3 },
 }
 
 local Sons = {}
@@ -85,30 +58,28 @@ local function varie(): number
 	return 0.95 + math.random() * 0.1
 end
 
--- Le mur tient.
-function Sons.coup(matiere: string)
-	Sons.jouer("poing", 1.1 * varie(), 0.7)
-	for _, q in MATIERES[matiere].coup do
-		Sons.jouer(q[1], q[2] * varie(), 0.8)
-	end
+-- Coup sur le mannequin. dur : rang du mannequin (1 paille, 9 étoile).
+function Sons.mannequin(dur: number)
+	Sons.jouer("poing", 1.15 * varie(), 0.6)
+	Sons.jouer(if dur <= 2 then "bois" else "roche", 1.3 * varie(), 0.5)
 end
 
--- Le mur cède. rang : 1 légère, 3 spéciale.
-function Sons.casse(matiere: string, rang: number)
+-- Le poing touche l'air, l'onde part. rang : 1 légère, 3 spéciale.
+function Sons.depart(rang: number)
 	Sons.jouer("poing", (1.1 - rang * 0.12) * varie())
 	Sons.jouer("grave", 0.95 - rang * 0.1, 0.5 + rang * 0.2)
-	for _, q in MATIERES[matiere].casse do
-		Sons.jouer(q[1], q[2] * varie())
-	end
+	Sons.jouer("supersonique", 1.2 - rang * 0.12)
 	if rang == 3 then
 		Sons.jouer("explosion", 0.9)
 	end
 end
 
-function Sons.retombee(matiere: string)
-	local q = MATIERES[matiere].chute
-	if q then
-		Sons.jouer(q[1], q[2] * varie(), 0.6)
+-- La créature apparaît. rarete : 1 à 5.
+function Sons.revelation(rarete: number)
+	Sons.jouer("cristal", 0.9 + rarete * 0.12)
+	Sons.jouer("souffle", 1.3, 0.6)
+	if rarete >= 3 then
+		Sons.jouer("explosion", 1.1, 0.5 + rarete * 0.1)
 	end
 end
 
