@@ -57,6 +57,5 @@ window.image=(n,T0)=>{const a=D.attaques[n],tc=a.touches.at(-1);let t=T0-AV;let 
  if(gel>0&&gel<1){const k=Math.floor(gel*3.99),big=n!='Eclair'&&n!='Toupie';const d=cv;g.save();if(big||k<2){g.filter=k%2?'grayscale(1) contrast(9) invert(1)':'grayscale(1) contrast(9)';g.drawImage(d,0,0);g.filter='none';g.globalCompositeOperation=k%2?'multiply':'screen';if(big){g.fillStyle=k%2?'#ffcf2a':k?'#c81a24':'#ffffff00';if(k)g.fillRect(0,0,w,h)}}g.restore();rayons(ix,iy,70,h*.34,k%2?'#160c1a':'#fff',16)}
  else if(dt>0&&dt<.22){g.globalAlpha=1-dt/.22;rayons(ix,iy,54,h*.5,'#fff6e0',10);g.globalAlpha=1}
  else for(const q of a.touches)if(q<tc&&t>=q&&t-q<.045){etoile(px,py,w*.16,'#fff');rayons(px,py,36,h*.42,'#160c1a',7)}
- if(T0>.05&&T0<.95){const u=Math.min(1,(T0-.05)/.12),v=Math.max(0,(T0-.8)/.15);g.save();g.translate(w*.05-(1-u)*w*.3,h*.9);g.rotate(-.05);g.globalAlpha=1-v;g.font=`900 italic ${Math.round(h*.085)}px "Arial Black",Impact,sans-serif`;g.lineJoin='round';g.lineWidth=h*.022;g.strokeStyle='#160c1a';g.strokeText(a.titre,0,0);g.fillStyle='#ffd034';g.fillText(a.titre,0,0);g.restore()}
 };
 window.pret=1;</script>

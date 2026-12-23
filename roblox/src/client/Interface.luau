@@ -61,12 +61,10 @@ local function ajuster()
 end
 
 ---------------------------------------------------------------- mur (haut)
-local haut = case({ Name = "Mur", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(460, 78), Rotation = -1 }, racine)
+local haut = case({ Name = "Mur", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(460, 44), Rotation = -1 }, racine)
 redimensionnable(haut)
-local nomMur = texte({ Size = UDim2.new(1, -20, 0, 40), Position = UDim2.fromOffset(10, 2), Text = "..." }, haut)
-local fondPV = creer("Frame", { Size = UDim2.new(1, -24, 0, 22), Position = UDim2.fromOffset(12, 46), BackgroundColor3 = C.encre, BorderSizePixel = 0 }, haut)
+local fondPV = creer("Frame", { Size = UDim2.new(1, -24, 0, 22), Position = UDim2.fromOffset(12, 11), BackgroundColor3 = C.encre, BorderSizePixel = 0 }, haut)
 local barrePV = creer("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.rouge, BorderSizePixel = 0 }, fondPV)
-local textePV = texte({ Size = UDim2.fromScale(1, 1), TextColor3 = C.papier, Text = "", ZIndex = 3 }, fondPV)
 
 ---------------------------------------------------------------- compteurs (gauche)
 local gauche = case({ Name = "Compteurs", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.42, 0), Size = UDim2.fromOffset(190, 118), Rotation = 1 }, racine)
@@ -74,11 +72,6 @@ redimensionnable(gauche)
 local tPieces = texte({ Size = UDim2.new(1, -20, 0, 46), Position = UDim2.fromOffset(10, 6), Text = "0", TextXAlignment = Enum.TextXAlignment.Left }, gauche)
 local tMurs = texte({ Size = UDim2.new(1, -20, 0, 30), Position = UDim2.fromOffset(10, 52), Text = "", TextXAlignment = Enum.TextXAlignment.Left }, gauche)
 local tNiveau = texte({ Size = UDim2.new(1, -20, 0, 26), Position = UDim2.fromOffset(10, 84), Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.rouge }, gauche)
-
----------------------------------------------------------------- combo (droite)
-local tCombo = texte({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -30, 0.32, 0), Size = UDim2.fromOffset(230, 80), Rotation = -8, Text = "", TextColor3 = C.rouge }, racine)
-creer("UIStroke", { Thickness = 4, Color = C.encre }, tCombo)
-redimensionnable(tCombo)
 
 ---------------------------------------------------------------- jauge (centre bas)
 local jauge = case({ Name = "Jauge", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -110), Size = UDim2.fromOffset(420, 34), Visible = false }, racine)
@@ -173,9 +166,7 @@ ajuster()
 ecran:GetPropertyChangedSignal("AbsoluteSize"):Connect(ajuster)
 
 ---------------------------------------------------------------- mises à jour
-function Interface.mur(nom: string, pv: number, pvMax: number)
-	nomMur.Text = nom
-	textePV.Text = Economie.format(math.ceil(pv)) .. " / " .. Economie.format(pvMax)
+function Interface.mur(pv: number, pvMax: number)
 	TweenService:Create(barrePV, TweenInfo.new(0.15), { Size = UDim2.fromScale(math.clamp(pv / math.max(pvMax, 1), 0, 1), 1) }):Play()
 end
 
@@ -193,14 +184,6 @@ function Interface.stats(pieces: number, murs: number, niveau: number)
 	tDix.Text = if n > 1 then "FORCE +" .. n .. " : " .. Economie.format(prix) .. " PIÈCES" else "FORCE +10 : PAS ASSEZ DE PIÈCES"
 	bUn.BackgroundColor3 = if n >= 1 then C.jaune else C.papier
 	bDix.BackgroundColor3 = if n > 1 then C.jaune else C.papier
-end
-
-function Interface.combo(n: number)
-	tCombo.Text = if n >= 2 then "COMBO x" .. n else ""
-	if n >= 2 then
-		tCombo.Rotation = -14
-		TweenService:Create(tCombo, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Rotation = -8 }):Play()
-	end
 end
 
 function Interface.jauge(valeur: number?)

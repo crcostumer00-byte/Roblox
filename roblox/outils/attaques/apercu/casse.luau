@@ -11,7 +11,7 @@ local function c(x) return x and { x.R, x.G, x.B } end
 local sortie = {}
 for _, m in Mat.liste do
 	local r = Casse.recettes[m.id]
-	local t = { epaisseur = 2 * math.min(Cat["Mur_" .. m.id][4] + Cat["Mur_" .. m.id][7] / 2, 1.4), nom = m.nom, onomatopee = m.onomatopee, couleur = c(m.lueur or m.couleur), onde = c(r.onde), attente = r.attente or 0, flotte = r.flotte or 0, rebond = r.rebond, suspens = r.suspens or 0, eclate = r.eclate, duree = r.duree, sol = r.sol, morceaux = {}, eclats = {}, fissures = {}, nuages = {} }
+	local t = { epaisseur = 2 * math.min(Cat["Mur_" .. m.id][4] + Cat["Mur_" .. m.id][7] / 2, 1.4), nom = m.nom, couleur = c(m.lueur or m.couleur), onde = c(r.onde), attente = r.attente or 0, flotte = r.flotte or 0, rebond = r.rebond, suspens = r.suspens or 0, eclate = r.eclate, duree = r.duree, sol = r.sol, morceaux = {}, eclats = {}, fissures = {}, nuages = {} }
 	local ix, iy = 0.2, 3.6
 	for _, q in Casse.morceaux(r, 18, 12, math.random) do
 		local d, vit, tour = Casse.lancer(r, q.x - ix, q.y - iy, 1.35, math.random)

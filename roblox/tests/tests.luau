@@ -176,12 +176,12 @@ do -- sons et mise en scène : une entrée par matière et par attaque
 	end
 end
 local UI = charger(dossier("src/client/Interface"))
-UI.mur("X", 5, 10); UI.stats(20, 2, 3); UI.combo(4); UI.jauge(0.95); UI.jauge(nil); UI.consigne("x")
+UI.mur(5, 10); UI.stats(20, 2, 3); UI.jauge(0.95); UI.jauge(nil); UI.consigne("x")
 local Eff = charger(dossier("src/client/Effets"))
 local V = roblox.Vector3
 Eff.lignes(1, 1); Eff.nuages(V.zero, V.new(0, 0, 1), 3, Config.COULEURS.papier, 1); Eff.etoile(V.zero, V.new(0, 0, 1), 1, Config.COULEURS.rouge)
 Eff.trainee(V.zero, V.new(0, 0, 30)); Eff.contourPersonnage(place); Eff.imageImpact({ roblox.Instance.new("Highlight") }, 0.02, { Config.COULEURS.papier, Config.COULEURS.jaune })
-Eff.titre("X"); Eff.particules("gouttes", 5, roblox.CFrame.new(), Config.COULEURS.rouge); Eff.onde(roblox.CFrame.new(), 1, 4, Config.COULEURS.rouge, 0.01)
+Eff.particules("gouttes", 5, roblox.CFrame.new(), Config.COULEURS.rouge); Eff.onde(roblox.CFrame.new(), 1, 4, Config.COULEURS.rouge, 0.01)
 Eff.sillage(roblox.Instance.new("Part"), Config.COULEURS.rouge, 0.01); Eff.solFendu(roblox.CFrame.new(), 8, Config.COULEURS.rouge); Eff.aura(V.zero, 1, Config.COULEURS.rouge)
 do
 	local p = roblox.Instance.new("Model")
@@ -193,7 +193,6 @@ do
 		charger(dossier("src/client/Sons")).elan(n)
 	end
 end Eff.eclatPoing(roblox.Instance.new("Part"), 0.01); Eff.filmer(roblox.CFrame.new(), 1, {}, function() return nil end); Eff.finPrise()
-if not pcall(Eff.degats, "12", V.zero, true) then print("(degats et onomatopee : à voir dans Studio, Attachment.WorldPosition)") end
 -- 5 bis. attaques : données complètes, noms des paliers, caméra jamais sous le sol ni dans le mur avant le coup
 do
 	local Att, Plans = charger(dossier("src/partage/Attaques")), charger(dossier("src/partage/Plans"))

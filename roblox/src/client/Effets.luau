@@ -191,38 +191,7 @@ function Effets.imageImpact(contours: { Highlight }, duree: number, teintes: { C
 	end
 end
 
----------------------------------------------------------------- nom de l'attaque et étoile sur le poing
-local titre = Instance.new("TextLabel")
-titre.AnchorPoint = Vector2.new(0, 0.5)
-titre.Size = UDim2.fromScale(0.5, 0.12)
-titre.BackgroundTransparency = 1
-titre.Font = Enum.Font.Bangers
-titre.TextScaled = true
-titre.TextXAlignment = Enum.TextXAlignment.Left
-titre.TextColor3 = C.jaune
-titre.Rotation = -3
-titre.Visible = false
-titre.Parent = ecran
-local traitTitre = Instance.new("UIStroke")
-traitTitre.Thickness = 5
-traitTitre.Color = C.encre
-traitTitre.Parent = titre
-local numeroTitre = 0
-
-function Effets.titre(nom: string)
-	numeroTitre += 1
-	local n = numeroTitre
-	titre.Text = nom
-	titre.Position = UDim2.fromScale(-0.5, 0.74)
-	titre.Visible = true
-	TweenService:Create(titre, TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.04, 0.74) }):Play()
-	task.delay(0.9, function()
-		if n == numeroTitre then
-			TweenService:Create(titre, TweenInfo.new(0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Position = UDim2.fromScale(-0.6, 0.74) }):Play()
-		end
-	end)
-end
-
+---------------------------------------------------------------- étoile sur le poing
 -- Croix de lumière qui grandit sur le poing jusqu'au coup. Le corps peut la cacher.
 function Effets.eclatPoing(main: BasePart, duree: number)
 	local b = Instance.new("BillboardGui")
@@ -246,73 +215,6 @@ function Effets.eclatPoing(main: BasePart, duree: number)
 	end
 	TweenService:Create(b, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromScale(7, 7) }):Play()
 	task.delay(duree, b.Destroy, b)
-end
-
----------------------------------------------------------------- textes
-local function texteFlottant(position: Vector3, taille: UDim2, duree: number)
-	local ancre = Instance.new("Attachment")
-	ancre.Parent = workspace.Terrain
-	ancre.WorldPosition = position
-	local b = Instance.new("BillboardGui")
-	b.Size = taille
-	b.AlwaysOnTop = true
-	b.LightInfluence = 0
-	b.MaxDistance = 220
-	b.Adornee = ancre
-	b.Parent = ancre
-	task.delay(duree, ancre.Destroy, ancre)
-	return b
-end
-
-local function etiquette(parent: Instance, texte: string, couleur: Color3, trait: Color3, epaisseur: number): TextLabel
-	local t = Instance.new("TextLabel")
-	t.Size = UDim2.fromScale(1, 1)
-	t.AnchorPoint = Vector2.new(0.5, 0.5)
-	t.Position = UDim2.fromScale(0.5, 0.5)
-	t.BackgroundTransparency = 1
-	t.Font = Enum.Font.Bangers
-	t.Text = texte
-	t.TextScaled = true
-	t.TextColor3 = couleur
-	local s = Instance.new("UIStroke")
-	s.Thickness = epaisseur
-	s.Color = trait
-	s.Parent = t
-	t.Parent = parent
-	return t
-end
-
-function Effets.onomatopee(texte: string, kana: string, position: Vector3, couleur: Color3, taille: number)
-	local b = texteFlottant(position, UDim2.fromScale(11 * taille, 6 * taille), 1.1)
-	local cadre = Instance.new("Frame")
-	cadre.Size = UDim2.fromScale(1, 1)
-	cadre.AnchorPoint = Vector2.new(0.5, 0.5)
-	cadre.Position = UDim2.fromScale(0.5, 0.5)
-	cadre.BackgroundTransparency = 1
-	cadre.Rotation = math.random(-16, 16)
-	cadre.Parent = b
-	local grand = etiquette(cadre, texte, couleur, C.encre, 6)
-	grand.Size = UDim2.fromScale(1, 0.68)
-	grand.Position = UDim2.fromScale(0.5, 0.36)
-	local petit = etiquette(cadre, kana, C.papier, C.encre, 4)
-	petit.Size = UDim2.fromScale(0.6, 0.32)
-	petit.Position = UDim2.fromScale(0.68, 0.84)
-	local echelle = Instance.new("UIScale")
-	echelle.Scale = 0.2
-	echelle.Parent = cadre
-	TweenService:Create(echelle, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	task.delay(0.8, function()
-		TweenService:Create(echelle, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 0 }):Play()
-	end)
-end
-
-function Effets.degats(texte: string, position: Vector3, parfait: boolean)
-	local b = texteFlottant(position, UDim2.fromScale(5, 2.2), 0.9)
-	local t = etiquette(b, texte, if parfait then C.jaune else C.papier, C.encre, 3)
-	TweenService:Create(b, TweenInfo.new(0.85, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffset = Vector3.new(0, 4, 0) }):Play()
-	task.delay(0.55, function()
-		TweenService:Create(t, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
-	end)
 end
 
 ---------------------------------------------------------------- poussière dessinée (boules blanches cernées de noir)

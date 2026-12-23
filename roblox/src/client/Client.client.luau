@@ -49,7 +49,7 @@ local commencerCharge -- défini plus bas
 
 local function afficherMur(v: Vue)
 	if v == maVue() and v.mur.matiere then
-		Interface.mur("MUR DE " .. v.mur.matiere.nom, v.dossier:GetAttribute("PV") or 0, v.dossier:GetAttribute("PVMax") or 1)
+		Interface.mur(v.dossier:GetAttribute("PV") or 0, v.dossier:GetAttribute("PVMax") or 1)
 	end
 end
 
@@ -179,7 +179,6 @@ local function contact(v: Vue, personnage: Model?, d)
 		Poing.figer(personnage, gel)
 	end
 	Effets.etoile(point + recul * 0.3, recul, 0.8 + force * 1.2, if d.parfait then C.jaune else C.rouge)
-	local place = point + recul * 2 + Vector3.new(math.random(-4, 4), 4 + math.random() * 2, 0)
 
 	local face = CFrame.lookAt(point, point + base.LookVector) -- +z vers le joueur
 	local sol = base * CFrame.new(base:PointToObjectSpace(point).X, 0, v.mur.face + Config.DISTANCE_FRAPPE)
@@ -201,7 +200,6 @@ local function contact(v: Vue, personnage: Model?, d)
 				end
 			end
 		end)
-		Effets.onomatopee(m.onomatopee, m.kana, place, if d.parfait then C.jaune else C.rouge, 1 + force * 0.4)
 		if cestMoi then
 			local h = {}
 			if personnage and contours[personnage] then
@@ -232,9 +230,7 @@ local function contact(v: Vue, personnage: Model?, d)
 	end
 
 	if cestMoi then
-		Effets.degats((if d.parfait then "PARFAIT ! " else "") .. Economie.format(d.degats), point + recul * 2 + Vector3.new(0, 1, 0), d.parfait)
-		Interface.mur("MUR DE " .. m.nom, d.pv, d.pvMax)
-		Interface.combo(d.combo)
+		Interface.mur(d.pv, d.pvMax)
 	end
 end
 
@@ -267,7 +263,7 @@ function commencerCharge()
 	Evenements.DebutCharge:FireServer()
 	Effets.champ(-14)
 	Sons.jouer("charge", 0.8)
-	Interface.consigne("RELÂCHE DANS LE ROUGE !")
+	Interface.consigne("")
 end
 
 local recu = nil -- réponse du serveur pour le coup en cours
@@ -304,7 +300,6 @@ local function finirCharge()
 	local x = v.base:PointToObjectSpace(personnage:GetPivot().Position).X
 	local sol = v.base * CFrame.new(x, 0, v.mur.face + Config.DISTANCE_FRAPPE * echelle)
 	Effets.champ(0)
-	Effets.titre(attaque.titre)
 	Sons.elan(nom)
 	Spectacle.jouer(personnage, nom, sol, function()
 		return coup == numeroCoup
