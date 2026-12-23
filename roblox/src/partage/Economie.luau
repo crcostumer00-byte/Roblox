@@ -36,6 +36,17 @@ function Economie.estParfait(charge: number): boolean
 	return charge >= Config.SEUIL_PARFAIT
 end
 
+-- Attaques permises pour cette charge, et leur rang (1 = légère, 3 = spéciale).
+function Economie.palier(charge: number): ({ string }, number)
+	local rang = 1
+	for i, p in Config.ATTAQUES do
+		if charge >= p.seuil then
+			rang = i
+		end
+	end
+	return Config.ATTAQUES[rang].noms, rang
+end
+
 function Economie.degats(niveau: number, charge: number): number
 	local mult = if Economie.estParfait(charge) then Config.MULT_PARFAIT else Config.MULT_MIN + Config.MULT_CHARGE * charge
 	return math.max(1, math.floor(Economie.force(niveau) * mult + 0.5))

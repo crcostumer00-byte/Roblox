@@ -82,7 +82,7 @@ A["Pluie"] = dict(titre="PLUIE DE POINGS", touches=_t+[1.32], main="Right", dure
           [(1.25, (7.5, 1.4, .8), (0, 3.4, -1.8), -8, 54, "lin"), (1.34, (6.4, 1.5, -.6), (0, 3.5, -2.2), -13, 44, "snap"), (1.85, (7.4, 2.2, .8), (0, 3.4, -1.8), -8, 54, "io")]])
 
 # 5. METEORE : bond très haut, silhouette suspendue, plongée poing en avant.
-A["Meteore"] = dict(titre="MÉTÉORE", touches=[1.36], main="Right", duree=2.1, corps=seq(CHARGE,
+A["Meteore"] = dict(etoile=0.72, titre="MÉTÉORE", touches=[1.36], main="Right", duree=2.1, corps=seq(CHARGE,
     (0, "lin", {}),
     (.20, "out", dict(bassin=(.1, .9, .5), bR=(-20, 0, 0), tR=(-25, -42, 0), hR=(-5, 12, 0), mD=(1.3, -.5, .8), mG=(-1.3, -.5, .8), cD=(.4, 0, 1), cG=(-.4, 0, 1), pD=(.8, .2, .9), pG=(-.75, .2, -.2), fD=(-20, 0, 0))),
     (.30, "in2", dict(bassin=(0, 3.6, .8), bR=(-10, 6, 0), tR=(-10, 10, 0), hR=(0, 20, 0), mD=(1.4, -.9, .2), mG=(-1.1, 1.6, -.4), pD=(.5, 1.7, 1.1), fD=(0, -70, 0), pG=(-.5, 2.6, .4), fG=(0, -40, 0))),
@@ -93,14 +93,14 @@ A["Meteore"] = dict(titre="MÉTÉORE", touches=[1.36], main="Right", duree=2.1, 
     (1.56, "fixe", {}),
     (1.80, "in2", dict(bassin=(0, 1.1, -.2), bR=(10, 0, 0), tR=(5, -34, 0), hR=(0, 6, 0), mD=W(.9, .55, -1.5), mG=(-1.3, .1, .3), cD=(1, 0, .3), pD=(.85, .2, .9), fD=(-20, 0, 0), pG=(-.75, .2, -1.0), fG=(0, 0, 0), gG=(-.1, 0, -1))),
     (2.1, "io", GARDE)),
-  camera=[[(0, (3.8, 1.0, 4.4), (0, 2.6, .2), 8, 58, "lin"), (.22, (3.4, .7, 4.0), (0, 2.2, .3), 10, 54, "out"), (.34, (3.6, .7, 4.4), (0, 7.5, 1.4), 4, 76, "in2")],
+  camera=[[(0, (3.8, 1.0, 4.4), (0, 2.6, .2), 8, 58, "lin"), (.22, (3.4, 1.0, 4.0), (0, 2.2, .3), 10, 54, "out"), (.34, (3.6, 1.0, 4.4), (0, 7.5, 1.4), 4, 76, "in2")],
           [(.34, (-15, 3.0, 11), (0, 8.4, 0), -5, 60, "lin"), (.70, (-14, 3.0, 10.5), (0, 9.4, 0), -5, 58, "out")],
           [(.70, ("Head", .9, 1.3, -3.3), ("Head", .3, -.1, 0), 10, 50, "lin"), (1.04, ("Head", .6, .8, -2.7), ("Head", .1, -.05, 0), 16, 36, "out")],
           [(1.04, (-.4, 2.2, -2.7), ("UpperTorso", 0, 0, 0), -8, 42, "lin"), (1.30, (-.9, 1.6, -2.3), ("UpperTorso", 0, 0, 0), -14, 66, "in2")],
           [(1.30, (10, 3.6, 1.6), (0, 7.4, -.6), 8, 66, "lin"), (1.38, (8.2, 3.2, .4), (0, 4.7, -1.8), 12, 46, "snap"), (1.60, (8.6, 3.2, 1.0), (0, 4.4, -1.7), 10, 48, "lin"), (2.1, (9.2, 2.4, 3.4), (0, 3.2, -1.2), 2, 58, "io")]])
 
 # 6. SEISME : jambes ancrées, poing ramené lentement, plan très large, coup du plat du corps, pose tenue.
-A["Seisme"] = dict(titre="SÉISME", touches=[1.42], main="Right", duree=2.35, corps=seq(CHARGE,
+A["Seisme"] = dict(etoile=0.5, titre="SÉISME", touches=[1.42], main="Right", duree=2.35, corps=seq(CHARGE,
     (0, "lin", {}),
     (.36, "io", dict(bassin=(.1, 1.2, .3), bR=(-70, 0, 0), tR=(-80, 2, 0), hR=(-14, -8, 0), mD=(.9, .15, -1.05), mG=(-1.25, -.55, .1), cD=(1, -.4, 0), cG=(-1, -.1, .6), pD=(1.35, .2, 1.55), pG=(-.95, .2, -1.35), fD=(-85, 0, 0), fG=(-30, 0, 0))),
     (.98, "io", dict(bassin=(.25, 1.12, .55), bR=(-82, 0, 0), tR=(-112, 4, 8), hR=(-22, -10, 0), mD=(1.65, .4, .8), mG=W(-.55, 3.5, -1.6), cD=(.6, .4, 1), cG=(-.4, -1, 0))),
@@ -110,11 +110,11 @@ A["Seisme"] = dict(titre="SÉISME", touches=[1.42], main="Right", duree=2.35, co
     (2.35, "io", GARDE)),
   camera=[[(0, ("Head", 1.5, 1.0, -3.0), ("Head", .1, -.1, 0), -6, 40, "lin"), (.42, ("Head", 1.0, .35, -2.5), ("Head", .05, -.1, 0), -10, 28, "out")],
           [(.42, ("RightHand", 3.4, -.6, 3.2), "RightHand", 9, 46, "lin"), (.94, ("RightHand", 2.2, -.3, 2.6), ("RightHand", 0, .1, -.3), 14, 38, "io")],
-          [(.94, (17, .9, 2.2), (0, 4.6, -1.6), 0, 46, "lin"), (1.38, (16.2, .9, 2.1), (0, 4.4, -1.6), 0, 44, "lin")],
+          [(.94, (17, 1.0, 2.2), (0, 4.6, -1.6), 0, 46, "lin"), (1.38, (16.2, 1.0, 2.1), (0, 4.4, -1.6), 0, 44, "lin")],
           [(1.38, (5.4, 1.0, 2.4), (0, 3.2, -2.0), -9, 64, "lin"), (1.46, (4.4, 1.1, .8), (0, 3.4, -2.4), -14, 52, "snap"), (1.98, (4.9, 1.2, 1.5), (0, 3.4, -2.2), -12, 56, "lin"), (2.35, (5.6, 2.4, 4.0), (0, 3.4, -1.6), -2, 62, "io")]])
 
 # 7. POING FINAL : gros plan sur le regard, étoile sur le poing, silence, traversée, puis pose de dos.
-A["Final"] = dict(titre="POING FINAL", touches=[1.62], main="Right", duree=3.1, corps=seq(CHARGE,
+A["Final"] = dict(etoile=0.62, titre="POING FINAL", touches=[1.62], main="Right", duree=3.1, corps=seq(CHARGE,
     (0, "lin", dict(bassin=(0, 1.9, .5), bR=(-20, 0, 0), tR=(-24, -12, 0), hR=(-4, -26, 0), mD=(1.15, -.75, -.1), mG=(-1.15, -.75, -.1), cD=(.5, -.3, 1), cG=(-.5, -.3, 1), pD=(.75, .2, 1.0), pG=(-.6, .2, .0), fD=(-35, 0, 0))),
     (.30, "io", dict(tR=(-26, -9, 0), hR=(-4, -22, 0))),
     (.42, "out", dict(hR=(0, 2, 0))),
@@ -176,7 +176,8 @@ def accrocher(plans, pcs):
     def f(v, t):
         if isinstance(v, str): v = (v, 0, 0, 0)
         return tuple(np.array(pcs[min(round(t*FPS), len(pcs)-1)][v[0]][0])+np.array(v[1:])) if isinstance(v[0], str) else v
-    return [[(t, f(p, t), f(c, t), *r) for t, p, c, *r in q] for q in plans]
+    g = lambda p: (p[0], p[1], max(p[2], -3.05))  # jamais dans le mur
+    return [[(t, g(f(p, t)), f(c, t), *r) for t, p, c, *r in q] for q in plans]
 
 def cuire(cles, duree):
     images = []; avant = None
@@ -204,7 +205,7 @@ if __name__ == "__main__":
         bas = min(min((p+R @ (np.array(s)*np.array(TAILLES[k])/2))[1] for s in [(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]) for P in pcs for k, (p, R) in P.items() if k in TAILLES); print(f"{nom:8s} {len(im)} images, point le plus bas {bas:.2f}")
         sortie["attaques"][nom] = dict(titre=a["titre"], main=a["main"], duree=a["duree"], touches=[round(t*FPS)/FPS for t in a["touches"]], pieces=[{k: [*map(float, p), *map(float, quat(R))] for k, (p, R) in P.items() if k in TAILLES} for P in pcs],
             camera=[camera(a["camera"], i/FPS).tolist() for i in range(len(im))] if a["camera"] else [], coupes=[p[0][0] for p in a["camera"]])
-        L += [f"\t\t{nom} = {{", f'\t\t\ttitre = "{a["titre"]}", main = "{a["main"]}", duree = {a["duree"]}, touches = {{ {", ".join("%.3f" % t for t in (round(x*FPS)/FPS for x in a["touches"]))} }},', "\t\t\tcamera = {"]
+        L += [f"\t\t{nom} = {{", f'\t\t\ttitre = "{a["titre"]}", main = "{a["main"]}", duree = {a["duree"]}, etoile = {a.get("etoile", "nil")}, touches = {{ {", ".join("%.3f" % t for t in (round(x*FPS)/FPS for x in a["touches"]))} }},', "\t\t\tcamera = {"]
         for p in a["camera"]: L.append("\t\t\t\t{ "+", ".join("{ "+", ".join(F(x) for x in (c[0], *c[1], *c[2], c[3], c[4]))+f', "{c[5]}" }}' for c in p)+" },")
         L += ["\t\t\t},", "\t\t\timages = {"]+["\t\t\t\t{ "+", ".join(F(x) for x in (*d, *(v for k in q for v in k)))+" }," for d, _, q in im]+["\t\t\t},", "\t\t},"]
     L += ["\t},", "}", ""]

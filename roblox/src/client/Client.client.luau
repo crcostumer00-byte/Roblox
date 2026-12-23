@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Partage = ReplicatedStorage:WaitForChild("Partage")
+local Attaques = require(Partage.Attaques)
 local Config = require(Partage.Config)
 local Economie = require(Partage.Economie)
 local Matieres = require(Partage.Matieres)
@@ -25,8 +26,6 @@ local emplacements = carte:WaitForChild("Emplacements")
 local moi = Players.LocalPlayer
 local C = Config.COULEURS
 
-local DELAI_COUP = 0.13 -- entre le relâchement et le contact
-local DELAI_COUP_FINAL = 0.5 -- idem, pour le coup au ralenti
 local DISTANCE_EFFETS = 180
 
 type Vue = { dossier: Instance, base: CFrame, mur: any, idVu: number, occupe: boolean }
@@ -35,7 +34,7 @@ local etat = "libre" -- libre | charge | frappe
 local maintenu = false
 local debutCharge = 0
 local numeroCoup = 0
-local clipActuel = "Direct"
+local tours = { 0, 0, 0 } -- attaque suivante de chaque palier
 local contours: { [Model]: Highlight } = {}
 
 ---------------------------------------------------------------- murs
@@ -138,16 +137,38 @@ local function liberer()
 	end
 end
 
+-- Couleurs des images d'impact
+local BLANC = Color3.new(1, 1, 1)
+local TEINTES = { { BLANC }, { BLANC, BLANC }, { BLANC, C.jaune, C.rouge } }
+
+-- Coup intermédiaire d'une rafale : petit choc, fissure une fois sur trois.
+local function toucheLegere(v: Vue, personnage: Model, i: number, cestMoi: boolean)
+	local main = Poing.mainAvancee(personnage, v.base)
+	if not main or not v.mur.matiere then
+		return
+	end
+	local point = v.mur:faceAvant(v.mur:local2d(main.Position))
+	Effets.etoile(point - v.base.LookVector * 0.3, -v.base.LookVector, 0.7, C.jaune)
+	if i % 3 == 1 then
+		v.mur:fissurer(point, 0.12)
+	end
+	if cestMoi then
+		Effets.secouer(0.25)
+	end
+	Sons.jouer("choc", 1.3 + math.random() * 0.3, 0.5)
+end
+
 -- Contact : tout ce qu'on voit et entend. d = données envoyées par le serveur.
-local function contact(v: Vue, personnage: Model?, d, clip: string)
+local function contact(v: Vue, personnage: Model?, d)
 	local cestMoi = d.joueur == moi.UserId
 	local m = Matieres.parId[d.matiere]
 	local base = v.base
-	local main = personnage and Poing.positionMain(personnage, clip)
-	local point = v.mur.matiere and v.mur:faceAvant(v.mur:local2d(main or (base * CFrame.new(0, 4.2, 0)).Position)) or base.Position
+	local _, rang = Economie.palier(d.charge)
+	local main = personnage and Poing.main(personnage, d.attaque)
+	local point = v.mur.matiere and v.mur:faceAvant(v.mur:local2d(if main then main.Position else (base * CFrame.new(0, 4.2, 0)).Position)) or base.Position
 	local recul = -base.LookVector -- vers le joueur
 	local force = if d.parfait then 1 else 0.3 + d.charge * 0.5
-	local gel = if d.casse then (if d.parfait then 0.16 else 0.09) else 0.05
+	local gel = if d.casse then 0.08 + rang * 0.03 else 0.06
 
 	if personnage then
 		Poing.figer(personnage, gel)
@@ -160,19 +181,16 @@ local function contact(v: Vue, personnage: Model?, d, clip: string)
 		Effets.onomatopee(m.onomatopee, m.kana, place, if d.parfait then C.jaune else C.rouge, 1 + force * 0.4)
 		task.delay(gel, Effets.nuages, point, base.LookVector * 10, 9, m.couleur, 1.3)
 		if cestMoi then
-			if d.parfait then
-				local h = {}
-				if personnage and contours[personnage] then
-					table.insert(h, contours[personnage])
-				end
-				local hd = debris and debris:FindFirstChildOfClass("Highlight")
-				if hd then
-					table.insert(h, hd)
-				end
-				task.spawn(Effets.imageImpact, h, gel)
+			local h = {}
+			if personnage and contours[personnage] then
+				table.insert(h, contours[personnage])
 			end
+			local hd = debris and debris:FindFirstChildOfClass("Highlight")
+			if hd then
+				table.insert(h, hd)
+			end
+			task.spawn(Effets.imageImpact, h, gel, TEINTES[rang])
 			task.delay(gel, function()
-				Effets.finCoupe()
 				Effets.champ(22 * force)
 				Effets.secouer(1 + force * 1.6)
 				Effets.lignes(0.55 + force * 0.4, 0.3)
@@ -188,7 +206,6 @@ local function contact(v: Vue, personnage: Model?, d, clip: string)
 		if cestMoi then
 			Effets.secouer(0.4 + force * 0.6)
 			Effets.champ(0)
-			Effets.finCoupe()
 		end
 		Sons.jouer("choc", 1 + math.random() * 0.2)
 	end
@@ -214,9 +231,10 @@ function commencerCharge()
 		return
 	end
 	-- fonce devant le mur
-	local z = v.mur.matiere.epaisseur / 2 + Config.DISTANCE_FRAPPE
-	local lateral = math.clamp(v.base:PointToObjectSpace(racine.Position).X, -Config.LARGEUR / 2 + 3, Config.LARGEUR / 2 - 3)
+	local z = v.mur.matiere.epaisseur / 2 + Config.DISTANCE_FRAPPE * Poing.echelle(personnage)
+	local lateral = math.clamp(v.base:PointToObjectSpace(racine.Position).X, -1.5, 1.5) -- près du milieu : les caméras ont la place
 	local arrivee = v.base * CFrame.new(lateral, h.HipHeight + racine.Size.Y / 2, z)
+	Effets.finPrise()
 	Effets.trainee(racine.Position, arrivee.Position)
 	personnage:PivotTo(arrivee * racine.CFrame:ToObjectSpace(personnage:GetPivot()))
 	racine.AssemblyLinearVelocity = Vector3.zero
@@ -224,8 +242,7 @@ function commencerCharge()
 
 	etat = "charge"
 	debutCharge = os.clock()
-	clipActuel = if clipActuel == "Direct" then "Jab" else "Direct" -- gauche, droite, gauche...
-	Poing.charger(personnage, clipActuel)
+	Poing.charger(personnage)
 	Evenements.DebutCharge:FireServer()
 	Effets.champ(-14)
 	Sons.jouer("charge", 0.8)
@@ -247,19 +264,44 @@ local function finirCharge()
 	local coup = numeroCoup
 	local charge = Economie.jauge(os.clock() - debutCharge)
 	recu = nil
-	Evenements.Frappe:FireServer(charge)
+	local noms, rang = Economie.palier(charge)
+	tours[rang] = tours[rang] % #noms + 1
+	local nom = noms[tours[rang]]
+	local attaque = Attaques.attaques[nom]
+	local tContact = attaque.touches[#attaque.touches]
+	Evenements.Frappe:FireServer(charge, nom)
 	Interface.jauge(charge)
 	Interface.consigne("")
+	task.delay(0.25, function() -- laisse la place à l'image
+		if etat == "frappe" and coup == numeroCoup then
+			Interface.jauge(nil)
+		end
+	end)
 
-	-- Coup final prévu : ralenti et plan de coupe
-	local final = Economie.estParfait(charge) and Economie.degats(moi:GetAttribute("Niveau") or 1, charge) >= (v.dossier:GetAttribute("PV") or math.huge)
-	if final then
-		Effets.planDeCoupe(v.base * CFrame.new(v.base:PointToObjectSpace(personnage:GetPivot().Position).X, 0, 0), DELAI_COUP_FINAL + 0.6)
-		Effets.lignes(0.7, DELAI_COUP_FINAL)
+	-- la caméra suit l'attaque ; repère : sol sous le joueur, à la distance de frappe du mur
+	local echelle = Poing.echelle(personnage)
+	local x = v.base:PointToObjectSpace(personnage:GetPivot().Position).X
+	local sol = v.base * CFrame.new(x, 0, v.mur.matiere.epaisseur / 2 + Config.DISTANCE_FRAPPE * echelle)
+	Effets.champ(0)
+	Effets.titre(attaque.titre)
+	Sons.jouer("elan", 1.2 - rang * 0.2)
+	if rang > 1 then
+		Effets.lignes(0.3, tContact)
 	end
-	Sons.jouer("elan", if final then 0.6 else 1.1)
-	local clip = clipActuel
-	Poing.frapper(personnage, clip, charge, if final then DELAI_COUP_FINAL else DELAI_COUP, function()
+	if attaque.etoile then
+		task.delay(attaque.etoile, function()
+			local main = Poing.main(personnage, nom)
+			if main and coup == numeroCoup then
+				Effets.eclatPoing(main, tContact - attaque.etoile)
+				Sons.jouer("charge", 1.6)
+			end
+		end)
+	end
+	Poing.frapper(personnage, nom, function(i)
+		if coup == numeroCoup then
+			toucheLegere(v, personnage, i, true)
+		end
+	end, function()
 		-- attend la réponse du serveur si la connexion est lente : le poing reste figé contre le mur
 		local limite = os.clock() + 1.5
 		while not recu and os.clock() < limite and coup == numeroCoup do
@@ -271,14 +313,22 @@ local function finirCharge()
 			return
 		end
 		if not d then -- coup refusé par le serveur
-			Effets.finCoupe()
+			Effets.finPrise()
+			Poing.arreter(personnage)
 			return liberer()
 		end
-		contact(v, personnage, d, clip)
-		task.wait(if d.casse then 0.3 else 0.22)
-		liberer()
+		contact(v, personnage, d)
+		task.wait(if d.casse then 0.35 else 0.22)
+		if coup == numeroCoup then
+			if not d.casse then -- le mur tient : on enchaîne sans attendre la pose de fin
+				Effets.finPrise()
+				Poing.arreter(personnage)
+			end
+			liberer()
+		end
 		if d.casse then
-			task.wait(Config.DELAI_NOUVEAU_MUR - 0.3)
+			-- le mur suivant attend la fin de la pose
+			task.wait(math.max(Config.DELAI_NOUVEAU_MUR, attaque.duree - tContact) - 0.35)
 			installerMur(v)
 		else
 			v.occupe = false
@@ -286,6 +336,9 @@ local function finirCharge()
 				commencerCharge()
 			end
 		end
+	end)
+	Effets.filmer(sol, echelle, attaque.camera, function()
+		return Poing.temps(personnage)
 	end)
 end
 
@@ -310,11 +363,13 @@ Evenements.Impact.OnClientEvent:Connect(function(d)
 		end
 		return
 	end
-	local clip = if d.idMur % 2 == 0 then "Jab" else "Direct"
-	Poing.frapper(personnage, clip, d.charge, DELAI_COUP, function()
-		contact(v, personnage, d, clip)
+	local attaque = Attaques.attaques[d.attaque]
+	Poing.frapper(personnage, d.attaque, function(i)
+		toucheLegere(v, personnage, i, false)
+	end, function()
+		contact(v, personnage, d)
 		if d.casse then
-			task.wait(Config.DELAI_NOUVEAU_MUR)
+			task.wait(math.max(Config.DELAI_NOUVEAU_MUR, attaque.duree - attaque.touches[#attaque.touches]))
 			installerMur(v)
 		end
 	end)
@@ -376,6 +431,13 @@ RunService.RenderStepped:Connect(function()
 		Interface.jauge(charge)
 		Poing.reglerCharge(moi.Character, charge)
 		Effets.lignes(charge * 0.45, 0.1)
+	elseif etat == "libre" and moi.Character and Effets.filme() then
+		-- bouger coupe la pose de fin
+		local h = moi.Character:FindFirstChildOfClass("Humanoid")
+		if h and h.MoveDirection.Magnitude > 0.1 then
+			Poing.arreter(moi.Character)
+			Effets.finPrise()
+		end
 	end
 end)
 
@@ -388,6 +450,7 @@ moi.CharacterAdded:Connect(function()
 	etat = "libre"
 	Interface.jauge(nil)
 	Effets.champ(0)
+	Effets.finPrise()
 end)
 
 ---------------------------------------------------------------- démarrage

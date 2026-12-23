@@ -22,6 +22,13 @@ return {
 	MULT_CHARGE = 0.8,
 	MULT_PARFAIT = 2,
 
+	-- Attaques selon la charge au moment du relâchement (elles s'enchaînent à tour de rôle)
+	ATTAQUES = {
+		{ seuil = 0, noms = { "Eclair" } },
+		{ seuil = 0.45, noms = { "Toupie", "Dragon", "Pluie" } },
+		{ seuil = 0.9, noms = { "Meteore", "Seisme", "Final" } },
+	},
+
 	-- Rythme (secondes)
 	DELAI_NOUVEAU_MUR = 0.95, -- après la casse, avant que le suivant tombe
 	DUREE_CHUTE = 0.35,

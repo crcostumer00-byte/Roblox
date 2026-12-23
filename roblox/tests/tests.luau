@@ -170,8 +170,32 @@ UI.mur("X", 5, 10); UI.stats(20, 2, 3); UI.combo(4); UI.jauge(0.95); UI.jauge(ni
 local Eff = charger(dossier("src/client/Effets"))
 local V = roblox.Vector3
 Eff.lignes(1, 1); Eff.nuages(V.zero, V.new(0, 0, 1), 3, Config.COULEURS.papier, 1); Eff.etoile(V.zero, V.new(0, 0, 1), 1, Config.COULEURS.rouge)
-Eff.trainee(V.zero, V.new(0, 0, 30)); Eff.contourPersonnage(place); Eff.imageImpact({ roblox.Instance.new("Highlight") }, 0.02); Eff.planDeCoupe(roblox.CFrame.new(), 1)
+Eff.trainee(V.zero, V.new(0, 0, 30)); Eff.contourPersonnage(place); Eff.imageImpact({ roblox.Instance.new("Highlight") }, 0.02, { Config.COULEURS.papier, Config.COULEURS.jaune })
+Eff.titre("X"); Eff.eclatPoing(roblox.Instance.new("Part"), 0.01); Eff.filmer(roblox.CFrame.new(), 1, {}, function() return nil end); Eff.finPrise()
 if not pcall(Eff.degats, "12", V.zero, true) then print("(degats et onomatopee : à voir dans Studio, Attachment.WorldPosition)") end
+-- 5 bis. attaques : données complètes, noms des paliers, caméra jamais sous le sol ni dans le mur avant le coup
+do
+	local Att, Plans = charger(dossier("src/partage/Attaques")), charger(dossier("src/partage/Plans"))
+	for _, c in { 0, 0.44, 0.45, 0.89, 0.9, 1 } do
+		local noms, rang = Eco.palier(c)
+		assert(rang == (if c >= 0.9 then 3 elseif c >= 0.45 then 2 else 1))
+		for _, nom in noms do assert(Att.attaques[nom], nom) end
+	end
+	local plusProche = 0
+	for _, nom in Att.ordre do
+		local a = Att.attaques[nom]
+		assert(#a.images == math.floor(a.duree * Att.ips + 0.5) + 1, nom)
+		for _, i in a.images do assert(#i == 3 + 4 * #Att.articulations, nom) end
+		assert(a.touches[#a.touches] < a.duree and (not a.etoile or a.etoile < a.touches[#a.touches]), nom)
+		for i = 0, #a.images - 1 do
+			local t = i / Att.ips
+			local pos, cible, _, champ = Plans.a(a.camera, t)
+			assert(pos.Y > 0.8 and champ > 15 and champ < 100 and (pos - cible).Magnitude > 1, `{nom} à {t}`)
+			plusProche = math.min(plusProche, pos.Z)
+		end
+	end
+	assert(plusProche > -Config.DISTANCE_FRAPPE, "caméra dans le mur : " .. plusProche)
+end
 -- 6. le fichier de jeu contient bien tout
 local jeu = roblox.deserializePlace(fs.readFile("dist/PoingFinal.rbxl"))
 local carte = jeu:GetService("Workspace").Carte

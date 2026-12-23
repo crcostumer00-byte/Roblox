@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Partage").Config)
+local Plans = require(ReplicatedStorage:WaitForChild("Partage").Plans)
 local C = Config.COULEURS
 
 local Effets = {}
@@ -80,7 +81,12 @@ end
 ---------------------------------------------------------------- caméra
 local secousse, champ = 0, 0
 local CHAMP_NORMAL = 70
-local coupe: { fin: number, cf: CFrame, vers: CFrame, debut: number }? = nil
+local champLisse = 0
+-- Plans de caméra de l'attaque en cours ; horloge() donne l'instant de l'animation, nil quand elle est finie.
+local prise: { base: CFrame, echelle: number, plans: any, horloge: () -> number? }? = nil
+local derniereVue: { cf: CFrame, champ: number }? = nil
+local retour = 1 -- 0 -> 1 : retour en douceur vers la caméra normale
+local DUREE_RETOUR = 0.3
 
 function Effets.secouer(force: number)
 	if not calme() then
@@ -93,32 +99,42 @@ function Effets.champ(decalage: number)
 	champ = decalage
 end
 
--- Plan de coupe façon anime : caméra au ras du sol, sur le côté.
-function Effets.planDeCoupe(base: CFrame, duree: number)
-	if calme() then
-		return
+-- base : sol sous le joueur, le mur vers -z.
+function Effets.filmer(base: CFrame, echelle: number, plans, horloge: () -> number?)
+	if not calme() then
+		prise = { base = base, echelle = echelle, plans = plans, horloge = horloge }
 	end
-	local cible = (base * CFrame.new(0, 4, 2)).Position
-	coupe = {
-		debut = os.clock(),
-		fin = os.clock() + duree,
-		cf = CFrame.lookAt((base * CFrame.new(11, 1.6, 9)).Position, cible) * CFrame.Angles(0, 0, math.rad(-9)),
-		vers = CFrame.lookAt((base * CFrame.new(8.5, 1.4, 8)).Position, cible) * CFrame.Angles(0, 0, math.rad(-13)),
-	}
 end
 
-function Effets.finCoupe()
-	coupe = nil
+function Effets.finPrise()
+	if prise then
+		prise = nil
+		retour = 0
+	end
+end
+
+function Effets.filme(): boolean
+	return prise ~= nil
 end
 
 RunService:BindToRenderStep("CameraManga", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local camera = workspace.CurrentCamera
-	if coupe then
-		if os.clock() > coupe.fin then
-			coupe = nil
-		else
-			local u = (os.clock() - coupe.debut) / (coupe.fin - coupe.debut)
-			camera.CFrame = coupe.cf:Lerp(coupe.vers, u)
+	champLisse += (champ - champLisse) * math.min(1, dt * 18)
+	local champBase = CHAMP_NORMAL
+	local t = prise and prise.horloge()
+	if prise and t then
+		local position, cible, roulis, c = Plans.a(prise.plans, t)
+		local e = prise.echelle
+		camera.CFrame = CFrame.lookAt(prise.base * (position * e), prise.base * (cible * e)) * CFrame.Angles(0, 0, math.rad(-roulis))
+		champBase = c
+		derniereVue = { cf = camera.CFrame, champ = c }
+	else
+		Effets.finPrise()
+		if retour < 1 and derniereVue then
+			retour = math.min(1, retour + dt / DUREE_RETOUR)
+			local u = retour * retour * (3 - 2 * retour)
+			camera.CFrame = derniereVue.cf:Lerp(camera.CFrame, u)
+			champBase = derniereVue.champ + (CHAMP_NORMAL - derniereVue.champ) * u
 		end
 	end
 	if secousse > 0.01 then
@@ -126,7 +142,7 @@ RunService:BindToRenderStep("CameraManga", Enum.RenderPriority.Camera.Value + 1,
 		camera.CFrame *= CFrame.new((math.random() - 0.5) * s, (math.random() - 0.5) * s, 0) * CFrame.Angles(0, 0, (math.random() - 0.5) * s * 0.03)
 		secousse *= math.exp(-dt * 9)
 	end
-	camera.FieldOfView += (CHAMP_NORMAL + champ - camera.FieldOfView) * math.min(1, dt * 18)
+	camera.FieldOfView = math.clamp(champBase + champLisse, 15, 110)
 
 	local maintenant = os.clock()
 	if maintenant > finLignes then
@@ -143,8 +159,9 @@ correction.Name = "Impact"
 correction.Enabled = false
 correction.Parent = Lighting
 
--- Deux images : personnage noir sur fond clair, puis l'inverse. Volontairement limité à un seul aller-retour.
-function Effets.imageImpact(contours: { Highlight }, duree: number)
+-- Aplats successifs : noir sur blanc, puis l'inverse, teinté si l'attaque est spéciale.
+-- Une seule série par coup et rien du tout si le joueur a demandé moins de mouvement.
+function Effets.imageImpact(contours: { Highlight }, duree: number, teintes: { Color3 })
 	if calme() then
 		return
 	end
@@ -152,24 +169,81 @@ function Effets.imageImpact(contours: { Highlight }, duree: number)
 	for i, h in contours do
 		anciens[i] = { h.FillColor, h.FillTransparency, h.OutlineColor }
 	end
-	local function image(remplissage: Color3, trait: Color3, clair: boolean)
+	correction.Enabled = true
+	correction.Saturation = -1
+	correction.Contrast = 1.5
+	for i, teinte in teintes do
+		local clair = i % 2 == 1
 		for _, h in contours do
-			h.FillColor, h.FillTransparency, h.OutlineColor = remplissage, 0, trait
+			h.FillColor, h.FillTransparency, h.OutlineColor = if clair then C.encre else C.papier, 0, if clair then C.papier else C.encre
 		end
-		correction.Enabled = true
-		correction.Saturation = -1
-		correction.Contrast = 1.5
-		correction.Brightness = if clair then 0.35 else -0.55
-		Effets.lignes(1, duree, trait == C.encre and C.papier or C.encre)
+		correction.TintColor = teinte
+		correction.Brightness = if clair then 0.35 else -0.1
+		Effets.lignes(1, duree, if clair then C.encre else C.papier)
+		task.wait(duree / #teintes)
 	end
-	image(C.encre, C.papier, true)
-	task.wait(duree * 0.5)
-	image(C.papier, C.encre, false)
-	task.wait(duree * 0.5)
 	correction.Enabled = false
+	correction.TintColor = Color3.new(1, 1, 1)
 	for i, h in contours do
 		h.FillColor, h.FillTransparency, h.OutlineColor = anciens[i][1], anciens[i][2], anciens[i][3]
 	end
+end
+
+---------------------------------------------------------------- nom de l'attaque et étoile sur le poing
+local titre = Instance.new("TextLabel")
+titre.AnchorPoint = Vector2.new(0, 0.5)
+titre.Size = UDim2.fromScale(0.5, 0.12)
+titre.BackgroundTransparency = 1
+titre.Font = Enum.Font.Bangers
+titre.TextScaled = true
+titre.TextXAlignment = Enum.TextXAlignment.Left
+titre.TextColor3 = C.jaune
+titre.Rotation = -3
+titre.Visible = false
+titre.Parent = ecran
+local traitTitre = Instance.new("UIStroke")
+traitTitre.Thickness = 5
+traitTitre.Color = C.encre
+traitTitre.Parent = titre
+local numeroTitre = 0
+
+function Effets.titre(nom: string)
+	numeroTitre += 1
+	local n = numeroTitre
+	titre.Text = nom
+	titre.Position = UDim2.fromScale(-0.5, 0.74)
+	titre.Visible = true
+	TweenService:Create(titre, TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.04, 0.74) }):Play()
+	task.delay(0.9, function()
+		if n == numeroTitre then
+			TweenService:Create(titre, TweenInfo.new(0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Position = UDim2.fromScale(-0.6, 0.74) }):Play()
+		end
+	end)
+end
+
+-- Croix de lumière qui grandit sur le poing jusqu'au coup. Le corps peut la cacher.
+function Effets.eclatPoing(main: BasePart, duree: number)
+	local b = Instance.new("BillboardGui")
+	b.Size = UDim2.fromScale(1, 1)
+	b.StudsOffset = Vector3.new(0, 0, 0.9) -- vers la caméra
+	b.LightInfluence = 0
+	b.Brightness = 3
+	b.Adornee = main
+	b.Parent = main
+	for _, trait in { { 1, 0.012 }, { 0.6, 0.026 }, { 0.3, 0.045 } } do -- trois traits superposés : la croix s'affine au bout
+		for _, vertical in { false, true } do
+			local f = Instance.new("Frame")
+			local long = trait[1] * (if vertical then 0.6 else 1)
+			f.AnchorPoint = Vector2.new(0.5, 0.5)
+			f.Position = UDim2.fromScale(0.5, 0.5)
+			f.Size = if vertical then UDim2.fromScale(trait[2], long) else UDim2.fromScale(long, trait[2])
+			f.BorderSizePixel = 0
+			f.BackgroundColor3 = if trait[1] == 1 then C.rouge elseif trait[1] == 0.6 then C.jaune else Color3.new(1, 1, 1)
+			f.Parent = b
+		end
+	end
+	TweenService:Create(b, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromScale(7, 7) }):Play()
+	task.delay(duree, b.Destroy, b)
 end
 
 ---------------------------------------------------------------- textes

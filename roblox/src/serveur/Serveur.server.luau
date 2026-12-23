@@ -200,7 +200,7 @@ Evenements.DebutCharge.OnServerEvent:Connect(function(joueur)
 	end
 end)
 
-Evenements.Frappe.OnServerEvent:Connect(function(joueur, charge)
+Evenements.Frappe.OnServerEvent:Connect(function(joueur, charge, attaque)
 	local etat = etats[joueur]
 	if not (etat and etat.emplacement and etat.debut) then
 		return
@@ -209,6 +209,11 @@ Evenements.Frappe.OnServerEvent:Connect(function(joueur, charge)
 		return
 	end
 	charge = math.clamp(charge, 0, 1)
+	-- l'attaque n'est que visuelle, mais elle est montrée aux autres joueurs : seulement un nom permis
+	local permises = Economie.palier(charge)
+	if not table.find(permises, attaque) then
+		attaque = permises[1]
+	end
 
 	local maintenant = os.clock()
 	if maintenant < etat.pretA or maintenant - etat.dernier < Config.DELAI_ENTRE_COUPS then
@@ -247,6 +252,7 @@ Evenements.Frappe.OnServerEvent:Connect(function(joueur, charge)
 		idMur = e:GetAttribute("IdMur"),
 		matiere = matiere,
 		charge = charge,
+		attaque = attaque,
 		parfait = Economie.estParfait(charge),
 		degats = degats,
 		pv = pv,
