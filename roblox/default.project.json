@@ -48,6 +48,21 @@
       },
       "Carte": {
         "$path": "carte/Carte.model.json"
+      },
+      "1_Decor": {
+        "$path": "carte/village/1_Decor.rbxm"
+      },
+      "2_Nature": {
+        "$path": "carte/village/2_Nature.rbxm"
+      },
+      "3_Boutique": {
+        "$path": "carte/village/3_Boutique.rbxm"
+      },
+      "4_VIP": {
+        "$path": "carte/village/4_VIP.rbxm"
+      },
+      "5_Murs": {
+        "$path": "carte/village/5_Murs.rbxm"
       }
     },
     "Lighting": {

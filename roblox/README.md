@@ -19,6 +19,7 @@ de soleil : place et grand arbre, rue du marché, bureau de change, pavillon VIP
 - `outils/generer_carte.py` : emplacements des murs et point d'arrivée. `outils/convertir_animations.py` : convertit les animations.
 
 Reconstruire : `python3 outils/generer_carte.py && rojo build -o dist/PoingFinal.rbxl`
+Les modèles déjà importés sur Roblox sont dans `carte/village/` et entrent dans ce fichier. Après un nouvel import : enregistrer la place, puis `lune run outils/extraire_village place.rbxl`.
 Tester hors Studio : `lune run tests/tests`
 
 ## Crédits
