@@ -1,11 +1,13 @@
-# Style visuel : estampe japonaise + manga shōnen
+# Style visuel : village japonais féodal au coucher de soleil (version 2)
 
-Référence validée : `exemple_torii.py` et `rendus/exemple_torii.png`. Tout doit sembler sortir du même dessin.
+Références fournies par Charles : `references/*.jpeg`. **Les regarder avant de modéliser.** On en reprend l'ambiance, la densité et les couleurs ; on ne copie ni logo, ni personnage, ni bâtiment précis d'une oeuvre existante.
 
-- **Trait** : contour noir extérieur (0,07 à 0,12 stud selon la taille) + traits d'encre sur les arêtes. Épaisseur irrégulière, faite main.
-- **Couleur** : aplats vifs, ombre nette à 2 tons tirant vers le violet. Jamais de dégradé mou, de reflet réaliste ni de texture photo.
-- **Palette** : encre (18,16,20), papier (250,246,234), rouge torii (226,38,46), jaune (255,208,52), rose sakura (255,170,190), bois (150,88,52), pierre (176,172,170), bleu nuit (48,54,92), herbe (126,176,84). Constantes dans `atelier.py`.
-- **Formes** : silhouettes fortes et exagérées, lisibles de loin ; légèrement courbes et irrégulières ; pas de boîte nue. 2 ou 3 gros volumes, puis quelques détails, puis des zones de repos.
-- **Échelle** : 1 unité = 1 stud, personnage = 5 studs. Face vers -Y, pied à z = 0, centré.
-- **Budget** : moins de 20 000 triangles par maillage (limite Roblox), viser 500 à 5 000. Texture 1024 maximum.
-- **Droits** : tout est modélisé par nos scripts. Aucun fichier extérieur, aucun personnage ni logo d'un manga existant.
+- **Ambiance** : fin de journée calme. Lumière rasante orangée, ombres violettes, fenêtres et lanternes déjà allumées, brume rose, pétales dans l'air.
+- **Couleurs** : sol ocre orangé, bois sombres chauds, laque rouge, toits bleu nuit violacé, feuillages rose à violet, lueurs jaune d'or. **Aucune grande surface blanche ni grise** (le plus clair : CREME). Aucun noir pur : l'encre est ENCRE_CHAUDE. Palette « coucher de soleil » dans `atelier.py`.
+- **Peint à la main** : dégradés verticaux (`bas=OCRE`, `haut=violet`), arêtes usées plus claires (`usure=0.5`), fil du bois, taches, rangs de tuiles. L'ombre reste nette.
+- **Trait** : fin et coloré (`encre=A.ENCRE_CHAUDE`, trait 0,03 à 0,05). Contour extérieur léger (0,04 à 0,06) sur les objets proches, aucun (`contour=0`) sur bâtiments, arbres et lointain. Les murs à casser gardent un contour plus fort : ils doivent ressortir.
+- **Détail** : trois niveaux toujours présents. Grande silhouette (toits très courbes, débords exagérés), éléments moyens (poutres, balcons, auvents, volets), petits accessoires (cordes nouées, tonneaux, enseignes, tuiles faîtières, chevrons, lanternes).
+- **Lueurs** : fenêtres et papier de lanternes dans un maillage séparé via `A.finaliser_lueur(nom, objets)`, exporté avec le reste.
+- **Échelle** : 1 unité = 1 stud, personnage = 5 studs, portes de 8 de haut minimum. Face vers -Y, pied à z = 0, centré.
+- **Budget** : moins de 20 000 triangles par maillage (limite Roblox). Accessoire 300 à 1 500, étal ou arbre 3 000 à 9 000, bâtiment 6 000 à 16 000. Texture 1024 maximum.
+- **Droits** : tout est modélisé par nos scripts. Aucun fichier extérieur.

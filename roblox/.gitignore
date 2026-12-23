@@ -2,3 +2,5 @@ __pycache__/
 *.rbxl.lock
 modeles/rendus/
 modeles/__pycache__/
+modeles/references/
+modeles/sortie/

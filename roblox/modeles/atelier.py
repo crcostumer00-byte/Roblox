@@ -18,13 +18,21 @@ def rgb(r, g, b): return (r/255, g/255, b/255)
 ENCRE, PAPIER, ROUGE = rgb(18,16,20), rgb(250,246,234), rgb(226,38,46)
 JAUNE, ROSE, BOIS = rgb(255,208,52), rgb(255,170,190), rgb(150,88,52)
 PIERRE, HERBE, NUIT = rgb(176,172,170), rgb(126,176,84), rgb(48,54,92)
+# --- palette "coucher de soleil" (a preferer) : jamais de blanc pur ni de noir pur
+OCRE, OCRE_OMBRE, SABLE_CHAUD = rgb(214,140,66), rgb(150,78,52), rgb(236,178,98)
+LAQUE, LAQUE_OMBRE = rgb(206,44,38), rgb(112,24,46)
+TUILE, TUILE_CLAIRE = rgb(62,48,104), rgb(98,80,150)
+BOIS_SOMBRE, BOIS_CHAUD, BOIS_CLAIR = rgb(92,48,44), rgb(150,84,54), rgb(208,140,88)
+FLEUR, FLEUR_CLAIRE, FLEUR_OMBRE = rgb(222,120,190), rgb(255,184,206), rgb(134,66,160)
+CREME, OR, LUEUR, LUEUR_ROUGE = rgb(244,214,170), rgb(240,178,60), rgb(255,196,96), rgb(255,122,64)
+PIERRE_CHAUDE, MOUSSE, ENCRE_CHAUDE = rgb(166,134,142), rgb(98,116,62), rgb(52,22,44)
 LUMIERE = Vector((-0.45, -0.65, 0.75)).normalized()   # d'ou vient la lumiere peinte
 
 def vider():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
     s.render.engine = "CYCLES"; s.cycles.device = "CPU"; s.cycles.samples = 16
-    s.render.threads_mode = "FIXED"; s.render.threads = 2
+    s.render.threads_mode = "FIXED"; s.render.threads = int(os.environ.get("FILS", 2))
     s.view_settings.view_transform = "Standard"
     s.world = bpy.data.worlds.new("Monde"); s.world.use_nodes = True
 
@@ -59,10 +67,12 @@ class Noeuds:
     def axes(self):
         x = self.a.nodes.new("ShaderNodeSeparateXYZ"); self.met(x.inputs[0], self.pos()); return x.outputs
 
-def matiere(nom, couleur, ombre=None, motif=None, trait=0.05, ombrage=True, ao=1.5, pinceau=0.10, encre=ENCRE):
+def matiere(nom, couleur, ombre=None, motif=None, trait=0.05, ombrage=True, ao=1.5, pinceau=0.10, encre=ENCRE, bas=None, haut=None, hauteur=(0, 10), usure=0.0):
     """Aplat + ombre nette + traits d'encre sur les aretes.
     trait   : largeur des traits d'encre (0 = aucun)   ombrage : False = pas d'ombre directionnelle (objets qui tournent)
     ao      : distance de l'ombre de contact            pinceau : variation peinte
+    bas/haut : teintes peintes en degrade vertical entre hauteur[0] et hauteur[1] (ex. bas=OCRE : lumiere renvoyee par le sol)
+    usure   : 0..1, liseré clair peint le long des aretes (bois et pierre peints a la main)
     motif(N, couleur) -> couleur : fonction facultative pour dessiner dessus (N = Noeuds)."""
     m = bpy.data.materials.new(nom); m.use_nodes = True
     m.node_tree.nodes.clear(); N = Noeuds(m)
@@ -71,6 +81,10 @@ def matiere(nom, couleur, ombre=None, motif=None, trait=0.05, ombrage=True, ao=1
         b = N.seuil(N.bruit(0.55, 3, (1, 1, .35)), 0.56, 0.015)
         c = N.mel(N.math("MULTIPLY", b, 1.0), c, assombrir(couleur, 1-pinceau, (1, .98, 1.02)))
     if motif: c = motif(N, c)
+    if bas or haut:
+        g = N.n("MapRange", 0, {0: N.axes()[2], 1: float(hauteur[0]), 2: float(hauteur[1]), 3: 0.0, 4: 1.0})
+        if bas: c = N.mel(N.math("MULTIPLY", N.math("SUBTRACT", 1.0, g), 0.55), c, bas)
+        if haut: c = N.mel(N.math("MULTIPLY", g, 0.5), c, haut)
     fonce = N.n("Gamma", 0, {"Color": c, "Gamma": 1.25})
     fonce = N.mel(1.0, fonce, ombre) if ombre else N.n("Mix", 2, {0: 1.0, 6: fonce, 7: (0.80, 0.74, 0.92)}, data_type="RGBA", blend_type="MULTIPLY")
     norm = N.n("NewGeometry", "Normal")
@@ -86,6 +100,12 @@ def matiere(nom, couleur, ombre=None, motif=None, trait=0.05, ombrage=True, ao=1
         main = N.math("MULTIPLY", N.math("SUBTRACT", N.bruit(1.3, 2), 0.5), 0.05)   # trait irregulier, fait main
         arete = N.math("SUBTRACT", 1.0, N.seuil(N.math("ADD", d, main), 0.955, 0.008))
         c = N.mel(arete, c, encre)
+    if usure:
+        b2 = N.n("Bevel", 0, {"Radius": max(trait, .05)*4}, samples=6)
+        d2 = N.n("VectorMath", "Value", {0: b2, 1: norm}, operation="DOT_PRODUCT")
+        r2 = N.math("SUBTRACT", 1.0, N.seuil(N.math("ADD", d2, N.math("MULTIPLY", grain, .12)), 0.985, 0.006))
+        if trait: r2 = N.math("MULTIPLY", r2, N.math("SUBTRACT", 1.0, arete))
+        c = N.mel(N.math("MULTIPLY", r2, usure), c, tuple(min(1, x*1.35+.08) for x in couleur))
     em = N.n("Emission", None, {"Color": c}); out = N.n("OutputMaterial", None)
     N.a.links.new(em.outputs[0], out.inputs[0])
     return m
@@ -134,6 +154,26 @@ def tube(nom, points, rayons, mat, cotes=10):
 def triangles(o): o.data.calc_loop_triangles(); return len(o.data.loop_triangles)
 
 BROUILLON = bool(os.environ.get("BROUILLON"))   # BROUILLON=1 : cuisson et rendus rapides pour les essais
+
+def finaliser_lueur(nom, objets, couleur=LUEUR, origine=(0,0,0)):
+    """Parties qui brillent (fenetres, papier des lanternes) : maillage a part, sans texture, nomme <nom>_Lueur.
+    Il deviendra Neon dans Roblox. A ajouter a la liste exportee."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objets: o.select_set(True)
+    bpy.context.view_layer.objects.active = objets[0]
+    bpy.ops.object.convert(target="MESH")
+    if len(objets) > 1: bpy.ops.object.join()
+    o = bpy.context.object; o.name = o.data.name = nom + "_Lueur"
+    bpy.context.scene.cursor.location = origine
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    o.data.transform(Matrix.Translation(-Vector(origine))); o.location = (0, 0, 0)
+    n = "_Lueur_%02x%02x%02x" % tuple(int(x*255) for x in couleur); m = bpy.data.materials.get(n)
+    if not m:
+        m = bpy.data.materials.new(n); m.use_nodes = True; b = next(x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED")
+        b.inputs["Base Color"].default_value = _lin(couleur); b.inputs["Emission Color"].default_value = _lin(couleur); b.inputs["Emission Strength"].default_value = 1.15
+    o.data.materials.clear(); o.data.materials.append(m)
+    for p in o.data.polygons: p.material_index = 0
+    print(f"[{o.name}] {triangles(o)} triangles"); return [o]
 
 def finaliser(nom, objets, contour=0.09, texture=1024, origine=(0,0,0), lisse=35, integre=False):
     """Fusionne, deplie, peint tout dans UNE texture, ajoute le contour noir (coque inversee).
@@ -211,7 +251,7 @@ def importer(chemin):
     return r
 
 # ------------------------------------------------------------------ rendu de controle, proche de Roblox
-def rendu(chemin, cible=(0,0,5), distance=30, azimut=25, hauteur=12, focale=40, taille=(960, 640), sol=True, echantillons=24, perso=True, ciel=rgb(226,236,242)):
+def rendu(chemin, cible=(0,0,5), distance=30, azimut=25, hauteur=12, focale=40, taille=(960, 640), sol=True, echantillons=24, perso=True, ciel=None, ambiance="couchant"):
     """azimut 0 = de face. perso=True pose un bonhomme gris de 5 studs pour l'echelle."""
     s = bpy.context.scene; temp = []
     if BROUILLON: taille, echantillons = (taille[0]//2, taille[1]//2), 8
@@ -227,14 +267,16 @@ def rendu(chemin, cible=(0,0,5), distance=30, azimut=25, hauteur=12, focale=40, 
     def simple(nom, c):
         m = bpy.data.materials.new(nom); m.use_nodes = True
         next(x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = _lin(c); return m
-    if sol: temp.append(boite("_sol", (0, 0, -0.5), (900, 900, 1), simple("_sol", PAPIER), biseau=0))
+    if sol: temp.append(boite("_sol", (0, 0, -0.5), (900, 900, 1), simple("_sol", OCRE if ambiance == "couchant" else PAPIER), biseau=0))
     if perso:
         g = simple("_g", rgb(150,150,156)); x = perso if isinstance(perso, tuple) else (0, -5, 0)
         for c, t in (((0,0,1), (2,1,2)), ((0,0,3), (2,1,2)), ((-1.5,0,3), (1,1,2)), ((1.5,0,3), (1,1,2)), ((0,0,4.6), (1.2,1.2,1.2))):
             temp.append(boite("_p", [a+b for a, b in zip(x, c)], t, g))
-    w = s.world.node_tree.nodes["Background"]; w.inputs[0].default_value = _lin(ciel); w.inputs[1].default_value = 0.75
-    l = bpy.data.lights.new("_soleil", "SUN"); l.energy = 2.0; l.angle = 0.01; lo = bpy.data.objects.new("_soleil", l); s.collection.objects.link(lo)
-    lo.rotation_euler = LUMIERE.to_track_quat("Z", "Y").to_euler(); temp.append(lo)
+    w = s.world.node_tree.nodes["Background"]; couchant = ambiance == "couchant"
+    w.inputs[0].default_value = _lin(ciel or (rgb(206,142,172) if couchant else rgb(226,236,242))); w.inputs[1].default_value = 0.72 if couchant else 0.75
+    l = bpy.data.lights.new("_soleil", "SUN"); l.energy = 2.6 if couchant else 2.0; l.angle = 0.02; l.color = (1, .74, .50) if couchant else (1, 1, 1)
+    lo = bpy.data.objects.new("_soleil", l); s.collection.objects.link(lo)
+    lo.rotation_euler = (Vector((-.75, -.55, .42)) if couchant else LUMIERE).to_track_quat("Z", "Y").to_euler(); temp.append(lo)
     cam = bpy.data.cameras.new("_cam"); cam.lens = focale; cam.clip_end = 5000; co = bpy.data.objects.new("_cam", cam); s.collection.objects.link(co); temp.append(co)
     a, h = math.radians(azimut), math.radians(hauteur); c = Vector(cible)
     co.location = c + Vector((math.sin(a)*math.cos(h), -math.cos(a)*math.cos(h), math.sin(h)))*distance
