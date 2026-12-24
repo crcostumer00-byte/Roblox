@@ -6,7 +6,7 @@ local roblox, charger, dossier, moi = F.roblox, F.charger, F.dossier, F.moi
 local CF, V3 = roblox.CFrame, roblox.Vector3
 local function M(n) return charger("src/partage/" .. n) end
 local Config, Eco, Bio, Cre, Obj = M("Config"), M("Economie"), M("Biomes"), M("Creatures"), M("Objets")
-local Pal = M("Paliers")
+local Pal, Pre = M("Paliers"), M("Premium")
 local alea = math.random
 
 ---------------------------------------------------------------- 1. règles
@@ -107,21 +107,25 @@ do -- vrais taux de drop : la formule affichée donne ce que le tirage donne
 	assert(Pal.points(1, 1) == 6 and Pal.points(0, 5) == 33 and Pal.chance("100,50") == 1 + 6 * Pal.CHANCE and Pal.enCours(Pal.lire("100,3")) == 2)
 	t = string.rep("100,", 12); assert(Pal.enCours(Pal.lire(t)) == nil and #select(2, Pal.ajouter(t, 30, 10)) == 0 and Pal.total(Pal.lire("100")) == 10 and Pal.lire("999,abc,-4")[1] == 100 and Pal.lire(nil)[10] == 0)
 end
--- équilibrage : trois niveaux d'adresse, achats dès que possible
-for _, habilete in { 0.45, 0.65, 0.85 } do
+-- équilibrage : achats dès que possible. passes : bonus Robux (Premium.effets) ; surcharge : le pouvoir, dès qu'il est prêt ;
+-- lots : argent acheté, en secondes de revenu, une fois au milieu de la partie. Renvoie les minutes jusqu'au dernier biome et jusqu'au dernier monde fini.
+local function jouer(habilete, passes, surcharge, lots)
+	local prochaine, achete = if surcharge then 0 else math.huge, false
 	local a = { Pieces = 0, Attaques = "Eclair", Attaque = "Eclair", Gants = "", Gant = "" }
 	local portee, man, places, enclos, index, t, loin = Config.PORTEE_DEPART, 1, Config.PLACES_DEPART, {}, {}, 0, 1
 	local mondes, finis, tirs, tLoin = "", {}, 0, nil
 	while t < 12 * 3600 and (loin < 10 or Pal.enCours(Pal.lire(mondes))) do
 		local dt = 20 * 0.4 + 11
-		portee += 20 * Eco.mannequins[man].gain
-		t += dt; a.Pieces += Cre.total(enclos) * dt
+		portee += 20 * Eco.mannequins[man].gain * passes.entrainement
+		t += dt; a.Pieces += Cre.total(enclos) * dt * passes.argent
 		local bonus, nb = Obj.bonus(a.Attaques, a.Gant)
 		local p = math.clamp(habilete + (alea() - 0.5) * 0.5, 0, 1)
-		local b = Bio.position(Eco.portee(portee, p, 1, bonus * Eco.bonusIndex(table.concat(index, ","))))
-		loin = math.max(loin, b); tirs += 1; if loin == 10 then tLoin = tLoin or t end; a.Pieces += Eco.prime(b)
+		local fort = 1; if t >= prochaine then fort = Pre.parId.surcharge.portee; prochaine = t + Pre.parId.surcharge.recharge end
+		if lots and not achete and loin >= 5 then achete = true; a.Pieces += Cre.total(enclos) * lots end
+		local b = Bio.position(Eco.portee(portee, p, 1, fort * bonus * Eco.bonusIndex(table.concat(index, ","))))
+		loin = math.max(loin, b); tirs += 1; if loin == 10 then tLoin = tLoin or t end; a.Pieces += Eco.prime(b) * passes.argent
 		local _, chance = Eco.lancer(nb, 0, alea)
-		local c = Cre.tirer(b, chance * Pal.chance(mondes), alea)
+		local c = Cre.tirer(b, chance * Pal.chance(mondes) * passes.chance, alea)
 		local franchis; mondes, franchis = Pal.ajouter(mondes, Pal.points(p, Bio.parId[c.id].rarete), b)
 		for _, f in franchis do a.Pieces += select(2, Pal.prime(f)); if f.palier == 4 then table.insert(finis, `{f.monde}:{math.floor(t / 60)}`) end end
 		if not table.find(index, c.id) then table.insert(index, c.id) end
@@ -143,10 +147,43 @@ for _, habilete in { 0.45, 0.65, 0.85 } do
 			if choix[1] and choix[1][1] <= a.Pieces then choix[1][2]() else break end
 		end
 	end
-	print(`adresse {habilete} : biome {loin} en {math.floor((tLoin or t) / 60)} min, {tirs} tirs ; mondes finis (monde:minute) {table.concat(finis, " ")}`)
+	print(`  adresse {habilete} : biome {loin} en {math.floor((tLoin or t) / 60)} min, {tirs} tirs ; mondes finis (monde:minute) {table.concat(finis, " ")}`)
 	assert(not Pal.enCours(Pal.lire(mondes)), "monde jamais fini")
 	assert(loin == 10, "dernier biome hors de portée")
+	return tLoin / 60, t / 60
 end
+do -- payer fait gagner du temps, sans rendre le jeu gratuit injouable
+	local rien, tout = { argent = 1, entrainement = 1, chance = 1 }, nil
+	do
+		local j = F.joueur(50); local t = ""; for _, o in Pre.offres do t = Pre.ajouter(t, o.id) end
+		j:SetAttribute("Passes", t); tout = Pre.effets(j, 0)
+		assert(tout.argent == 2.25 and tout.entrainement == 2 and tout.chance == 2 and not tout.pluie)
+	end
+	local cas = { { "gratuit", rien }, { "tous les passes", tout }, { "passes et surcharge", tout, true }, { "passes, surcharge et 4 h 15 de revenu achetées", tout, true, 4.25 * 3600 } }
+	local bilan = {}
+	for i, c in cas do
+		print(c[1]); local s1, s2, n = 0, 0, 0
+		for _, h in { 0.45, 0.65, 0.85 } do for _ = 1, 3 do local x, y = jouer(h, c[2], c[3], c[4]); s1 += x; s2 += y; n += 1 end end
+		bilan[i] = { s1 / n, s2 / n }
+	end
+	for i, c in cas do print(string.format("%-46s dernier monde atteint en %3d min, tous finis en %3d min, x%.1f plus vite", c[1], bilan[i][1], bilan[i][2], bilan[1][1] / bilan[i][1])) end
+	local gain = bilan[1][1] / bilan[#cas][1]
+	assert(gain > 1.3 and gain < 4, "avantage payant " .. gain)
+end
+
+do -- offres Robux : textes sûrs, possession, équipement, lots
+	local ids = {}
+	for _, o in Pre.offres do
+		assert(not ids[o.id] and o.robux >= 1 and o.texte ~= "" and (o.genre ~= "aura" and o.genre ~= "onde" or not (o.argent or o.chance or o.entrainement or o.portee)), o.id); ids[o.id] = true
+		assert(o.produit == 0 or type(o.produit) == "number"); assert(not (o.chance or o.genre == "lot" or o.id == "double") or o.hasard, o.id .. " : hasard pas signalé")
+	end
+	assert(Pre.ajouter("temps,faux,sac", "vip") == "vip,temps" and Pre.ajouter("vip", "vip") == "vip" and next(Pre.lire(nil)) == nil)
+	local j = F.joueur(51); j:SetAttribute("Aura", "a_arc"); assert(not Pre.equipe(j, "aura")); j:SetAttribute("Passes", "a_arc"); assert(Pre.equipe(j, "aura").id == "a_arc")
+	j:SetAttribute("Pouvoir", "a_arc"); assert(not Pre.equipe(j, "pouvoir"), "une aura n'est pas un pouvoir")
+	j:SetAttribute("PluieFin", 10); assert(Pre.effets(j, 5).argent == 3 and Pre.effets(j, 11).argent == 1)
+	assert(Pre.contenu(Pre.parId.sac, 0) == 900 and select(2, Pre.contenu(Pre.parId.cristaux30, 1e9)) == 30)
+end
+
 
 ---------------------------------------------------------------- 2. sauvegarde
 do

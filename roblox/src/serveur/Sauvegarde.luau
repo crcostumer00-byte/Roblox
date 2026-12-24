@@ -9,13 +9,15 @@ local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
 local Objets = require(Partage.Objets)
 local Paliers = require(Partage.Paliers)
+local Premium = require(Partage.Premium)
 local Quetes = require(Partage.Quetes)
 
 local CHAMPS = { "Pieces", "Portee", "Cristaux", "Mannequin", "Places", "Des", "Quitte" }
-local TEXTES = { "Attaques", "Attaque", "Gants", "Gant", "Enclos", "Sac", "Index", "Quetes", "Mondes" }
+local TEXTES = { "Attaques", "Attaque", "Gants", "Gant", "Enclos", "Sac", "Index", "Quetes", "Mondes", "Acquis", "Pouvoir", "Aura", "StyleOnde", "Recus" }
 local DEFAUT = {
 	Pieces = 0, Portee = Config.PORTEE_DEPART, Cristaux = 0, Mannequin = 1, Places = Config.PLACES_DEPART, Des = 0,
 	Attaques = "", Attaque = "Eclair", Gants = "", Gant = "", Enclos = "", Sac = "", Index = "", Quetes = "", Mondes = "", Quitte = 0,
+	Acquis = "", Pouvoir = "", Aura = "", StyleOnde = "", Recus = "",
 }
 
 local Sauvegarde = {}
@@ -80,6 +82,12 @@ function Sauvegarde.charger(joueur: Player)
 	end
 	donnees.Index = table.concat(index, ",")
 	donnees.Mondes = Paliers.ecrire(Paliers.lire(donnees.Mondes))
+	-- offres payées en cristaux ; ce qui est équipé est vérifié à l'usage (Premium.equipe), après les passes
+	local acquis = ""
+	for id in Premium.lire(donnees.Acquis) do
+		acquis = if Premium.parId[id].cristaux then Premium.ajouter(acquis, id) else acquis
+	end
+	donnees.Acquis = acquis
 	-- l'enclos a continué de rapporter un peu pendant l'absence
 	local gain, duree = 0, 0
 	if donnees.Quitte > 0 then
@@ -94,26 +102,30 @@ function Sauvegarde.charger(joueur: Player)
 	joueur:SetAttribute("SauvegardeActive", chargees[joueur.UserId] == true)
 end
 
-function Sauvegarde.enregistrer(joueur: Player)
+-- Renvoie vrai si la partie est bien écrite. Les valeurs sont lues au moment de l'écriture : deux sauvegardes qui se
+-- suivent ne peuvent pas remettre un ancien état.
+function Sauvegarde.enregistrer(joueur: Player): boolean
 	if not (magasin and chargees[joueur.UserId]) or joueur:GetAttribute("Essai") then
-		return
+		return false
 	end
-	local donnees = {}
-	for _, c in CHAMPS do
-		donnees[c] = joueur:GetAttribute(c)
+	local function photo()
+		local donnees = {}
+		for _, c in CHAMPS do
+			donnees[c] = joueur:GetAttribute(c)
+		end
+		for _, c in TEXTES do
+			donnees[c] = joueur:GetAttribute(c)
+		end
+		donnees.Quitte = math.floor(workspace:GetServerTimeNow())
+		return donnees
 	end
-	for _, c in TEXTES do
-		donnees[c] = joueur:GetAttribute(c)
-	end
-	donnees.Quitte = math.floor(workspace:GetServerTimeNow())
 	local ok, r = pcall(function()
-		magasin:UpdateAsync("joueur_" .. joueur.UserId, function()
-			return donnees
-		end)
+		magasin:UpdateAsync("joueur_" .. joueur.UserId, photo)
 	end)
 	if not ok then
 		warn("[Sauvegarde] écriture impossible :", r)
 	end
+	return ok
 end
 
 function Sauvegarde.oublier(joueur: Player)

@@ -13,6 +13,7 @@ local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
 local Objets = require(Partage.Objets)
 local Paliers = require(Partage.Paliers)
+local Premium = require(Partage.Premium)
 local Quetes = require(Partage.Quetes)
 
 local carte = workspace:WaitForChild("Carte")
@@ -22,7 +23,9 @@ end
 local finirChargement = require(script.Parent.Chargement)() -- avant les autres modules : ils se servent des modèles
 
 local Boutique = require(script.Parent.Boutique)
+local BoutiquePremium = require(script.Parent.BoutiquePremium)
 local Corps = require(script.Parent.Corps)
+local Cosmetiques = require(script.Parent.Cosmetiques)
 local Decor = require(script.Parent.Decor)
 local Effets = require(script.Parent.Effets)
 local Enclos = require(script.Parent.Enclos)
@@ -48,7 +51,7 @@ local Voyage = require(script.Parent.Voyage)
 local Evenements = ReplicatedStorage:WaitForChild("Evenements")
 local emplacements = carte:WaitForChild("Emplacements")
 local moi = Players.LocalPlayer
-local C = Config.COULEURS
+local C, K = Config.COULEURS, Interface.COULEURS
 
 local DISTANCE_EFFETS = 180
 local CHEZ_SOI = 58 -- jusqu'au bout de l'enclos
@@ -169,7 +172,7 @@ end
 -- Portée du coup pour une précision donnée, avec tous les bonus (même calcul que le serveur).
 local function porteePour(precision: number, e: number?): number
 	local bonus = Objets.bonus(moi:GetAttribute("Attaques"), moi:GetAttribute("Gant"))
-	return Economie.portee(moi:GetAttribute("Portee") or Config.PORTEE_DEPART, precision, e or elan(), bonus * Economie.bonusIndex(moi:GetAttribute("Index")))
+	return Economie.portee(moi:GetAttribute("Portee") or Config.PORTEE_DEPART, precision, e or elan(), bonus * Economie.bonusIndex(moi:GetAttribute("Index")) * Premium.portee(moi))
 end
 
 local function viser(touche: InputObject?)
@@ -191,7 +194,7 @@ local function viser(touche: InputObject?)
 	Monde.toutMontrer(true)
 	changer("visee")
 	Interface.objectif("")
-	Visee.ouvrir(base, touche, porteePour)
+	Visee.ouvrir(base, touche, porteePour, moi:GetAttribute("PouvoirArme") == "temps")
 	Effets.cadrer(Visee.camera)
 end
 
@@ -349,7 +352,8 @@ local function relacher()
 				return
 			end
 			changer("voyage")
-			Voyage.jouer(d, base, Gants.sillage(moi) or Spectacle.couleur(nom), function()
+			local couleur, style = Cosmetiques.onde(moi, Gants.sillage(moi) or Spectacle.couleur(nom))
+			Voyage.jouer(d, base, couleur, style, function()
 				Effets.finPrise(true)
 				Poing.arreter(personnage)
 				liberer()
@@ -367,8 +371,15 @@ Evenements.Onde.OnClientEvent:Connect(function(d)
 		recu = d
 		return
 	end
-	-- les autres : l'attaque, puis l'onde qui s'éloigne
 	local joueur = Players:GetPlayerByUserId(d.joueur)
+	-- tout le serveur apprend une très rare, une fois que son propriétaire l'a découverte
+	for _, c in { d.creature, d.double } do
+		local rarete = Biomes.parId[c.id].rarete
+		if joueur and rarete >= 4 then
+			task.delay(Voyage.duree(d.biome) + 11, Interface.annoncer, `{joueur.Name} : {Creatures.raretes[rarete].nom} ! {Creatures.nom(c)}`, Creatures.raretes[rarete].couleur)
+		end
+	end
+	-- les autres : l'attaque, puis l'onde qui s'éloigne
 	local personnage = joueur and joueur.Character
 	local base = baseDe(d.emplacement)
 	if not joueur or not personnage or not base or (workspace.CurrentCamera.CFrame.Position - base.Position).Magnitude > DISTANCE_EFFETS then
@@ -381,7 +392,7 @@ Evenements.Onde.OnClientEvent:Connect(function(d)
 		toucheLegere(base, personnage, false)
 	end, function()
 		contact(base, personnage, d.attaque, d.precision, false)
-		Voyage.depart(base, Gants.sillage(joueur) or Spectacle.couleur(d.attaque))
+		Voyage.depart(base, Cosmetiques.onde(joueur, Gants.sillage(joueur) or Spectacle.couleur(d.attaque)))
 	end, Spectacle.rythme(d.attaque))
 end)
 
@@ -415,7 +426,7 @@ local function coupEntrainement()
 		Effets.secouer(0.3)
 		Sons.mannequin(niveau)
 		local bonus = Objets.bonus(moi:GetAttribute("Attaques"), moi:GetAttribute("Gant")) * Economie.bonusIndex(moi:GetAttribute("Index"))
-		Interface.envoler("+" .. Economie.format(Economie.mannequins[niveau].gain * bonus), Interface.COULEURS.portee, 0.5 + math.random() * 0.12, 0.42, "portee")
+		Interface.envoler("+" .. Economie.format(Economie.mannequins[niveau].gain * bonus * Premium.effets(moi, workspace:GetServerTimeNow()).entrainement), Interface.COULEURS.portee, 0.5 + math.random() * 0.12, 0.42, "portee")
 	end)
 end
 
@@ -515,9 +526,69 @@ Boutique.surObjet = function(genre: string, id: string)
 		Sons.jouer("tic", 0.6)
 	end
 end
-Boutique.surEssai = function()
-	Evenements.Essai:FireServer()
+Boutique.surEssai = function(rarete: number?)
+	Evenements.Essai:FireServer(rarete)
+	if rarete then
+		Interface.ouvrir(nil)
+		Interface.annoncer(`PROCHAIN COUP : {Creatures.raretes[rarete].nom}`, Creatures.raretes[rarete].couleur)
+	end
 end
+BoutiquePremium.surAction = function(action: string, id: string)
+	local o = Premium.parId[id]
+	local refuse = action == "cristaux" and (moi:GetAttribute("Cristaux") or 0) < o.cristaux or action == "equiper" and not Premium.CHAMPS[o.genre]
+	Sons.jouer(if refuse then "tic" else "achat", if refuse then 0.6 elseif action == "equiper" then 1.4 else 1)
+	if not refuse then
+		Evenements.Premium:FireServer(action, id)
+	end
+end
+
+---------------------------------------------------------------- pouvoir : bouton de gauche ou touche R
+local ouvrirPouvoirs = function()
+	BoutiquePremium.page("Pouvoirs")
+	if Interface.ouverte() ~= "Premium" then
+		Interface.ouvrir("Premium")
+	end
+end
+local function attentePouvoir(): number
+	return (moi:GetAttribute("PouvoirPret") or 0) - workspace:GetServerTimeNow()
+end
+local function activerPouvoir()
+	if etat ~= "libre" then
+		return
+	elseif not Premium.equipe(moi, "pouvoir") then
+		return ouvrirPouvoirs()
+	elseif attentePouvoir() > 0 or (moi:GetAttribute("PouvoirArme") or "") ~= "" then
+		return Sons.jouer("tic", 0.6)
+	end
+	Sons.jouer("charge", 1.4)
+	Evenements.Premium:FireServer("activer")
+end
+Interface.surPouvoir = activerPouvoir
+local function majPouvoir()
+	local o, reste = Premium.equipe(moi, "pouvoir"), attentePouvoir()
+	local pluie = (moi:GetAttribute("PluieFin") or 0) - workspace:GetServerTimeNow()
+	local arme = Premium.parId[moi:GetAttribute("PouvoirArme") or ""]
+	if arme then
+		Interface.pouvoir(arme.icone, "ARMÉ !", K.vert)
+	elseif not o then
+		Interface.pouvoir("cadenas", "Pouvoir", K.gris)
+	elseif pluie > 0 then
+		Interface.pouvoir(o.icone, `x{Premium.parId["or"].argent}  {math.ceil(pluie)} s`, K.vert)
+	elseif reste > 0 then
+		Interface.pouvoir(o.icone, `{math.ceil(reste)} s`, K.gris)
+	else
+		Interface.pouvoir(o.icone, if UserInputService.TouchEnabled then "Prêt" else "R : prêt", o.couleur)
+	end
+end
+moi:GetAttributeChangedSignal("PouvoirArme"):Connect(function()
+	local o = Premium.parId[moi:GetAttribute("PouvoirArme") or ""]
+	if o then
+		Interface.annoncer(`{o.nom} : AU PROCHAIN COUP`, o.couleur:Lerp(BLANC, 0.25))
+	end
+end)
+moi:GetAttributeChangedSignal("PluieFin"):Connect(function()
+	Interface.annoncer(`PLUIE D'OR : ARGENT x{Premium.parId["or"].argent}`, K.jaune)
+end)
 MesCreatures.surAction = function(action: string, rang: number?)
 	Sons.jouer(if action == "vendre" or action == "toutVendre" then "achat" else "tic", 1.1)
 	Evenements.Creature:FireServer(action, rang)
@@ -594,6 +665,8 @@ UserInputService.InputBegan:Connect(function(i, traite)
 		Interface.surAttaque(n)
 	elseif i.KeyCode == Enum.KeyCode.B or i.KeyCode == Enum.KeyCode.ButtonX then
 		Interface.ouvrir("Boutique")
+	elseif i.KeyCode == Enum.KeyCode.R or i.KeyCode == Enum.KeyCode.ButtonY then
+		activerPouvoir()
 	elseif i.KeyCode == Enum.KeyCode.M then
 		Interface.ouvrir("Mondes")
 	end
@@ -629,6 +702,7 @@ RunService.RenderStepped:Connect(function(dt)
 	if os.clock() - dernierEvenement > 0.25 then
 		dernierEvenement = os.clock()
 		Interface.evenement(Economie.evenement(workspace:GetServerTimeNow()))
+		majPouvoir()
 		local base, personnage = maBase(), moi.Character
 		local ici = base ~= nil and personnage ~= nil and (personnage:GetPivot().Position - base.Position).Magnitude < CHEZ_SOI
 		if ici ~= chezSoi then
@@ -659,7 +733,7 @@ local function majStats()
 	local attaques, gant = moi:GetAttribute("Attaques"), moi:GetAttribute("Gant")
 	local index = moi:GetAttribute("Index") or ""
 	local bonus = Objets.bonus(attaques, gant) * Economie.bonusIndex(index)
-	Interface.stats(moi:GetAttribute("Pieces") or 0, (moi:GetAttribute("Portee") or 0) * bonus, moi:GetAttribute("Cristaux") or 0, bonus, Creatures.total(Creatures.lire(moi:GetAttribute("Enclos"))))
+	Interface.stats(moi:GetAttribute("Pieces") or 0, (moi:GetAttribute("Portee") or 0) * bonus, moi:GetAttribute("Cristaux") or 0, bonus, Creatures.total(Creatures.lire(moi:GetAttribute("Enclos"))) * Premium.effets(moi, workspace:GetServerTimeNow()).argent)
 	if etat == "entrainement" then
 		majEntrainement()
 	end
@@ -675,12 +749,13 @@ local function majStats()
 		MesQuetes.annoncer()
 	end
 	Mondes.maj(etat == "libre")
+	BoutiquePremium.maj()
 	Index.maj()
 	Enclos.maj()
 	consigne()
 end
 local prevu = false
-for _, a in { "Pieces", "Portee", "Cristaux", "Des", "Attaques", "Attaque", "Gants", "Gant", "Index", "Mannequin", "Places", "Quetes", "Mondes", "Enclos", "Sac" } do
+for _, a in { "Pieces", "Portee", "Cristaux", "Des", "Attaques", "Attaque", "Gants", "Gant", "Index", "Mannequin", "Places", "Quetes", "Mondes", "Enclos", "Sac", "Passes", "Acquis", "Pouvoir", "Aura", "StyleOnde", "Hasard" } do
 	moi:GetAttributeChangedSignal(a):Connect(function()
 		if not prevu then -- plusieurs attributs changent ensemble : une seule mise à jour
 			prevu = true
@@ -711,6 +786,7 @@ Palmares.construire()
 Interface.chezSoi(false)
 Corps.demarrer()
 Gants.demarrer()
+Cosmetiques.demarrer()
 if Maillages.erreur then
 	warn("Modèles sculptés :", Maillages.erreur)
 	if RunService:IsStudio() then

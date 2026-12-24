@@ -30,6 +30,10 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
 - `modeles/scripts_abris/` : abris des créatures (étable, portail, murets, socles), allégés par `ville.py`. `python3 outils/plan.py` réécrit les objets de `src/partage/Plan.luau` d'après `modeles/plan.py`.
 - `outils/sculpture/cubes.py` : style du jeu, « faces plates, cubique mais réaliste ». Toutes les sculptures y passent : boîtes aux arêtes vives (`cubiser`, `batir`), petits cubes (`cailler`), dessins à la main (`caisses`, par exemple `lion`, `chat`, `lanterne_rue` dans `ville.py`).
 - `client/Corps` : corps en blocs et marche de secours, seulement si Roblox refuse les modèles 3D de l'avatar (erreur 403).
+- `partage/Premium` : toutes les offres de la boutique Robux (prix conseillés, bonus, recharges). Pour vendre : publier le jeu, créer chaque produit sur le tableau de bord de Roblox, recopier son numéro dans `produit`. À 0 : gratuit dans Studio, « BIENTÔT » en ligne.
+- `serveur/Ventes` : passes, reçus, achats en cristaux, pouvoirs. Tout ce qui touche au hasard est caché si Roblox l'interdit au joueur (`PolicyService`). Écran : `client/BoutiquePremium`, auras et couronne : `client/Cosmetiques`. Pouvoir équipé : touche R.
+- `client/Revelation` : animations LEGENDARIO (3,8 s) et DIVINO (7 s). Dans Studio : Boutique > Dés > VOIR LEGENDARIO ou VOIR DIVINO, puis donner un coup.
+- `lune run tests/partie premium` : images de la boutique Robux et des deux animations (environ 40 s).
 - `lune run tests/partie visee` : images de la lunette, d'un coup, des fenêtres et du corps de secours (environ 15 s).
 - `lune run tests/vues` : images rapides du village, des abris et des géants (environ 5 s).
 - `client/EffetsGants` : arc-en-ciel, ronde, particules, lumière et traînée des 25 gants (`effets` dans `Objets`). Pour un gant neuf : une ligne dans `Objets.gants`, un dessin dans `outils/sculpture/gants.py`.

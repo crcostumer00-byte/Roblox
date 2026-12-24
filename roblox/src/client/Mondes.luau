@@ -10,6 +10,7 @@ local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
 local Objets = require(Partage.Objets)
 local Paliers = require(Partage.Paliers)
+local Premium = require(Partage.Premium)
 local Frise = require(script.Parent.Frise)
 local Interface = require(script.Parent.Interface)
 local Sons = require(script.Parent.Sons)
@@ -176,7 +177,8 @@ function Mondes.fenetre()
 	local dores = moi:GetAttribute("Des") or 0
 	local paliers = Paliers.chance(texteMondes)
 	local etoiles = Economie.evenement(workspace:GetServerTimeNow())
-	local mult = paliers * (if etoiles then Config.EVENEMENT_CHANCE else 1)
+	local passe = Premium.effets(moi, workspace:GetServerTimeNow()).chance
+	local mult = paliers * passe * (if etoiles then Config.EVENEMENT_CHANCE else 1)
 	local normal = Economie.taux(Creatures.raretes, nombre, dores, mult)
 	local parfait = Economie.taux(Creatures.raretes, nombre, dores, mult * Config.PARFAIT_CHANCE)
 	for i, q in taux do
@@ -185,7 +187,7 @@ function Mondes.fenetre()
 	end
 	tTailles.Text = resume("TAILLES", Creatures.tailles, nombre, dores, mult)
 	tTeintes.Text = resume("COULEURS", Creatures.teintes, nombre, dores, mult)
-	tChance.Text = `Avec tes {nombre} dé{if nombre > 1 then "s" else ""}  •  paliers : chance +{math.floor((paliers - 1) * 100 + 0.5)} %` .. (if etoiles then `  •  étoiles x{Config.EVENEMENT_CHANCE}` else "")
+	tChance.Text = `Avec tes {nombre} dé{if nombre > 1 then "s" else ""}  •  paliers : chance +{math.floor((paliers - 1) * 100 + 0.5)} %` .. (if passe > 1 then `  •  passe x{passe}` else "") .. (if etoiles then `  •  étoiles x{Config.EVENEMENT_CHANCE}` else "")
 end
 fenetre.maj = function()
 	suivi = true

@@ -109,6 +109,28 @@ do
 end
 EffetsGants.ARC = ARC
 
+-- Une source de particules. g : ses couleurs (accent, couleur) ; ampleur : 1 pour un gant, plus pour tout le corps.
+function EffetsGants.emetteur(nom: string, g, parent: Instance, ampleur: number?): ParticleEmitter
+	local r, k = RECETTES[nom], ampleur or 1
+	local e = Instance.new("ParticleEmitter")
+	local c1, c2 = r.couleur(g)
+	e.Name = nom
+	e.Texture = r.texture
+	e.Color = ColorSequence.new(c1, c2 or c1)
+	e.Size = if k == 1 then r.taille else S(r.taille.Keypoints[1].Value * k, r.taille.Keypoints[#r.taille.Keypoints].Value * k)
+	e.Transparency = fondu(r.clair or 0.1)
+	e.Lifetime, e.Speed, e.Rate = r.vie, r.vitesse, r.debit * k
+	e.LightEmission, e.LightInfluence = r.lumiere, if r.lumiere > 0.4 then 0 else 1
+	e.LockedToPart = r.colle == true
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-(r.tourne or 30), r.tourne or 30)
+	e.Acceleration = Vector3.new(0, r.monte or 0, 0)
+	e.SpreadAngle = Vector2.new(r.cone or 180, r.cone or 180)
+	e.EmissionDirection = Enum.NormalId.Top -- vers le coude
+	e.Parent = parent
+	return e
+end
+
 -- Allume les effets d'un gant porté par un joueur. Ils partent avec les pièces quand le gant est enlevé.
 function EffetsGants.allumer(g, pieces: { Piece }, main: BasePart, bras: BasePart)
 	local surMain, surBras = nil, nil
@@ -126,23 +148,7 @@ function EffetsGants.allumer(g, pieces: { Piece }, main: BasePart, bras: BasePar
 	end
 	local suite: { (number) -> () } = {}
 	for _, nom in g.effets do
-		local r = RECETTES[nom]
-		local e = Instance.new("ParticleEmitter")
-		local c1, c2 = r.couleur(g)
-		e.Name = nom
-		e.Texture = r.texture
-		e.Color = ColorSequence.new(c1, c2 or c1)
-		e.Size = r.taille
-		e.Transparency = fondu(r.clair or 0.1)
-		e.Lifetime, e.Speed, e.Rate = r.vie, r.vitesse, r.debit
-		e.LightEmission, e.LightInfluence = r.lumiere, if r.lumiere > 0.4 then 0 else 1
-		e.LockedToPart = r.colle == true
-		e.Rotation = NumberRange.new(0, 360)
-		e.RotSpeed = NumberRange.new(-(r.tourne or 30), r.tourne or 30)
-		e.Acceleration = Vector3.new(0, r.monte or 0, 0)
-		e.SpreadAngle = Vector2.new(r.cone or 180, r.cone or 180)
-		e.EmissionDirection = Enum.NormalId.Top -- vers le coude
-		e.Parent = if r.bras then surBras else surMain
+		local e = EffetsGants.emetteur(nom, g, if RECETTES[nom].bras then surBras else surMain)
 		if g.arc then
 			table.insert(suite, function()
 				e.Color = ColorSequence.new(EffetsGants.teinte(2, 0.6), EffetsGants.teinte(4))

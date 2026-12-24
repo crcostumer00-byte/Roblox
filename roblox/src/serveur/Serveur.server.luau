@@ -1,5 +1,4 @@
 -- Script serveur : seul maître de la portée, de l'argent et des créatures. Le client ne fait que demander.
-local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,10 +11,12 @@ local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
 local Objets = require(Partage.Objets)
 local Paliers = require(Partage.Paliers)
+local Premium = require(Partage.Premium)
 local Quetes = require(Partage.Quetes)
 local Carte = require(script.Parent.Carte)
 local Classement = require(script.Parent.Classement)
 local Sauvegarde = require(script.Parent.Sauvegarde)
+local Ventes = require(script.Parent.Ventes)
 
 local Evenements = ReplicatedStorage:WaitForChild("Evenements")
 local emplacements = workspace:WaitForChild("Carte"):WaitForChild("Emplacements")
@@ -36,7 +37,8 @@ PhysicsService:CollisionGroupSetCollidable("JoueursVIP", "PorteVIP", false)
 
 Carte.construire()
 
-type Etat = { debut: number?, dernier: number, coup: number, emplacement: Instance? }
+-- forcee : rareté imposée au prochain coup par l'aide de test
+type Etat = { debut: number?, dernier: number, coup: number, emplacement: Instance?, forcee: number? }
 local etats: { [Player]: Etat } = {}
 
 local function repere(emplacement: Instance): BasePart
@@ -77,23 +79,16 @@ local function donnerVIP(joueur: Player)
 	end
 end
 
-local function verifierVIP(joueur: Player)
-	if Config.PASS_VIP == 0 then
-		return donnerVIP(joueur)
+-- Le salon est ouvert à tous tant que le passe VIP n'est pas en vente.
+local function suivreVIP(joueur: Player)
+	local function maj()
+		if not joueur:GetAttribute("VIP") and (Premium.parId.vip.produit == 0 or Premium.possede(joueur, "vip")) then
+			donnerVIP(joueur)
+		end
 	end
-	local ok, possede = pcall(function()
-		return MarketplaceService:UserOwnsGamePassAsync(joueur.UserId, Config.PASS_VIP)
-	end)
-	if ok and possede then
-		donnerVIP(joueur)
-	end
+	joueur:GetAttributeChangedSignal("Passes"):Connect(maj)
+	maj()
 end
-
-MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(joueur, pass, achete)
-	if achete and pass == Config.PASS_VIP then
-		donnerVIP(joueur)
-	end
-end)
 
 -- Un joueur sans pass qui touche la porte voit la fenêtre d'achat (au plus une fois toutes les 8 secondes).
 local porte = workspace.Carte:FindFirstChild("PorteVIP", true)
@@ -103,7 +98,7 @@ if porte then
 		local joueur = p.Parent and Players:GetPlayerFromCharacter(p.Parent)
 		if joueur and not joueur:GetAttribute("VIP") and os.clock() - (derniere[joueur] or -8) >= 8 then
 			derniere[joueur] = os.clock()
-			MarketplaceService:PromptGamePassPurchase(joueur, Config.PASS_VIP)
+			Ventes.agir(joueur, "robux", "vip", 0)
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(j)
@@ -139,7 +134,8 @@ local function arrivee(joueur: Player)
 		Sauvegarde.oublier(joueur)
 		return
 	end
-	task.spawn(verifierVIP, joueur)
+	suivreVIP(joueur)
+	task.spawn(Ventes.arrivee, joueur)
 
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -186,6 +182,7 @@ local function depart(joueur: Player)
 	end
 	Sauvegarde.oublier(joueur)
 	Classement.oublier(joueur)
+	Ventes.depart(joueur)
 end
 
 ---------------------------------------------------------------- jeu
@@ -209,6 +206,9 @@ local function ranger(joueur: Player, enclos, sac)
 	joueur:SetAttribute("Sac", Creatures.ecrire(sac))
 end
 
+local function effets(joueur: Player)
+	return Premium.effets(joueur, workspace:GetServerTimeNow())
+end
 local function aujourdhui(): number
 	return Quetes.jour(workspace:GetServerTimeNow())
 end
@@ -234,7 +234,7 @@ Evenements.Entrainer.OnServerEvent:Connect(function(joueur)
 		return
 	end
 	etat.coup = maintenant
-	joueur:SetAttribute("Portee", joueur:GetAttribute("Portee") + Economie.mannequins[joueur:GetAttribute("Mannequin")].gain)
+	joueur:SetAttribute("Portee", joueur:GetAttribute("Portee") + Economie.mannequins[joueur:GetAttribute("Mannequin")].gain * effets(joueur).entrainement)
 	avancer(joueur, { mannequin = 1 })
 end)
 
@@ -263,11 +263,13 @@ Evenements.Frappe.OnServerEvent:Connect(function(joueur, precision, elan)
 	local parfait = precision >= Config.PARFAIT
 	local bonus, nombre = Objets.bonus(joueur:GetAttribute("Attaques"), joueur:GetAttribute("Gant"))
 	local index = joueur:GetAttribute("Index")
-	local portee = Economie.portee(joueur:GetAttribute("Portee"), precision, elan, bonus * Economie.bonusIndex(index))
+	local premium = effets(joueur)
+	local portee = Economie.portee(joueur:GetAttribute("Portee"), precision, elan, bonus * Economie.bonusIndex(index) * Premium.portee(joueur))
+	local pouvoir = Ventes.consommer(joueur, workspace:GetServerTimeNow())
 	local biome, avancee = Biomes.position(portee)
 	local des, chance = Economie.lancer(nombre, joueur:GetAttribute("Des"), alea)
 	local paliers = Paliers.chance(joueur:GetAttribute("Mondes"))
-	chance *= paliers
+	chance *= paliers * premium.chance
 	if parfait then
 		chance *= Config.PARFAIT_CHANCE
 		joueur:SetAttribute("Cristaux", joueur:GetAttribute("Cristaux") + 1)
@@ -277,19 +279,29 @@ Evenements.Frappe.OnServerEvent:Connect(function(joueur, precision, elan)
 		chance *= Config.EVENEMENT_CHANCE
 	end
 	local creature = Creatures.tirer(biome, chance, alea)
+	local double = if pouvoir == "double" then Creatures.tirer(biome, chance, alea) else nil
+	if etat.forcee then
+		creature.id = Biomes.liste[biome].creatures[etat.forcee].id
+		etat.forcee = nil
+	end
 	progresser(joueur, Paliers.ajouter(joueur:GetAttribute("Mondes"), Paliers.points(precision, Biomes.parId[creature.id].rarete), biome))
-	local prime = Economie.prime(biome)
+	local prime = Economie.prime(biome) * premium.argent
 	joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") + prime)
 
-	local vus = Economie.lireIndex(index)
-	local nouvelle = not vus[creature.id]
-	if nouvelle then
-		joueur:SetAttribute("Index", index .. (if index ~= "" then "," else "") .. creature.id)
-	end
 	-- dans l'enclos s'il reste une place, sinon dans le sac ; sac plein : la moins bonne du sac est vendue
 	local enclos, sac = Creatures.lire(joueur:GetAttribute("Enclos")), Creatures.lire(joueur:GetAttribute("Sac"))
-	table.insert(if #enclos < joueur:GetAttribute("Places") then enclos else sac, creature)
-	if #sac > Config.SAC_MAX then
+	local function recevoir(c: Creatures.Creature): boolean -- vrai si l'espèce est nouvelle
+		local vus = joueur:GetAttribute("Index")
+		table.insert(if #enclos < joueur:GetAttribute("Places") then enclos else sac, c)
+		if Economie.lireIndex(vus)[c.id] then
+			return false
+		end
+		joueur:SetAttribute("Index", vus .. (if vus ~= "" then "," else "") .. c.id)
+		return true
+	end
+	local nouvelle = recevoir(creature)
+	local doubleNouvelle = double ~= nil and recevoir(double)
+	while #sac > Config.SAC_MAX do
 		local pire = 1
 		for i, c in sac do
 			if Creatures.revenu(c) < Creatures.revenu(sac[pire]) then
@@ -301,13 +313,15 @@ Evenements.Frappe.OnServerEvent:Connect(function(joueur, precision, elan)
 	ranger(joueur, enclos, sac)
 	avancer(joueur, {
 		ondes = 1, biomes = biome, parfaits = if parfait then 1 else 0, supers = if precision >= Config.SUPER then 1 else 0,
-		etoiles = if etoiles then 1 else 0, rares = if Biomes.parId[creature.id].rarete >= 2 then 1 else 0,
+		etoiles = if etoiles then 1 else 0,
+		rares = (if Biomes.parId[creature.id].rarete >= 2 then 1 else 0) + (if double and Biomes.parId[double.id].rarete >= 2 then 1 else 0),
 	})
 
 	Evenements.Onde:FireAllClients({
 		joueur = joueur.UserId, emplacement = etat.emplacement.Name, attaque = Objets.jouee(joueur:GetAttribute("Attaque"), precision),
 		precision = precision, parfait = parfait, portee = portee, biome = biome, avancee = avancee,
 		des = des, chance = chance, paliers = paliers, etoiles = etoiles, creature = creature, nouvelle = nouvelle, prime = prime,
+		passe = premium.chance, pouvoir = pouvoir, double = double, doubleNouvelle = doubleNouvelle,
 	})
 end)
 
@@ -398,9 +412,21 @@ Evenements.Acheter.OnServerEvent:Connect(function(joueur, genre, id)
 	end
 end)
 
+-- Boutique Robux : acheter, équiper, activer son pouvoir.
+Evenements.Premium.OnServerEvent:Connect(function(joueur, action, id)
+	if pret(joueur) then
+		Ventes.agir(joueur, action, id, workspace:GetServerTimeNow())
+	end
+end)
+
 -- Aide de test, dans Studio seulement. La partie n'est alors plus sauvegardée.
-Evenements.Essai.OnServerEvent:Connect(function(joueur)
-	if RunService:IsStudio() and joueur:GetAttribute("Portee") then
+-- rarete : 4 ou 5, le prochain coup donne une créature de cette rareté (pour voir son animation).
+Evenements.Essai.OnServerEvent:Connect(function(joueur, rarete)
+	local etat = pret(joueur)
+	if RunService:IsStudio() and etat and (rarete == 4 or rarete == 5) then
+		joueur:SetAttribute("Essai", true)
+		etat.forcee = rarete
+	elseif RunService:IsStudio() and joueur:GetAttribute("Portee") then
 		joueur:SetAttribute("Essai", true)
 		joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") * 10 + 1e6)
 		joueur:SetAttribute("Portee", joueur:GetAttribute("Portee") * 10)
@@ -433,6 +459,7 @@ task.spawn(function()
 		for joueur in etats do
 			local gain = Creatures.total(Creatures.lire(joueur:GetAttribute("Enclos")))
 			if gain > 0 then
+				gain *= effets(joueur).argent
 				joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") + gain)
 			end
 		end

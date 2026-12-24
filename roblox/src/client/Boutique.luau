@@ -150,12 +150,14 @@ bDe.Activated:Connect(function()
 	end
 end)
 if RunService:IsStudio() then -- pour tout essayer sans jouer des heures ; le serveur refuse hors de Studio
-	local b = Interface.bouton({ Name = "Essai", Position = px(199, 312), Size = px(380, 46) }, page, K.violet, "TEST STUDIO : ARGENT, PORTÉE, QUÊTES")
-	b.Activated:Connect(function()
-		if Boutique.surEssai then
-			Boutique.surEssai()
-		end
-	end)
+	for i, q in { { "TEST STUDIO : ARGENT, PORTÉE", nil, K.violet }, { "TEST : VOIR LEGENDARIO", 4, Creatures.raretes[4].couleur }, { "TEST : VOIR DIVINO", 5, Creatures.raretes[5].couleur } } do
+		local b = Interface.bouton({ Name = "Essai" .. (q[2] or ""), Position = px(38 + (i - 1) * 238, 312), Size = px(226, 46) }, page, q[3], q[1])
+		b.Activated:Connect(function()
+			if Boutique.surEssai then
+				Boutique.surEssai(q[2])
+			end
+		end)
+	end
 end
 
 ---------------------------------------------------------------- mises à jour

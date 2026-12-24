@@ -110,7 +110,9 @@ local function finir(nom)
 	end
 	assert(F.avancer(9, function() return trouver("Oeuf").Visible end), "pas d'œuf")
 	if nom then F.avancer(0.6); photo(nom .. "-oeuf") end
-	assert(F.avancer(4, function() return trouver("Revelation").Visible end), "pas de révélation")
+	local rare = Bio.parId[d.creature.id].rarete; if rare >= 4 then print("tirage très rare : " .. rare) end
+	assert(F.avancer(if rare >= 4 then 12 else 4, function() return trouver("Revelation").Visible end), "pas de révélation, rareté " .. rare)
+	assert(not trouver("Lettres").Visible and not F.services.Lighting:FindFirstChild("Penombre").Enabled, "animation rare restée affichée")
 	F.avancer(0.7)
 	if nom then
 		photo(nom .. "-carte")
@@ -166,6 +168,45 @@ if require("@lune/process").args[1] == "visee" then -- images de la lunette, d'u
 	tirer(0, "tir"); finir("tir")
 	ecrirePhotos()
 	require("@lune/process").exit(0)
+end
+if require("@lune/process").args[1] == "premium" then -- images de la boutique Robux et des animations très rares : lune run tests/partie premium
+	moi:SetAttribute("Enclos", "4a:1:1,3e:2:1"); moi:SetAttribute("Cristaux", 64); F.avancer(0.2)
+	local B = charger("src/client/BoutiquePremium"); B.ROBUX = "R$ "; UI.ouvrir("Premium")
+	for _, n in { "Passes", "Pouvoirs", "Style", "Argent" } do B.page(n); F.avancer(0.4); photo("p_" .. n) end
+	B.page("Style"); trouver("Style", trouver("Premium")).CanvasPosition = roblox.Vector2.new(5 * 196 * UI.echelle(), 0); F.avancer(0.2); photo("p_Style2"); UI.ouvrir(nil)
+	for _, id in { "vip", "chance2", "o_arc", "a_flammes" } do F.evenements.Premium:FireServer("robux", id) end
+	F.evenements.Premium:FireServer("cristaux", "temps"); F.avancer(0.5); photo("p_jeu")
+	touche("R"); F.avancer(0.4); photo("p_arme")
+	moi:SetAttribute("Portee", 3e6)
+	for _, q in { { 4, "r4", { 0.35, 0.6, 1.2, 1.9, 2.5, 3.3, 3.7 } }, { 5, "r5", { 0.8, 1.6, 2.4, 3.3, 4.2, 4.6, 4.8, 5.2, 5.8, 6.5 } } } do
+		F.evenements.Essai:FireServer(q[1]); F.avancer(3)
+		tirer(0, if q[1] == 4 then "p" else nil); if q[1] == 4 then F.avancer(1.6); photo("p_vol") end
+		assert(F.avancer(9, function() return trouver("Oeuf").Visible end)); assert(F.avancer(6, function() return trouver("Lettres").Visible end), "pas d'animation")
+		local t = 0; for _, x in q[3] do F.avancer(x - t); t = x; photo(q[2] .. "_" .. x) end
+		assert(F.avancer(3, function() return trouver("Revelation").Visible end)); F.avancer(1.6); photo(q[2] .. "_fin")
+		UIS.InputBegan:Fire(clic, false); UIS.InputEnded:Fire(clic, false); F.avancer(0.5)
+	end
+	ecrirePhotos()
+	require("@lune/process").exit(0)
+end
+do -- achats en cristaux et pouvoirs (Robux : tests/ventes)
+	local Premium, P = M("Premium"), F.evenements.Premium
+	local garde = { Cristaux = moi:GetAttribute("Cristaux"), Pieces = moi:GetAttribute("Pieces"), Passes = "", Acquis = "", Pouvoir = "", PouvoirArme = "", PouvoirPret = 0, PluieFin = 0 }
+	local function dire(...) P:FireServer(...); F.avancer(0.05) end
+	local function a(n) return moi:GetAttribute(n) end
+	assert(a("Hasard") == true, "hasard refusé sans raison")
+	moi:SetAttribute("Cristaux", 29); dire("cristaux", "temps"); assert(not Premium.possede(moi, "temps") and a("Cristaux") == 29, "acheté sans cristaux")
+	dire("cristaux", "a_foudre"); dire("cristaux", "sac"); dire("cristaux", {}); dire("robux", "faux"); dire(nil, nil); dire("equiper", "temps")
+	assert(a("Cristaux") == 29 and (a("Aura") or "") == "" and (a("Pouvoir") or "") == "", "offre donnée à tort")
+	moi:SetAttribute("Cristaux", 200); dire("cristaux", "temps"); dire("cristaux", "temps"); assert(a("Cristaux") == 170 and a("Pouvoir") == "temps", "payé deux fois")
+	dire("equiper", "temps"); assert(a("Pouvoir") == ""); dire("activer"); assert((a("PouvoirArme") or "") == "", "pouvoir sans être équipé")
+	dire("equiper", "temps"); dire("activer"); assert(a("PouvoirArme") == "temps")
+	local V = charger("src/serveur/Ventes")
+	assert(V.consommer(moi, 1000) == "temps" and V.consommer(moi, 1000) == "" and a("PouvoirPret") == 1000 + Premium.parId.temps.recharge, "recharge")
+	V.activer(moi, 1001); assert(a("PouvoirArme") == "", "pouvoir pas rechargé"); V.activer(moi, a("PouvoirPret")); assert(a("PouvoirArme") == "temps"); moi:SetAttribute("PouvoirArme", "")
+	dire("cristaux", "or"); V.activer(moi, 5000); assert(Premium.effets(moi, 5001).pluie and not Premium.effets(moi, 5031).pluie and a("PouvoirPret") == 5000 + Premium.parId["or"].recharge)
+	for k, v in garde do moi:SetAttribute(k, v) end
+	F.avancer(0.3)
 end
 do
 	F.env.CAMERA.CFrame = CF.lookAt((base * CF.new(5, 11, 36)).Position, (base * CF.new(0, 4, 0)).Position); photo("depart")

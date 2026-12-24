@@ -18,7 +18,7 @@ local px, part = UDim2.fromOffset, UDim2.fromScale
 local CENTRE = V2(0.5, 0.5)
 
 local Interface = {
-	surAppui = nil, surRelache = nil, surQuitter = nil, surRetour = nil, surAttaque = nil, surEntrainer = nil,
+	surAppui = nil, surRelache = nil, surQuitter = nil, surRetour = nil, surAttaque = nil, surEntrainer = nil, surPouvoir = nil,
 	POLICE = Enum.Font.GothamBlack,
 	COULEURS = {
 		noir = NOIR, blanc = BLANC, fond = rgb(24, 23, 32), fond2 = rgb(50, 49, 66),
@@ -334,6 +334,28 @@ function ICONES.de(f)
 		point(f, q[1], q[2], 0.12, NOIR)
 	end
 end
+function ICONES.couronne(f)
+	for k = 1, 2 do -- contour, puis or
+		local e = if k == 1 then 3 else nil
+		for _, q in { { 0.2, -14 }, { 0.5, 0 }, { 0.8, 14 } } do
+			barre(f, q[1], 0.44, 0.24, 0.46, K.jaune, q[2], 0.12, e)
+		end
+		barre(f, 0.5, 0.68, 0.8, 0.3, K.jaune, 0, 0.12, e)
+	end
+	barre(f, 0.5, 0.8, 0.84, 0.13, rgb(226, 150, 24), 0, 0.3, 2)
+	for _, q in { { 0.16, 0.22, K.bleu }, { 0.5, 0.17, K.rouge }, { 0.84, 0.22, K.bleu } } do
+		point(f, q[1], q[2], 0.17, q[3], 2)
+	end
+	barre(f, 0.5, 0.62, 0.15, 0.15, K.rouge, 45, 0.1, 2)
+end
+function ICONES.horloge(f)
+	barre(f, 0.5, 0.08, 0.22, 0.14, K.gris, 0, 0.3, 2)
+	point(f, 0.5, 0.54, 0.84, K.bleu, 3)
+	point(f, 0.5, 0.54, 0.64, BLANC, 2)
+	barre(f, 0.5, 0.43, 0.08, 0.26, NOIR, 0, 0.5)
+	barre(f, 0.6, 0.57, 0.24, 0.08, NOIR, 24, 0.5)
+	point(f, 0.5, 0.54, 0.12, K.rouge)
+end
 function ICONES.globe(f)
 	point(f, 0.5, 0.5, 0.88, rgb(64, 156, 255), 3)
 	barre(f, 0.36, 0.36, 0.34, 0.26, rgb(96, 214, 76), -20, 0.5)
@@ -544,7 +566,7 @@ function Interface.objectif(t: string)
 end
 
 ---------------------------------------------------------------- menu carré à gauche
-local menu = creer("Frame", { Name = "Menu", AnchorPoint = V2(0, 0.5), Position = UDim2.new(0, 16, 0.42, 0), Size = px(90, 290), BackgroundTransparency = 1 }, jeu)
+local menu = creer("Frame", { Name = "Menu", AnchorPoint = V2(0, 0.5), Position = UDim2.new(0, 16, 0.42, 0), Size = px(90, 390), BackgroundTransparency = 1 }, jeu)
 grandir(menu)
 local function entree(nom: string, legende: string, icone: string, couleur: Color3, rang: number, fenetre: string)
 	local b = Interface.bouton({ Name = nom, Position = px(0, (rang - 1) * 100), Size = px(90, 90) }, menu, couleur, legende, { icone = icone, cote = "haut" })
@@ -554,8 +576,9 @@ local function entree(nom: string, legende: string, icone: string, couleur: Colo
 	return Interface.pastille(b, UDim2.new(1, -5, 0, 5), 30)
 end
 local pBoutique = entree("BoutonBoutique", "Boutique", "boutique", K.violet, 1, "Boutique")
-local pIndex, tIndex = entree("BoutonIndex", "Index", "index", K.bleu, 2, "Index")
-local pQuetes, tQuetes = entree("BoutonQuetes", "Quêtes", "quete", K.orange, 3, "Quetes")
+entree("BoutonPremium", "Robux", "couronne", rgb(236, 72, 128), 2, "Premium")
+local pIndex, tIndex = entree("BoutonIndex", "Index", "index", K.bleu, 3, "Index")
+local pQuetes, tQuetes = entree("BoutonQuetes", "Quêtes", "quete", K.orange, 4, "Quetes")
 
 ---------------------------------------------------------------- ronds en haut à droite : classement et réglages
 local coin = creer("Frame", { Name = "Coin", AnchorPoint = V2(1, 0), Position = UDim2.new(1, -14, 0, 6), Size = px(110, 50), BackgroundTransparency = 1 }, jeu)
@@ -698,6 +721,30 @@ bEntrainer.Activated:Connect(function()
 		Interface.surEntrainer()
 	end
 end)
+-- À gauche du gros bouton : le pouvoir équipé (touche R), son temps de recharge ou son état.
+local bPouvoir, tPouvoir = Interface.bouton({ Name = "Pouvoir", Position = px(-106, 0), Size = px(90, 88) }, actions, K.gris, "")
+local iconesPouvoir = {}
+do
+	local forme = bPouvoir:FindFirstChild("Forme")
+	tPouvoir.Position, tPouvoir.Size = px(45, 73), px(98, 25)
+	for _, nom in { "horloge", "eclair", "argent", "oeuf", "cadenas" } do
+		iconesPouvoir[nom] = Interface.icone(nom, { AnchorPoint = CENTRE, Position = px(45, 30), Size = px(68, 68), Visible = false, ZIndex = 3 }, forme)
+	end
+end
+bPouvoir.Activated:Connect(function()
+	if Interface.surPouvoir then
+		Interface.surPouvoir()
+	end
+end)
+function Interface.pouvoir(icone: string, legende: string, couleur: Color3)
+	for nom, i in iconesPouvoir do
+		i.Visible = nom == icone
+	end
+	tPouvoir.Text = legende
+	if bPouvoir.BackgroundColor3 ~= couleur then
+		bPouvoir.BackgroundColor3 = couleur
+	end
+end
 -- Au tout premier coup : une flèche qui rebondit au-dessus du bouton.
 local guide = creer("Frame", { Name = "Guide", AnchorPoint = V2(0.5, 1), Position = px(184, -14), Size = px(520, 120), BackgroundTransparency = 1, Visible = false }, actions)
 texte({ Size = px(520, 42), Text = "Donne ton premier coup !" }, guide, 4.5)

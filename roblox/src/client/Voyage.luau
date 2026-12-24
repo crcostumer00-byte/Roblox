@@ -16,6 +16,7 @@ local Effets = require(script.Parent.Effets)
 local Frise = require(script.Parent.Frise)
 local Interface = require(script.Parent.Interface)
 local Monde = require(script.Parent.Monde)
+local Revelation = require(script.Parent.Revelation)
 local Sons = require(script.Parent.Sons)
 local K = Interface.COULEURS
 local creer, texte = Interface.creer, Interface.texte
@@ -138,7 +139,10 @@ end
 
 -- Un poing de lumière pousse un dôme d'air comprimé ; des anneaux restent derrière lui et s'élargissent.
 local ANNEAUX, SEGMENTS, VIE = 6, 20, 0.55
-local function construireOnde(parent: Instance, couleur: Color3, e: number)
+-- style (facultatif, voir Cosmetiques) : arc = les couleurs défilent ; sombre = poing presque noir.
+-- vitrine : vrai dans une fenêtre 3D de l'interface, où les pièces se déplacent une par une.
+local function construireOnde(parent: Instance, couleur: Color3, e: number, style, vitrine: boolean?)
+	local arc, nuit = style ~= nil and style.arc, if style ~= nil and style.sombre then 0.42 else 1
 	local main = creer("Model", { Name = "PoingDeLumiere" }, parent)
 	creer("Highlight", { FillTransparency = 1, OutlineColor = K.noir, DepthMode = Enum.HighlightDepthMode.Occluded }, main)
 	local p = { parent = main, origine = CFrame.identity, pieces = {} }
@@ -147,7 +151,7 @@ local function construireOnde(parent: Instance, couleur: Color3, e: number)
 		o.Transparency, o.CastShadow = 1 - opacite, false
 		return o
 	end
-	local vif, clair, moyen, ombre = franc(couleur, 0.86), franc(couleur, 1):Lerp(BLANC, 0.18), franc(couleur, 0.62), franc(couleur, 0.26)
+	local vif, clair, moyen, ombre = franc(couleur, 0.86 * nuit), franc(couleur, 1):Lerp(BLANC, 0.18), franc(couleur, 0.62 * nuit), franc(couleur, 0.26 * nuit)
 	-- le poing : paume sombre, quatre doigts repliés bien séparés, pouce, poignet, avant-bras qui se perd en traînée
 	lumiere(V(5.8, 5, 4.6), CF(0, 0, 0.4), ombre, 1, true)
 	lumiere(V(5.4, 0.5, 4), CF(0, 2.6, 0.7), vif, 1) -- dos de la main
@@ -196,6 +200,10 @@ local function construireOnde(parent: Instance, couleur: Color3, e: number)
 		end
 		traces[k] = { pieces = q.pieces, ne = -9, cf = CFrame.identity, cadres = {} }
 	end
+	local valeurs = {}
+	for i, o in p.pieces do
+		valeurs[i] = select(3, o.Color:ToHSV())
+	end
 	local suivant, dernier, voile = 1, nil, -1
 	return function(cf: CFrame, t: number)
 		local ouvre = 0.35 + 0.65 * math.min(1, t / 0.3) -- elle naît dans le poing puis s'ouvre
@@ -204,7 +212,18 @@ local function construireOnde(parent: Instance, couleur: Color3, e: number)
 			local ici = if i > poing then tour * l else l
 			cadres[i] = cf * (CF(ici.Position * V(ouvre, ouvre, 1)) * ici.Rotation)
 		end
-		workspace:BulkMoveTo(p.pieces, cadres, Enum.BulkMoveMode.FireCFrameChanged)
+		if vitrine then
+			for i, o in p.pieces do
+				o.CFrame = cadres[i]
+			end
+		else
+			workspace:BulkMoveTo(p.pieces, cadres, Enum.BulkMoveMode.FireCFrameChanged)
+		end
+		if arc then
+			for i, o in p.pieces do
+				o.Color = Color3.fromHSV(((cadres[i].Position - cf.Position).Magnitude * 0.03 / e + t * 0.7) % 1, 0.85, valeurs[i])
+			end
+		end
 		-- vu de face au départ : le dôme n'apparaît qu'ensuite, pour ne pas cacher le poing
 		local v = 0.25 + 0.75 * math.clamp((t - 0.5) / 0.35, 0, 1)
 		if v ~= voile then
@@ -220,13 +239,16 @@ local function construireOnde(parent: Instance, couleur: Color3, e: number)
 		end
 		for _, a in traces do
 			local age = (t - a.ne) / VIE
-			if age > 1.2 then
+			if age > 1.2 or vitrine then
 				continue
 			end
 			age = math.min(age, 1)
 			local r = (6 + 19 * (1 - (1 - age) ^ 2)) * e
 			local taille = V(2.1 * r * math.sin(math.pi / SEGMENTS), 1.5 * e * (1 - age) + 0.05, 0.3)
 			for i, o in a.pieces do
+				if arc then
+					o.Color = Color3.fromHSV((i / SEGMENTS + t) % 1, 0.85, 1)
+				end
 				o.Size, o.Transparency = taille, 0.6 + 0.4 * age
 				a.cadres[i] = a.cf * A(0, 0, i / SEGMENTS * math.pi * 2) * CF(0, r, 0)
 			end
@@ -252,9 +274,9 @@ local function eventrer(parent: Instance, sol: CFrame, couleur: Color3, b, force
 end
 
 -- L'onde d'un autre joueur : on la voit seulement partir sous son torii.
-function Voyage.depart(base: CFrame, couleur: Color3)
+function Voyage.depart(base: CFrame, couleur: Color3, style)
 	local m = creer("Model", { Name = "Onde" }, workspace)
-	local avancer = construireOnde(m, couleur, 0.8)
+	local avancer = construireOnde(m, couleur, 0.8, style)
 	local debut = os.clock()
 	local suivi
 	suivi = RunService.Heartbeat:Connect(function()
@@ -308,16 +330,18 @@ function Voyage.duree(biome: number): number
 	return 2.1 + 0.42 * biome
 end
 
--- d : message « Onde » du serveur. base : torii. couleur : celle de l'attaque. fini : appelé à la fin.
-function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
+-- d : message « Onde » du serveur. base : torii. couleur : celle de l'attaque. style : onde achetée. fini : appelé à la fin.
+function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 	Voyage.arreter()
 	local biome = Biomes.liste[d.biome]
-	local fiche = Biomes.parId[d.creature.id]
+	local gagnee, inedite = d.creature, d.nouvelle -- la créature montrée ; avec le pouvoir Double œuf, une seconde suit
+	local seconde = d.double
+	local fiche = Biomes.parId[gagnee.id]
 	local rarete = Creatures.raretes[fiche.rarete]
 	local fin = Monde.profondeur(d.biome, d.avancee)
 	local duree = Voyage.duree(d.biome)
 	local scene = creer("Model", { Name = "Voyage" }, workspace)
-	local avancerOnde = construireOnde(scene, couleur, 1 + d.biome * 0.04)
+	local avancerOnde = construireOnde(scene, couleur, 1 + d.biome * 0.04, style)
 	local sillon = -2
 
 	bandes.Visible, fBiome.Visible, fDes.Visible, fChance.Visible = true, true, true, true
@@ -341,6 +365,9 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 	if d.paliers > 1 then
 		table.insert(bonus, { duree * 0.83, d.paliers, `PALIERS +{math.floor((d.paliers - 1) * 100 + 0.5)} %` })
 	end
+	if d.passe > 1 then
+		table.insert(bonus, { duree * 0.86, d.passe, "PASSE CHANCE x" .. d.passe })
+	end
 	if d.parfait then
 		table.insert(bonus, { duree * 0.89, Config.PARFAIT_CHANCE, "PARFAITISSIMO x" .. Config.PARFAIT_CHANCE })
 	end
@@ -351,7 +378,9 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 	local t, phase, vu, dernierDe, derniereTrace = 0, "vol", -1, 0, 0
 	local passer, clics = false, nil
 	local poserOeuf, etape = nil, 0
+	local rare: any = nil -- animation d'une créature très rare
 	local rayons, bete, coups, parle = nil, nil, 0, false
+	local prochainEclat = 99
 	local silhouette: Highlight? = nil
 	local arrivee = Monde.point(0, 0, fin)
 	local tOuvert = 0
@@ -365,6 +394,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 			clics:Disconnect()
 			scene:Destroy()
 			Monde.passage(nil)
+			Revelation.finir()
 			for _, f in { bandes, fBiome, fDes, fOeuf, fCarte, fNouvelle, fChance, fReplique, fSuite } do
 				f.Visible = false
 			end
@@ -390,9 +420,11 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 	local function eclore()
 		phase, tOuvert = "carte", t
 		scene:ClearAllChildren()
+		Revelation.finir()
+		coups, parle, prochainEclat = 0, false, 99
 		fOeuf.Visible, fBiome.Visible, fChance.Visible = false, false, false
 		local m = creer("Model", { Name = "Creature" }, scene)
-		local pieces, places = Bestiaire.construire(d.creature, arrivee, m)
+		local pieces, places = Bestiaire.construire(gagnee, arrivee, m)
 		-- d'abord une ombre noire cernée de blanc : on devine la créature une demi-seconde
 		silhouette = creer("Highlight", { FillTransparency = 0, FillColor = Color3.new(0, 0, 0), OutlineColor = BLANC, DepthMode = Enum.HighlightDepthMode.Occluded }, m)
 		local haut, large = Bestiaire.mesure(places, pieces)
@@ -409,21 +441,30 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 		Effets.onde(centre, 1, bete.rayon * 5, rarete.couleur, 0.6)
 		Effets.secouer(0.5 + fiche.rarete * 0.25)
 		Sons.revelation(fiche.rarete)
-		local taille = Creatures.tailles[d.creature.taille].nom
-		tNom.Text = Economie.majuscules(Creatures.nom(d.creature))
+		local taille = Creatures.tailles[gagnee.taille].nom
+		tNom.Text = Economie.majuscules(Creatures.nom(gagnee))
 		tNom.TextColor3 = rarete.couleur
 		tRarete.Text = rarete.nom .. (if taille ~= "" then "  •  " .. taille else "")
 		tRarete.TextColor3 = rarete.couleur:Lerp(BLANC, 0.35)
-		local odds = Creatures.odds(d.creature)
+		local odds = Creatures.odds(gagnee)
 		tOdds.Text = if odds > 1.05 then `1 SUR {Economie.format(odds)}` else "TRÈS COURANT"
-		tRevenu.Text = `+${Economie.format(Creatures.revenu(d.creature))}/s`
+		tRevenu.Text = `+${Economie.format(Creatures.revenu(gagnee))}/s`
 		fCarte.Visible, tRevenu.Visible, fSuite.Visible = true, false, true
-		arcNom.Enabled = fiche.rarete == 5 or d.creature.teinte == 4
+		arcNom.Enabled = fiche.rarete == 5 or gagnee.teinte == 4
 		tNom.MaxVisibleGraphemes = 0 -- le nom s'écrit pendant que la créature le dit
 		surgir(tNom)
 		Sons.parler(tNom.Text, 1.9 - haut * 0.09)
 		tSuite.Text = "CLIQUE POUR CONTINUER"
+		if seconde then
+			tSuite.Text = "CLIQUE POUR OUVRIR LE SECOND ŒUF"
+		end
 		Interface.envoler("+$" .. Economie.format(d.prime), K.argent, 0.5, 0.7, "argent")
+	end
+
+	local function pondre()
+		poserOeuf = construireOeuf(scene, biome)
+		creer("Highlight", { FillTransparency = 1, OutlineColor = K.noir, DepthMode = Enum.HighlightDepthMode.Occluded }, scene)
+		fBiome.Visible, fDes.Visible, fOeuf.Visible = false, false, true
 	end
 
 	local function vol(): (CFrame, number)
@@ -508,15 +549,13 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 				Effets.nuages((arrivee * CF(0, 1, 0)).Position, Vector3.zero, 10, biome.sol, 0.45)
 				Effets.secouer(1)
 				Sons.jouer("explosion", 1.2, 0.6)
-				poserOeuf = construireOeuf(scene, biome)
-				creer("Highlight", { FillTransparency = 1, OutlineColor = K.noir, DepthMode = Enum.HighlightDepthMode.Occluded }, scene)
-				fBiome.Visible, fDes.Visible, fOeuf.Visible = false, false, true
+				pondre()
 				return cf, champ
 			end
 			return vol()
 		elseif phase == "oeuf" then
 			-- une étape par taille : l'œuf grossit d'un cran à chaque fois
-			local nb = d.creature.taille
+			local nb = gagnee.taille
 			local voulu = math.min(nb, 1 + math.floor(math.max(0, t - 0.45) / 0.5))
 			if voulu ~= etape then
 				etape = voulu
@@ -535,9 +574,28 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 			local cf = CFrame.lookAt((arrivee * CF(-r * 0.35, r * 0.35 + 1.5, r)).Position, (arrivee * CF(0, 2 * e, 0)).Position)
 			if t >= fini2 or passer then
 				passer = false
-				eclore()
+				if Revelation.duree(fiche.rarete) > 0 then -- très rare : une animation avant de voir la créature
+					phase, t = "rare", 0
+					fOeuf.Visible, fChance.Visible = false, false
+					rare = Revelation.commencer(fiche.rarete, scene, arrivee, poserOeuf, Creatures.tailles[nb].echelle, construireOnde)
+				else
+					eclore()
+				end
 			end
 			return cf, 60
+		elseif phase == "rare" then
+			local cf, champ = rare(t)
+			if t < 0.5 then
+				passer = false
+			end
+			if passer or t >= Revelation.duree(fiche.rarete) then
+				passer = false
+				if t < Revelation.duree(fiche.rarete) - 0.1 or fiche.rarete == 4 then
+					Revelation.flash(rarete.couleur, 0.9, 0.6)
+				end
+				eclore()
+			end
+			return cf, champ
 		end
 		-- révélation : la créature bondit et tourne, rayons derrière elle
 		local s = t - tOuvert
@@ -559,19 +617,26 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 		if silhouette and s > 0.5 then
 			silhouette.FillTransparency, silhouette.OutlineColor = 1, K.noir
 			silhouette = nil
-			tRevenu.Visible, fNouvelle.Visible = true, d.nouvelle
+			tRevenu.Visible, fNouvelle.Visible = true, inedite
 			Effets.lignes(0.5, 0.25)
+			prochainEclat = s
+		end
+		if fiche.rarete >= 4 and s > prochainEclat then -- pluie de confettis tant qu'on admire une créature très rare
+			prochainEclat = s + (if fiche.rarete == 5 then 0.35 else 0.7)
+			local c = if fiche.rarete == 5 then Color3.fromHSV(s * 0.37 % 1, 0.85, 1) else rarete.couleur
+			Effets.particules("confettis", 14, milieu * CF((math.random() - 0.5) * r, bete.haut * 0.6, 0) * A(-1.2, 0, 0), c)
+			Effets.onde(milieu * CF(0, -bete.haut * 0.6, 0) * A(math.pi / 2, 0, 0), 1, bete.rayon * 3, c, 0.8)
 		end
 		tNom.MaxVisibleGraphemes = if s > 1 then -1 else math.floor(s * 26)
 		arcNom.Rotation = s * 90 % 360
 		if not parle and s > 1.25 + nb * 0.1 then
 			parle = true
-			tReplique.Text = Repliques[d.creature.id]
+			tReplique.Text = Repliques[gagnee.id]
 			fReplique.Visible = true
 			surgir(bulle)
 			Sons.parler(tReplique.Text, 1.7 - bete.haut * 0.08)
 		end
-		local cf = arrivee * CF(0, math.max(0, 1 - s * 3) * bete.haut * 0.5, 0) * A(0, math.pi + 0.25, 0) * (if s < 1.4 then CFrame.identity else Bestiaire.danse(d.creature.id, s - 1.4))
+		local cf = arrivee * CF(0, math.max(0, 1 - s * 3) * bete.haut * 0.5, 0) * A(0, math.pi + 0.25, 0) * (if s < 1.4 then CFrame.identity else Bestiaire.danse(gagnee.id, s - 1.4))
 		for i, l in bete.places do
 			bete.cadres[i] = cf * l
 		end
@@ -586,8 +651,20 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 		if s < 0.35 then
 			passer = false
 		elseif passer or s > 9 then
-			task.defer(terminer)
 			passer = false
+			if seconde then -- second œuf
+				gagnee, inedite, seconde = seconde, d.doubleNouvelle, nil
+				fiche = Biomes.parId[gagnee.id]
+				rarete = Creatures.raretes[fiche.rarete]
+				scene:ClearAllChildren()
+				for _, f in { fCarte, fNouvelle, fReplique, fSuite } do
+					f.Visible = false
+				end
+				phase, t, etape, silhouette = "oeuf", 0, 0, nil
+				pondre()
+			else
+				task.defer(terminer)
+			end
 		end
 		return vue, 50 - serre * 7
 	end)

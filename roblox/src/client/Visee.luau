@@ -309,6 +309,7 @@ function Visee.precision(): number
 end
 
 local tour = 0 -- rotation des arcs de la cible
+local tempsCible, figee = 0, false -- pouvoir Temps figé : la cible ne bouge plus
 local vise = Vector2.zero -- où le joueur pointe, avant le tremblement
 local function avancer(dt: number)
 	t += dt
@@ -325,7 +326,8 @@ local function avancer(dt: number)
 	vise = if vise.Magnitude > limite then vise.Unit * limite else vise
 	-- le bras fatigue si on attend trop : la croix se met à trembler
 	curseur = vise + Vector2.new(math.sin(t * 23), math.sin(t * 31)) * math.clamp((t - 4) * 0.006, 0, 0.03)
-	but = chemin(t)
+	tempsCible += if figee then 0 else dt
+	but = chemin(tempsCible)
 	cible.Position = part(0.5 + but.X / (2 * RAYON), 0.5 + but.Y / (2 * RAYON))
 	placerCroix()
 	local p = Visee.precision()
@@ -395,7 +397,8 @@ end
 
 local suivi: RBXScriptConnection? = nil
 -- calcul : (précision, élan) -> portée du coup, pour le tube de gauche. Sans élan : celui du moment.
-function Visee.ouvrir(repereTorii: CFrame, touche: InputObject?, calcul: (number, number?) -> number)
+function Visee.ouvrir(repereTorii: CFrame, touche: InputObject?, calcul: (number, number?) -> number, tempsFige: boolean?)
+	tempsCible, figee = 0, tempsFige == true
 	base, calculer = repereTorii, calcul
 	mini, maxi = calcul(0, 0.5), calcul(1, 1)
 	for i, x in portees do
@@ -410,7 +413,7 @@ function Visee.ouvrir(repereTorii: CFrame, touche: InputObject?, calcul: (number
 	if touche then
 		dernierDoigt = Vector2.new(touche.Position.X, touche.Position.Y)
 	end
-	consigne.Text = if touche then "GLISSE LE DOIGT, RELÂCHE AU CENTRE" else "RELÂCHE QUAND LA CROIX EST AU CENTRE"
+	consigne.Text = if figee then "TEMPS FIGÉ : LA CIBLE NE BOUGE PLUS" elseif touche then "GLISSE LE DOIGT, RELÂCHE AU CENTRE" else "RELÂCHE QUAND LA CROIX EST AU CENTRE"
 	dessiner()
 	avancer(0)
 	ecran.Enabled = true

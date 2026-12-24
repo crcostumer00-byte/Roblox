@@ -168,7 +168,10 @@ F.services = {
 	DataStoreService = { GetDataStore = function() return { GetAsync = function() end, UpdateAsync = function() end } end,
 		GetOrderedDataStore = function() return { SetAsync = function() end, GetSortedAsync = function() return { GetCurrentPage = function() return F.top or {} end } end } end },
 	CollectionService = { AddTag = function() end, GetTagged = function() return {} end },
-	MarketplaceService = { PromptGamePassPurchaseFinished = signal() },
+	MarketplaceService = { PromptGamePassPurchaseFinished = signal(), demandes = {}, possedes = {},
+		PromptGamePassPurchase = function(s, j, id) table.insert(s.demandes, { "passe", j.UserId, id }) end, PromptProductPurchase = function(s, j, id) table.insert(s.demandes, { "lot", j.UserId, id }) end,
+		UserOwnsGamePassAsync = function(s, _, id) return s.possedes[id] == true end, GetProductInfoAsync = function(_, id) return { PriceInRobux = id } end },
+	PolicyService = { restreint = false, GetPolicyInfoForPlayerAsync = function(s) return { ArePaidRandomItemsRestricted = s.restreint } end },
 	PhysicsService = { RegisterCollisionGroup = function() end, CollisionGroupSetCollidable = function() end },
 	TweenService = { Create = function(_, o, info, props)
 		for k in props do local _ = o[k] end -- la propriété existe ?
