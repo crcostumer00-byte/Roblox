@@ -616,6 +616,24 @@ function Interface.envoler(contenu: string, couleur: Color3, x: number, y: numbe
 	end)
 end
 
+-- Bulle de BD au-dessus d'une pièce. Rend une fonction : bulle(texte) l'ouvre, bulle(nil) la ferme.
+function Interface.bulle(piece: BasePart, haut: number, parent: Instance): (string?) -> ()
+	local g = creer("BillboardGui", { Name = "Bulle", Size = part(9, 2.1), SizeOffset = V2(0, 0.5), StudsOffsetWorldSpace = Vector3.new(0, haut, 0), MaxDistance = 75, LightInfluence = 0, Adornee = piece, Enabled = false }, parent)
+	local f = creer("Frame", { AnchorPoint = V2(0.5, 1), Position = part(0.5, 0.92), Size = part(0.96, 0.8), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0 }, g)
+	creer("UICorner", { CornerRadius = UDim.new(0.35, 0) }, f)
+	creer("UIStroke", { Color = K.noir, Thickness = 3 }, f)
+	local e = creer("UIScale", { Scale = 1 }, f)
+	local t = creer("TextLabel", { BackgroundTransparency = 1, Position = part(0.05, 0.1), Size = part(0.9, 0.8), Font = Enum.Font.FredokaOne, TextScaled = true, TextWrapped = true, TextColor3 = K.noir, Text = "" }, f)
+	return function(contenu)
+		g.Enabled = contenu ~= nil
+		if contenu then
+			t.Text = contenu
+			e.Scale = 0.2
+			TweenService:Create(e, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		end
+	end
+end
+
 -- Grande annonce courte au milieu du haut.
 function Interface.annoncer(contenu: string, couleur: Color3)
 	local f = creer("Frame", { Name = "Annonce", AnchorPoint = V2(0.5, 0.5), Position = part(0.5, 0.27), Size = px(560, 74), BackgroundTransparency = 1, ZIndex = 9 }, racine)

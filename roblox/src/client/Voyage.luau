@@ -10,6 +10,7 @@ local Biomes = require(Partage.Biomes)
 local Config = require(Partage.Config)
 local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
+local Repliques = require(Partage.Repliques)
 local Bestiaire = require(script.Parent.Bestiaire)
 local Effets = require(script.Parent.Effets)
 local Interface = require(script.Parent.Interface)
@@ -55,10 +56,14 @@ local fOeuf = bloc("Oeuf", 0.2, 0.5, 700, 90)
 local tOeuf = texte({ Size = part(1, 1), Text = "" }, fOeuf, 5)
 
 local fCarte = bloc("Revelation", 0.885, 1, 900, 214)
-local tNouvelle = texte({ Size = px(900, 34), Text = "NOUVELLE CRÉATURE !", TextColor3 = K.jaune }, fCarte, 3)
+local tNouvelle = texte({ Size = px(900, 34), Text = "NUOVO BESTIOLINO !", TextColor3 = K.jaune }, fCarte, 3)
 local tNom = texte({ Position = px(0, 34), Size = px(900, 74), Text = "" }, fCarte, 5)
 local tRarete = texte({ Position = px(0, 110), Size = px(900, 40), Text = "" }, fCarte, 3.5)
 local tRevenu = texte({ Position = px(0, 154), Size = px(900, 44), Text = "", TextColor3 = K.argent }, fCarte, 4)
+local arcNom = creer("UIGradient", { Color = ARC, Enabled = false }, tNom)
+local fReplique = bloc("Replique", 0.11, 0.5, 780, 78) -- bulle de BD : ce que dit la créature
+local bulle = Interface.cadre({ Size = part(1, 1), BackgroundColor3 = BLANC }, fReplique, 26, 5)
+local tReplique = creer("TextLabel", { BackgroundTransparency = 1, Position = px(22, 14), Size = px(736, 50), Font = Enum.Font.FredokaOne, TextScaled = true, TextColor3 = K.noir, Text = "" }, bulle)
 local fSuite = bloc("Suite", 0.95, 0.5, 700, 34)
 local tSuite = texte({ Size = part(1, 1), Text = "" }, fSuite, 3)
 
@@ -70,9 +75,13 @@ local function surgir(f: GuiObject)
 end
 
 local COULEUR_VERDICT = { PARFAIT = BLANC, SUPER = K.vert, BIEN = K.jaune, ["RATÉ"] = K.gris }
+local MOT_VERDICT = { PARFAIT = "PARFAITISSIMO !", SUPER = "SUPERINO !", BIEN = "BIENO BIENO", ["RATÉ"] = "RATATATO" }
+local AURA = { PARFAIT = 10000, SUPER = 1000, BIEN = 10, ["RATÉ"] = -1000 }
 function Voyage.verdict(precision: number)
 	local v = Economie.verdict(precision)
-	tVerdict.Text = v .. (if v == "PARFAIT" or v == "SUPER" then " !" else "")
+	tVerdict.Text = MOT_VERDICT[v]
+	local aura = AURA[v]
+	Interface.envoler((if aura > 0 then "+" else "") .. aura .. " AURA", if aura > 0 then K.jaune else K.gris, 0.5, 0.42)
 	tVerdict.TextColor3 = COULEUR_VERDICT[v]
 	arc.Enabled = v == "PARFAIT"
 	fVerdict.Visible = true
@@ -289,7 +298,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 	end
 	local bonus = {}
 	if d.parfait then
-		table.insert(bonus, { duree * 0.88, 2, "PARFAIT x2" })
+		table.insert(bonus, { duree * 0.88, 2, "PARFAITISSIMO x2" })
 	end
 	if d.etoiles then
 		table.insert(bonus, { duree * 0.95, Config.EVENEMENT_CHANCE, "ÉTOILES x" .. Config.EVENEMENT_CHANCE })
@@ -298,7 +307,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 	local t, phase, vu, dernierDe, derniereTrace = 0, "vol", -1, 0, 0
 	local passer, clics = false, nil
 	local poserOeuf, etape = nil, 0
-	local rayons, bete = nil, nil
+	local rayons, bete, coups, parle = nil, nil, 0, false
 	local arrivee = Monde.point(0, 0, fin)
 	local tOuvert = 0
 
@@ -311,7 +320,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 			clics:Disconnect()
 			scene:Destroy()
 			Monde.passage(nil)
-			for _, f in { bandes, fBiome, fDes, fOeuf, fCarte, fSuite } do
+			for _, f in { bandes, fBiome, fDes, fOeuf, fCarte, fReplique, fSuite } do
 				f.Visible = false
 			end
 		end,
@@ -361,7 +370,10 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 		tRarete.Text = rarete.nom .. (if taille ~= "" then "  •  " .. taille else "") .. `  •  1 SUR {Economie.format(Creatures.odds(d.creature))}`
 		tRevenu.Text = `+${Economie.format(Creatures.revenu(d.creature))}/s`
 		fCarte.Visible = true
+		arcNom.Enabled = fiche.rarete == 5 or d.creature.teinte == 4
+		tNom.MaxVisibleGraphemes = 0 -- le nom s'écrit pendant que la créature le dit
 		surgir(tNom)
+		Sons.parler(tNom.Text, 1.9 - haut * 0.09)
 		tSuite.Text = "CLIQUE POUR CONTINUER"
 		Interface.envoler("+$" .. Economie.format(d.prime), K.argent, 0.5, 0.4, "argent")
 	end
@@ -373,7 +385,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 		local sol = Biomes.liste[math.max(ici, 1)]
 		if ici ~= vu then
 			vu = ici
-			tBiome.Text = if ici == 0 then "VILLAGE DU COUCHANT" else Economie.majuscules(sol.nom)
+			tBiome.Text = if ici == 0 then "VILLAGGIO DEL PUGNO" else Economie.majuscules(sol.nom)
 			tBiome.TextColor3 = if ici == 0 then K.jaune else sol.sol:Lerp(BLANC, 0.5)
 			surgir(tBiome)
 			Sons.jouer("souffle", 0.8 + ici * 0.06, 0.7)
@@ -474,14 +486,36 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 		local r = bete.rayon * 4.3
 		local milieu = arrivee * CF(0, bete.haut * 0.3, 0)
 		local vue = CFrame.lookAt((milieu * CF(math.sin(angle) * r, bete.haut * 0.35, math.cos(angle) * r)).Position, milieu.Position)
-		local saut = math.abs(math.sin(s * 5)) * bete.haut * 0.12 + math.max(0, 1 - s * 3) * bete.haut * 0.5
-		local cf = arrivee * CF(0, saut, 0) * A(0, math.pi + math.sin(s * 1.3) * 0.5, 0)
+		-- zooms secs sur la tête, un de plus par rareté, puis la caméra recule
+		local nb = math.min(4, fiche.rarete)
+		local cran = math.clamp(math.floor((s - 0.25) / 0.17) + 1, 0, nb)
+		if cran > coups then
+			coups = cran
+			Sons.jouer("grave", 0.8 + cran * 0.2, 0.8)
+			Effets.secouer(0.12 + cran * 0.08)
+		end
+		local retour = math.clamp((s - 0.55 - nb * 0.17) / 0.35, 0, 1)
+		local serre = cran * (1 - retour * retour * (3 - 2 * retour))
+		vue *= A(serre * 0.022, 0, if cran % 2 == 0 then serre * 0.02 else serre * -0.02)
+		tNom.MaxVisibleGraphemes = if s > 1 then -1 else math.floor(s * 26)
+		arcNom.Rotation = s * 90 % 360
+		if not parle and s > 1.25 + nb * 0.1 then
+			parle = true
+			tReplique.Text = Repliques[d.creature.id]
+			fReplique.Visible = true
+			surgir(bulle)
+			Sons.parler(tReplique.Text, 1.7 - bete.haut * 0.08)
+		end
+		local cf = arrivee * CF(0, math.max(0, 1 - s * 3) * bete.haut * 0.5, 0) * A(0, math.pi + 0.25, 0) * (if s < 1.4 then CFrame.identity else Bestiaire.danse(d.creature.id, s - 1.4))
 		for i, l in bete.places do
 			bete.cadres[i] = cf * l
 		end
 		workspace:BulkMoveTo(bete.pieces, bete.cadres, Enum.BulkMoveMode.FireCFrameChanged)
 		local fond = CFrame.lookAt((milieu * CF(0, bete.haut * 0.14, 0)).Position, vue.Position) * CF(0, 0, bete.rayon * 1.6)
 		for i, q in rayons do
+			if fiche.rarete == 5 then
+				q.Color = Color3.fromHSV((i / #rayons + s * 0.4) % 1, 0.85, 0.95)
+			end
 			q.CFrame = fond * A(0, 0, i / #rayons * math.pi * 2 + s * 0.5) * CF(0, bete.rayon * 2.6, 0)
 		end
 		if s < 0.35 then
@@ -490,7 +524,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 			task.defer(terminer)
 			passer = false
 		end
-		return vue, 50
+		return vue, 50 - serre * 7
 	end)
 end
 

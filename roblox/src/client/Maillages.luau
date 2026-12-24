@@ -345,10 +345,22 @@ function Maillages.repeindre(nom: string, genre: string, pieces: { BasePart }, p
 			local ok = pcall(function()
 				for i, m in lire(nom) do
 					if m.matiere ~= "Neon" then
+						local ou = m.sommets -- où est chaque couleur
+						if m.coins then -- palette : on donne à chaque triangle sa propre couleur, prise en son milieu
+							local teintes, coins, f = {}, {}, m.faces
+							ou = {}
+							for k = 1, #f, 3 do
+								local n = (k + 2) // 3
+								teintes[n] = m.teintes[m.coins[k]]
+								ou[n] = (m.sommets[f[k]] + m.sommets[f[k + 1]] + m.sommets[f[k + 2]]) / 3
+								coins[k], coins[k + 1], coins[k + 2] = n, n, n
+							end
+							m.teintes, m.coins = teintes, coins
+						end
 						liste[i] = fabriquer(m, function(k)
 							local b, t = m.couleur, m.teintes[k]
 							local avant = Color3.new(b.R * t.R, b.G * t.G, b.B * t.B)
-							return peindre(avant, m.sommets[k] + m.centre) or avant
+							return peindre(avant, ou[k] + m.centre) or avant
 						end) :: any
 					end
 				end

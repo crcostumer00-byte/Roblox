@@ -12,7 +12,7 @@ Quetes.genres = {
 	{ id = "supers", texte = "Réussis {n} tirs SUPER ou PARFAITS", buts = { 4, 8, 15 } },
 	{ id = "biomes", texte = "Traverse {n} biomes en tout", buts = { 10, 25, 50 } },
 	{ id = "ventes", texte = "Vends {n} créatures", buts = { 3, 8, 15 } },
-	{ id = "rares", texte = "Attrape {n} créatures RARES ou mieux", buts = { 2, 5, 10 } },
+	{ id = "rares", texte = "Attrape {n} créatures RARINO ou mieux", buts = { 2, 5, 10 } },
 	{ id = "parfaits", texte = "Réussis {n} tirs PARFAITS", buts = { 2, 4, 8 } },
 	{ id = "etoiles", texte = "Tire {n} fois pendant la pluie d'étoiles", buts = { 2, 4, 6 } },
 }

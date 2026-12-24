@@ -51,7 +51,7 @@ def faire(nom):
 if __name__ == "__main__":
     import falaises, monstres
     os.makedirs(SRC, exist_ok=True)
-    tous = [*falaises.LISTE, *monstres.LISTE, *D]
+    tous = [*falaises.LISTE, *monstres.LISTE, *(n for n in D if D[n]["genre"] != "creature")]  # créatures : brainrot.py
     noms = [n for n in tous if not sys.argv[1:] or any(n.startswith(x) for x in sys.argv[1:])]
     with Pool(4) as p:
         for x in p.imap_unordered(faire, noms): print(*x, flush=True)

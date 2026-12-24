@@ -7,24 +7,24 @@ local Creatures = {}
 
 -- odds : une chance sur N, divisée par la chance du coup
 Creatures.raretes = {
-	{ nom = "COMMUN", odds = 1, mult = 1, couleur = rgb(214, 220, 232) },
-	{ nom = "RARE", odds = 5, mult = 3, couleur = rgb(70, 168, 255) },
-	{ nom = "ÉPIQUE", odds = 40, mult = 10, couleur = rgb(186, 92, 255) },
-	{ nom = "LÉGENDAIRE", odds = 600, mult = 50, couleur = rgb(255, 176, 32) },
-	{ nom = "DIVIN", odds = 20000, mult = 500, couleur = rgb(255, 72, 108) },
+	{ nom = "COMMUNO", odds = 1, mult = 1, couleur = rgb(214, 220, 232) },
+	{ nom = "RARINO", odds = 5, mult = 3, couleur = rgb(70, 168, 255) },
+	{ nom = "EPICO", odds = 40, mult = 10, couleur = rgb(186, 92, 255) },
+	{ nom = "LEGENDARIO", odds = 600, mult = 50, couleur = rgb(255, 176, 32) },
+	{ nom = "DIVINO", odds = 20000, mult = 500, couleur = rgb(255, 72, 108) },
 }
 -- pour les tailles et les teintes, seule la racine carrée de la chance compte
 Creatures.tailles = {
 	{ nom = "", odds = 1, mult = 1, echelle = 1 },
-	{ nom = "GRAND", odds = 7, mult = 2, echelle = 1.3 },
-	{ nom = "ÉNORME", odds = 40, mult = 5, echelle = 1.7 },
-	{ nom = "COLOSSAL", odds = 500, mult = 20, echelle = 2.3 },
+	{ nom = "GRANDE", odds = 7, mult = 2, echelle = 1.3 },
+	{ nom = "ENORMO", odds = 40, mult = 5, echelle = 1.7 },
+	{ nom = "COLOSSALO", odds = 500, mult = 20, echelle = 2.3 },
 }
 Creatures.teintes = {
 	{ nom = "", odds = 1, mult = 1 },
-	{ nom = "DORÉ", odds = 40, mult = 3, couleur = rgb(255, 204, 50) },
-	{ nom = "RUBIS", odds = 250, mult = 7, couleur = rgb(255, 48, 92) },
-	{ nom = "ARC-EN-CIEL", odds = 2500, mult = 25, couleur = rgb(255, 120, 220) },
+	{ nom = "DORATO", odds = 40, mult = 3, couleur = rgb(255, 204, 50) },
+	{ nom = "RUBINO", odds = 250, mult = 7, couleur = rgb(255, 48, 92) },
+	{ nom = "ARCOBALENO", odds = 2500, mult = 25, couleur = rgb(255, 120, 220) },
 }
 
 export type Creature = { id: string, taille: number, teinte: number }

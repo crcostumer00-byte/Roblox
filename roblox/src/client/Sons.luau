@@ -83,6 +83,15 @@ function Sons.revelation(rarete: number)
 	end
 end
 
+-- Voix de robot : une note par syllabe, aiguë pour les petites créatures.
+function Sons.parler(contenu: string, aigu: number)
+	local n = math.clamp(#contenu // 3, 3, 11)
+	for i = 0, n - 1 do
+		local c = contenu:byte(1 + i * 3 % #contenu) or 97
+		task.delay(i * 0.085, Sons.jouer, "de", aigu * (0.75 + c % 13 * 0.055), 0.6)
+	end
+end
+
 -- Pendant l'attaque : { instant, son, hauteur, volume }
 local ATTAQUES = {
 	Eclair = { { 0, "elan", 1.3, 1 } },

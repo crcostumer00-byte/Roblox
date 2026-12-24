@@ -111,11 +111,23 @@ local function finir(nom)
 	if nom then F.avancer(0.6); photo(nom .. "-oeuf") end
 	assert(F.avancer(4, function() return trouver("Revelation").Visible end), "pas de révélation")
 	F.avancer(0.7)
-	if nom then photo(nom .. "-carte") end
+	if nom then
+		photo(nom .. "-carte")
+		F.avancer(1.6)
+		assert(trouver("Replique").Visible, "la créature ne parle pas")
+		photo(nom .. "-bulle")
+	end
 	UIS.InputBegan:Fire(clic, false); UIS.InputEnded:Fire(clic, false)
 	F.avancer(0.3)
 	assert(not trouver("Bandes").Visible and not F.monde:FindFirstChild("Voyage") and trouver("Jeu").Visible, "le voyage ne se ferme pas")
 	assert(h.WalkSpeed == Config.VITESSE and objectif() ~= "", "joueur encore bloqué")
+end
+do -- promeneurs du village : ils avancent, puis s'arrêtent et parlent
+	local p = F.monde:FindFirstChild("Promeneurs"); assert(p and #p:GetChildren() == 8, "promeneurs absents")
+	F.env.CAMERA.CFrame = CF.new(0, 10, 40)
+	local un = p:GetChildren()[1]; local avant = un:FindFirstChildWhichIsA("BasePart").CFrame.Position
+	assert(F.avancer(30, function() return un:FindFirstChild("Bulle").Enabled end), "promeneur muet")
+	assert((un:FindFirstChildWhichIsA("BasePart").CFrame.Position - avant).Magnitude > 2, "promeneur immobile")
 end
 do -- corps de secours : bras et jambes vont au bout de leur geste, même si Roblox remet les articulations à zéro à chaque image
 	local C = charger("src/client/Corps")

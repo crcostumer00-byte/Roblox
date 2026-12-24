@@ -10,6 +10,7 @@ local Biomes = require(Partage.Biomes)
 local Config = require(Partage.Config)
 local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
+local Repliques = require(Partage.Repliques)
 local Bestiaire = require(script.Parent.Bestiaire)
 local Interface = require(script.Parent.Interface)
 local Ville = require(script.Parent.Ville)
@@ -164,7 +165,7 @@ local function majBetes(p: Parcelle)
 			local etiquette = creer("BillboardGui", { Size = UDim2.fromScale(7, 2.4), StudsOffsetWorldSpace = V(0, haut + 1.4, 0), MaxDistance = 60, LightInfluence = 0, Adornee = pieces[1] }, m)
 			texte({ Size = UDim2.fromScale(1, 0.46), Text = Creatures.nom(c), TextColor3 = Creatures.raretes[Biomes.parId[c.id].rarete].couleur }, etiquette, 2)
 			texte({ Position = UDim2.fromScale(0, 0.48), Size = UDim2.fromScale(1, 0.52), Text = `+${Economie.format(Creatures.revenu(c))}/s`, TextColor3 = K.argent }, etiquette, 2)
-			p.betes[i] = { cle = cle, modele = m, pieces = pieces, places = places, cf = cf, cadres = {}, phase = i * 1.7 }
+			p.betes[i] = { cle = cle, modele = m, pieces = pieces, places = places, cf = cf, cadres = {}, phase = i * 1.7, id = c.id, bulle = Interface.bulle(pieces[1], haut + 3.9, m) }
 		end
 	end
 end
@@ -292,6 +293,7 @@ function Enclos.toucher(emplacement: string)
 	end
 end
 
+local prochaine = 0
 RunService.Heartbeat:Connect(function(dt)
 	local camera = workspace.CurrentCamera.CFrame.Position
 	local t = os.clock()
@@ -303,9 +305,16 @@ RunService.Heartbeat:Connect(function(dt)
 		if (p.base.Position - camera).Magnitude > 130 then
 			continue
 		end
-		for _, b in p.betes do -- petits sauts, regard qui balaie
-			local saut = math.max(0, math.sin(t * 3.4 + b.phase)) ^ 2 * 0.7
-			local cf = b.cf * CF(0, saut, 0) * A(0, math.sin(t * 0.7 + b.phase) * 0.6, math.sin(t * 3.4 + b.phase) * 0.03)
+		if p.proprio == moi and t > prochaine then -- chez soi, une créature prise au hasard dit sa réplique
+			prochaine = t + 5
+			local b = p.betes[math.random(1, math.max(1, #p.betes))]
+			if b and (b.cf.Position - camera).Magnitude < 60 then
+				b.bulle(Repliques[b.id])
+				task.delay(3.4, b.bulle, nil)
+			end
+		end
+		for _, b in p.betes do
+			local cf = b.cf * Bestiaire.danse(b.id, t + b.phase)
 			for i, l in b.places do
 				b.cadres[i] = cf * l
 			end

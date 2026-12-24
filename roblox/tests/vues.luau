@@ -24,12 +24,14 @@ fini = true
 end)
 F.avancer(12)
 assert(fini)
+charger("src/client/Promeneurs").demarrer()
 if fs.isFile("src/client/Geants.luau") then charger("src/client/Geants").demarrer(); F.avancer(tonumber(require("@lune/process").args[1]) or 6) end
 local B = bases[3].Position
 local VUES = {
 	s_haut = { B.X + 40, 62, -60, B.X, 0, -122 }, s_entree = { B.X, 9, -78, B.X, 6, -120 }, s_dedans = { B.X + 1, 8, -139, B.X - 8, 4, -112 }, s_droite = { B.X - 3, 8, -101, B.X + 14, 4, -122 },
 	s_torii = { B.X + 5, 12, -134, B.X, 6, -170 }, s_rue = { 6, 8, 236, 0, 12, 100 }, s_place = { -30, 9, 62, 14, 14, -20 }, s_tout = { 150, 130, 240, 0, 0, -40 }, s_allee = { 0, 10, -60, 0, 6, -140 }, s_ciel = { 0, 8, 60, 20, 60, -200 },
 	s_dragon = { 20, 12, 60, -60, 70, -20 }, s_oni = { -186, 30, -40, -276, 46, -95 }, s_oni2 = { -196, 50, -150, -276, 60, -95 }, s_tortue = { 196, 26, -60, 278, 34, -110 }, s_tortue2 = { 205, 12, -205, 278, 38, -115 }, s_coup = { -200, 22, -20, -262, 44, -110 }, s_vol = { -30, 90, -60, -80, 85, -110 }, s_ouest = { 37, 9, -146, -100, 30, -100 }, s_est = { -37, 9, -93, 100, 24, -95 }, s_plaza = { 10, 7, 44, -10, 26, -100 },
+	s_prom = { -16, 6, 46, -2, 4, 28 }, s_prom2 = { 2, 6, 84, 2, 3, 110 }, s_prom3 = { 30, 6, -48, 2, 3, -26 },
 	s_loin = { -60, 30, -20, -40, 40, -330 },
 }
 local function maillages()

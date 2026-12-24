@@ -731,6 +731,23 @@ function Bestiaire.construire(c: Creatures.Creature, cf: CFrame, parent: Instanc
 	return p.pieces, places
 end
 
+-- Quatre façons de bouger sur place, une par créature : bonds, dandinement, toupie, tremblote.
+function Bestiaire.danse(id: string, t: number): CFrame
+	local c = Biomes.parId[id]
+	local genre = (c.biome + c.rarete) % 4
+	if genre == 0 then
+		return CF(0, math.max(0, math.sin(t * 5.2)) ^ 2 * 0.9, 0) * A(0, math.sin(t * 0.9) * 0.6, math.sin(t * 5.2) * 0.05)
+	elseif genre == 1 then
+		local s = math.sin(t * 6)
+		return CF(s * 0.35, math.abs(s) * 0.24, 0) * A(0, math.sin(t * 3) * 0.3, -s * 0.17)
+	elseif genre == 2 then -- un tour complet sur lui-même toutes les trois secondes
+		local u = math.clamp((t % 3 - 2) / 0.7, 0, 1)
+		return CF(0, math.sin(u * math.pi) * 1.5 + math.abs(math.sin(t * 5)) * 0.16, 0) * A(0, u * u * (3 - 2 * u) * math.pi * 2, 0)
+	end
+	local fort = if t % 2.4 < 1.5 then 1 else 0 -- secoue la tête, puis se fige d'un coup
+	return CF(math.sin(t * 31) * 0.05 * fort, 0, 0) * A(math.sin(t * 12.5) * 0.09 * fort, (if t % 4.8 < 2.4 then 0.4 else -0.4) + math.sin(t * 25) * 0.05 * fort, 0)
+end
+
 -- Hauteur et largeur occupées (pour les caméras et les étiquettes).
 function Bestiaire.mesure(places: { CFrame }, pieces: { BasePart }): (number, number)
 	local haut, large = 0, 0
