@@ -133,9 +133,9 @@ function Spectacle.contact(nom: string, face: CFrame, sol: CFrame)
 	local couleur, rang = COULEURS[nom], RANGS[nom]
 	local devant = face * CFrame.new(0, 0, 0.4)
 	Effets.onde(devant, 0.5, 4 + rang * 3, couleur, 0.35)
-	task.delay(0.05, Effets.onde, devant, 0.5, 7 + rang * 4, BLANC, 0.45)
+	task.delay(0.05, Effets.onde, devant, 0.5, 7 + rang * 4, couleur:Lerp(BLANC, 0.35), 0.45)
 	for i = 1, 2 + rang do
-		task.delay(i * 0.05, Effets.onde, face * CFrame.new(0, 0, -i * 4), 1, 6 + i * 3, if i % 2 == 0 then BLANC else couleur, 0.5)
+		task.delay(i * 0.05, Effets.onde, face * CFrame.new(0, 0, -i * 4), 1, 6 + i * 3, if i % 2 == 0 then couleur:Lerp(BLANC, 0.35) else couleur, 0.5)
 	end
 	if nom == "Meteore" then
 		Effets.particules("braises", 45, devant, couleur)

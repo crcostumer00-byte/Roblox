@@ -166,21 +166,17 @@ RunService:BindToRenderStep("CameraManga", Enum.RenderPriority.Camera.Value + 1,
 	end
 end)
 
----------------------------------------------------------------- lumière dans la lunette
--- Verre teinté : moins d'exposition et presque pas de halo, pour que la cible et la rue restent lisibles.
-local exposition, halo = nil, nil
-function Effets.sombre(oui: boolean)
-	local h = Lighting:FindFirstChild("Halo") :: BloomEffect?
-	if oui == (exposition ~= nil) or not Lighting:IsA("Lighting") then
-		return
-	elseif oui then
-		exposition, halo = Lighting.ExposureCompensation, h and h.Intensity
-		Lighting.ExposureCompensation = exposition - 0.45
-	else
-		Lighting.ExposureCompensation, exposition = exposition, nil
-	end
-	if h and halo then
-		h.Intensity = if oui then halo * 0.2 else halo
+---------------------------------------------------------------- lumière selon le moment
+-- Dans la lunette (verre teinté) et pendant le voyage de l'onde : moins d'exposition et moins de halo,
+-- pour que la cible, le poing et les biomes gardent leurs couleurs. { exposition ajoutée, part du halo }
+local LUMIERES = { libre = { 0, 1 }, visee = { -0.45, 0.2 }, voyage = { -0.2, 0.3 } }
+local exposition, halo = Lighting.ExposureCompensation, nil
+function Effets.lumiere(moment: string)
+	local l, h = LUMIERES[moment], Lighting:FindFirstChild("Halo") :: BloomEffect?
+	Lighting.ExposureCompensation = exposition + l[1]
+	if h then
+		halo = halo or h.Intensity
+		h.Intensity = halo * l[2]
 	end
 end
 

@@ -51,22 +51,26 @@ local function construireMannequin(p: Parcelle, niveau: number)
 	local m = creer("Model", { Name = "Mannequin" }, p.dossier)
 	local q = { parent = m, origine = CFrame.identity, pieces = {} }
 	local c = MANNEQUINS[niveau]
-	piece(q, V(4.4, 0.6, 4.4), CF(0, 0.3, 0), BOIS2, "tube")
-	piece(q, V(0.8, 3, 0.8), CF(0, 1.6, 0), BOIS, "tube")
-	piece(q, V(2.7, 3.2, 2.3), CF(0, 3.9, 0), c[1])
+	piece(q, V(4.2, 0.4, 1.3), CF(0, 0.2, 0), BOIS2, "bloc")
+	piece(q, V(1.3, 0.4, 4.2), CF(0, 0.22, 0), BOIS2, "bloc")
+	piece(q, V(0.8, 2.4, 0.8), CF(0, 1.5, 0), BOIS, "bloc")
+	piece(q, V(2.6, 2.9, 2), CF(0, 3.9, 0), c[1], "bloc")
 	piece(q, V(5.6, 0.62, 0.62), CF(0, 4.7, 0), BOIS, "bloc")
 	for _, s in { -1, 1 } do
-		piece(q, V(1.2, 1, 1), CF(s * 2.6, 4.7, 0), c[1])
-		piece(q, V(0.42, 0.42, 0.2), CF(s * 0.42, 6.5, 0.86), K.noir)
+		piece(q, V(1.2, 1, 1), CF(s * 2.6, 4.7, 0), c[1], "bloc")
+		piece(q, V(1.26, 0.24, 1.06), CF(s * 2.6, 4.7, 0), c[2], "bloc", c[3])
+		piece(q, V(0.34, 0.5, 0.1), CF(s * 0.42, 6.45, 0.92), K.noir, "bloc")
 	end
-	piece(q, V(2, 1.9, 1.9), CF(0, 6.4, 0), c[1])
-	piece(q, V(2.1, 0.4, 2), CF(0, 7, 0), c[2], "tube", c[3])
-	for i, y in { 3.1, 3.9, 4.6 } do -- bandes, puis cible peinte sur le ventre
-		local l = if i == 2 then 2.78 else 2.5
-		piece(q, V(l, 0.26, l * 0.86), CF(0, y, 0), c[2], "tube", c[3])
+	piece(q, V(0.9, 0.3, 0.9), CF(0, 5.42, 0), BOIS, "bloc")
+	piece(q, V(1.8, 1.8, 1.8), CF(0, 6.4, 0), c[1], "bloc")
+	piece(q, V(1.9, 0.4, 1.9), CF(0, 6.95, 0), c[2], "bloc", c[3])
+	piece(q, V(0.5, 0.3, 0.5), CF(0.3, 7.4, 0), c[1], "bloc")
+	for _, y in { 2.75, 5.05 } do -- bandes, puis cible peinte sur le ventre
+		piece(q, V(2.7, 0.28, 2.1), CF(0, y, 0), c[2], "bloc", c[3])
 	end
-	piece(q, V(1.5, 1.5, 0.3), CF(0, 3.9, 1.08), K.blanc)
-	piece(q, V(0.9, 0.9, 0.3), CF(0, 3.9, 1.16), K.rouge)
+	for i, r in { 1.7, 1.15, 0.55 } do
+		piece(q, V(r, r, 0.1 * i), CF(0, 3.85, 1), if i == 2 then K.blanc else K.rouge, "bloc")
+	end
 	creer("Highlight", { FillTransparency = 1, OutlineColor = K.noir, DepthMode = Enum.HighlightDepthMode.Occluded }, m)
 	local places = {}
 	for i, o in q.pieces do

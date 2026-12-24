@@ -83,53 +83,73 @@ function Voyage.verdict(precision: number)
 end
 
 ---------------------------------------------------------------- l'onde de choc
+-- Le néon de Roblox blanchit les couleurs claires : on garde la teinte, mais franche et un peu sombre.
+local function franc(c: Color3, valeur: number): Color3
+	local h, s = c:ToHSV()
+	return Color3.fromHSV(h, math.max(s, 0.82), valeur)
+end
+
 -- Un poing de lumière pousse un dôme d'air comprimé ; des anneaux restent derrière lui et s'élargissent.
 local ANNEAUX, SEGMENTS, VIE = 6, 20, 0.55
 local function construireOnde(parent: Instance, couleur: Color3, e: number)
-	local p = { parent = parent, origine = CFrame.identity, pieces = {} }
-	local function lumiere(taille: Vector3, cf: CFrame, c: Color3, opacite: number, forme: string?)
-		local o = Bestiaire.piece(p, taille * e, CF(cf.Position * e) * cf.Rotation, c, forme or "bloc", true)
+	local main = creer("Model", { Name = "PoingDeLumiere" }, parent)
+	creer("Highlight", { FillTransparency = 1, OutlineColor = K.noir, DepthMode = Enum.HighlightDepthMode.Occluded }, main)
+	local p = { parent = main, origine = CFrame.identity, pieces = {} }
+	local function lumiere(taille: Vector3, cf: CFrame, c: Color3, opacite: number, mat: boolean?)
+		local o = Bestiaire.piece(p, taille * e, CF(cf.Position * e) * cf.Rotation, c, "bloc", not mat)
 		o.Transparency, o.CastShadow = 1 - opacite, false
 		return o
 	end
-	local clair = couleur:Lerp(BLANC, 0.4)
-	-- le poing : paume, quatre doigts repliés, pouce, avant-bras qui se perd en traînée
-	lumiere(V(6.4, 5.6, 5.4), CF(0, 0, 0.6), couleur, 0.92)
+	local vif, clair, moyen, ombre = franc(couleur, 0.86), franc(couleur, 1):Lerp(BLANC, 0.18), franc(couleur, 0.62), franc(couleur, 0.26)
+	-- le poing : paume sombre, quatre doigts repliés bien séparés, pouce, poignet, avant-bras qui se perd en traînée
+	lumiere(V(5.8, 5, 4.6), CF(0, 0, 0.4), ombre, 1, true)
+	lumiere(V(5.4, 0.5, 4), CF(0, 2.6, 0.7), vif, 1) -- dos de la main
 	for i = 0, 3 do
-		lumiere(V(1.24, 2.5, 2.2), CF(-1.86 + i * 1.24, 0.9, -2.3), if i % 2 == 0 then clair else couleur:Lerp(BLANC, 0.75), 1)
-		lumiere(V(1.16, 2, 1.6), CF(-1.86 + i * 1.24, -0.9, -2.1), clair, 1)
+		local x, haut = -2.22 + i * 1.48, if i == 0 or i == 3 then -0.25 else 0.05
+		lumiere(V(1.06, 2.5, 2.3), CF(x, 1.25 + haut, -2.5), vif, 1) -- première phalange
+		lumiere(V(1.06, 0.6, 2.9), CF(x, 2.75 + haut, -1.4), clair, 1) -- jointure
+		lumiere(V(1.06, 1.8, 1.9), CF(x, -1.2 + haut, -2.3), moyen, 1) -- doigt replié
 	end
-	lumiere(V(3.4, 1.3, 1.5), CF(-0.7, -1.7, -2.5) * A(0, 0, 0.25), BLANC, 1)
+	for i = -1, 1 do -- traits sombres entre les doigts : sans ombres, le néon les confondrait
+		lumiere(V(0.4, 4.6, 0.3), CF(i * 1.48, 0.2, -3.54), ombre, 1, true)
+		lumiere(V(0.4, 0.3, 2.9), CF(i * 1.48, 2.62, -1.5), ombre, 1, true)
+	end
+	lumiere(V(4, 1.3, 1.4), CF(-0.8, -1.5, -3.3) * A(0, 0, 0.16), clair, 1)
+	lumiere(V(3.4, 3.1, 4.4), CF(0, 0, 4.4), moyen, 1) -- poignet, manchette, avant-bras
+	lumiere(V(4.6, 4.3, 1), CF(0, 0, 4), vif, 1)
+	lumiere(V(3.8, 3.5, 0.5), CF(0, 0, 5.4), clair, 1)
+	local contour = #p.pieces
+	p.parent = parent
 	for i = 0, 3 do
-		lumiere(V(3.6 - i * 0.7, 3.2 - i * 0.6, 4), CF(0, 0, 4 + i * 3.6), couleur, 0.6 - i * 0.13)
+		lumiere(V(3.6 - i * 0.7, 3.2 - i * 0.6, 4), CF(0, 0, 8.4 + i * 3.6), vif, 0.5 - i * 0.11)
 	end
 	local poing = #p.pieces
 	-- le dôme : cercles de plus en plus larges vers l'arrière, assez transparents pour laisser voir le poing
-	for k, c in { { 5.4, -4.6, 0.4, clair, 0.6 }, { 8.6, -2.4, 0.6, clair, 0.5 }, { 11.6, 1.4, 0.9, couleur, 0.5 }, { 13.8, 6.4, 1.1, couleur, 0.4 } } do
+	for k, c in { { 6.4, -3.6, 0.3, clair, 0.4 }, { 9, -1.4, 0.45, vif, 0.38 }, { 11.8, 2, 0.7, vif, 0.34 }, { 13.8, 6.4, 0.9, vif, 0.28 } } do
 		for i = 1, SEGMENTS do
 			local a = i / SEGMENTS * math.pi * 2
-			lumiere(V(c[1] * 2.1 * math.sin(math.pi / SEGMENTS) * (0.86 + i % 3 * 0.12), c[3], c[3] * 2.4), A(0, 0, a) * CF(0, c[1], c[2]) * A(0.7 - k * 0.1, 0, 0), c[4], c[5], "bloc")
+			lumiere(V(c[1] * 2.1 * math.sin(math.pi / SEGMENTS) * (0.8 + i % 3 * 0.1), c[3], c[3] * 2.4), A(0, 0, a) * CF(0, c[1], c[2]) * A(0.7 - k * 0.1, 0, 0), c[4], c[5])
 		end
 	end
 	for i = 1, 18 do -- filets d'air
 		local a, r = i * 2.4, 6 + i % 5 * 2.1
-		lumiere(V(0.2, 0.2, 12 + i % 4 * 6), CF(math.cos(a) * r, math.sin(a) * r, 12), if i % 3 == 0 then couleur else clair, 0.45, "bloc")
+		lumiere(V(0.16, 0.16, 12 + i % 4 * 6), CF(math.cos(a) * r, math.sin(a) * r, 12), if i % 3 == 0 then clair else vif, 0.35)
 	end
-	local places, cadres = {}, {}
+	local places, cadres, opacites = {}, {}, {}
 	for i, o in p.pieces do
-		places[i] = o.CFrame
+		places[i], opacites[i] = o.CFrame, 1 - o.Transparency
 	end
 	-- anneaux laissés sur le passage
 	local traces = {}
 	for k = 1, ANNEAUX do
 		local q = { parent = parent, origine = CFrame.identity, pieces = {} }
 		for i = 1, SEGMENTS do
-			local o = Bestiaire.piece(q, V(1, 1, 1), CF(0, -50, 0), if k % 2 == 0 then clair else couleur, "bloc", true)
+			local o = Bestiaire.piece(q, V(1, 1, 1), CF(0, -50, 0), if k % 2 == 0 then clair else vif, "bloc", true)
 			o.CastShadow, o.Transparency = false, 1
 		end
 		traces[k] = { pieces = q.pieces, ne = -9, cf = CFrame.identity, cadres = {} }
 	end
-	local suivant, dernier = 1, nil
+	local suivant, dernier, voile = 1, nil, -1
 	return function(cf: CFrame, t: number)
 		local ouvre = 0.35 + 0.65 * math.min(1, t / 0.3) -- elle naît dans le poing puis s'ouvre
 		local tour = A(0, 0, t * 2.2)
@@ -138,6 +158,14 @@ local function construireOnde(parent: Instance, couleur: Color3, e: number)
 			cadres[i] = cf * (CF(ici.Position * V(ouvre, ouvre, 1)) * ici.Rotation)
 		end
 		workspace:BulkMoveTo(p.pieces, cadres, Enum.BulkMoveMode.FireCFrameChanged)
+		-- vu de face au départ : le dôme n'apparaît qu'ensuite, pour ne pas cacher le poing
+		local v = 0.25 + 0.75 * math.clamp((t - 0.5) / 0.35, 0, 1)
+		if v ~= voile then
+			voile = v
+			for i = contour + 1, #p.pieces do
+				p.pieces[i].Transparency = 1 - opacites[i] * v
+			end
+		end
 		if not dernier or (cf.Position - dernier).Magnitude > 13 then
 			dernier = cf.Position
 			traces[suivant].ne, traces[suivant].cf = t, cf
@@ -152,7 +180,7 @@ local function construireOnde(parent: Instance, couleur: Color3, e: number)
 			local r = (6 + 19 * (1 - (1 - age) ^ 2)) * e
 			local taille = V(2.1 * r * math.sin(math.pi / SEGMENTS), 1.5 * e * (1 - age) + 0.05, 0.3)
 			for i, o in a.pieces do
-				o.Size, o.Transparency = taille, 0.45 + 0.55 * age
+				o.Size, o.Transparency = taille, 0.6 + 0.4 * age
 				a.cadres[i] = a.cf * A(0, 0, i / SEGMENTS * math.pi * 2) * CF(0, r, 0)
 			end
 			workspace:BulkMoveTo(a.pieces, a.cadres, Enum.BulkMoveMode.FireCFrameChanged)
@@ -407,7 +435,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 				scene:ClearAllChildren()
 				Monde.passage(nil)
 				Effets.etoile(cf.Position, base.LookVector * -1, 0.1, couleur)
-				Effets.nuages((arrivee * CF(0, 1, 0)).Position, Vector3.zero, 12, biome.sol, 1)
+				Effets.nuages((arrivee * CF(0, 1, 0)).Position, Vector3.zero, 10, biome.sol, 0.45)
 				Effets.secouer(1)
 				Sons.jouer("explosion", 1.2, 0.6)
 				poserOeuf = construireOeuf(scene, biome)

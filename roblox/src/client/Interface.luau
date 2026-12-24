@@ -372,14 +372,45 @@ function Interface.fenetre(nom: string, titre: string, couleur: Color3, largeur:
 end
 
 -- Le chat de Roblox passe par-dessus tout : on le cache pendant la visée, le voyage et dans les fenêtres.
-local chatVisible = true
+-- Il est aussi replié au départ (l'icône en haut le rouvre) : sa fenêtre couvre le bouton Boutique sur un petit écran.
+local chatVisible, chatOuvert = true, false
+local StarterGui = game:GetService("StarterGui")
+local function replierChat()
+	return pcall(function()
+		StarterGui:SetCore("ChatActive", chatOuvert)
+	end)
+end
+task.spawn(function()
+	pcall(function()
+		local c = game:GetService("TextChatService"):FindFirstChildOfClass("ChatWindowConfiguration") :: any
+		c.HeightScale, c.WidthScale = 0.5, 0.75
+	end)
+	for _ = 1, 20 do -- Roblox met quelques secondes à préparer son chat
+		replierChat()
+		task.wait(0.5)
+		local lu, ouvert = pcall(function()
+			return StarterGui:GetCore("ChatActive")
+		end)
+		if lu and ouvert == false then
+			break
+		end
+	end
+end)
 local function majChat()
 	local voulu = etat == "libre" and Interface.ouverte() == nil
 	if voulu ~= chatVisible then
 		chatVisible = voulu
 		pcall(function()
-			game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Chat, voulu)
+			if not voulu then
+				chatOuvert = StarterGui:GetCore("ChatActive") == true
+			end
 		end)
+		pcall(function()
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, voulu)
+		end)
+		if voulu then
+			replierChat()
+		end
 	end
 end
 function Interface.ouvrir(nom: string?)

@@ -131,7 +131,7 @@ local function changer(nouvel: string)
 	etat = nouvel
 	Interface.etat(if nouvel == "frappe" or nouvel == "voyage" then "cinema" else nouvel)
 	ProximityPromptService.Enabled = nouvel == "libre"
-	Effets.sombre(nouvel == "visee")
+	Effets.lumiere(if nouvel == "visee" or nouvel == "voyage" then nouvel else "libre")
 	Enclos.retenir(nouvel == "frappe" or nouvel == "voyage") -- la créature gagnée reste une surprise jusqu'à l'œuf
 	consigne()
 	if nouvel == "libre" then
@@ -639,8 +639,8 @@ changer("libre")
 retrouvailles()
 Palmares.construire()
 Interface.chezSoi(false)
-Gants.demarrer()
 Corps.demarrer()
+Gants.demarrer()
 if Maillages.erreur then
 	warn("Modèles sculptés :", Maillages.erreur)
 	if RunService:IsStudio() then
@@ -658,6 +658,7 @@ while not maBase() do -- le serveur donne un torii à chaque joueur
 end
 Monde.construire(maBase() :: CFrame)
 Ville.construire(maBase() :: CFrame, Monde.surCiel)
+Corps.attendre(3)
 finirChargement()
 Geants.demarrer()
 Decor.demarrer()

@@ -79,7 +79,7 @@ def pavage(graine):
         if i % 2: x = np.r_[0, 1.1, 1.1 + (x[1:] * (10.9 / 12))]
         for a, b in zip(x, x[1:]):
             h = g.uniform(.13, .2); P, T, N, _ = boite(np.array([(a + b) / 2 - 6, h / 2, i * 2.4 + 1.2 - 6]), np.eye(3), np.array([(b - a) / 2 - .05, h / 2, 1.15]), 0, [1, 1, 0, 1, 1, 1], (1, .94))
-            base = np.array([(.80, .75, .67), (.74, .69, .63), (.85, .79, .70), (.70, .66, .61), (.78, .72, .62)][g.integers(5)]) * g.uniform(.96, 1.04)
+            base = np.array([(.61, .56, .50), (.55, .52, .49), (.66, .60, .52), (.51, .49, .47), (.59, .53, .45)][g.integers(5)]) * g.uniform(.96, 1.04)
             c = np.where(N[:, 1:2] > .9, 1, np.where(N[:, 1:2] > .3, 1.07, .62)); V.append(P); F.append(T + n); n += len(P); C.append(np.repeat((base * c[T[:, 0]])[:, None], 3, 1))
     return [("pave", "SmoothPlastic", np.vstack(V), np.vstack(F), np.clip(np.vstack(C), 0, 1))]
 
@@ -222,7 +222,7 @@ def bordure():
     """Bord de rue : 12 studs de longues pierres, posées le long de x."""
     g = np.random.default_rng(3); c = np.r_[0, np.cumsum(g.uniform(.8, 1.2, 5))]; c = c / c[-1] * 12 - 6; V, F, C = [], [], []
     for a, d in zip(c, c[1:]):
-        z, base, b = g.uniform(.34, .42), np.array([.66, .60, .60]) * g.uniform(.92, 1.08), len(V)
+        z, base, b = g.uniform(.34, .42), np.array([.52, .48, .49]) * g.uniform(.92, 1.08), len(V)
         for y, r in ((0, 0), (z - .1, 0), (z, .1)): V += [(a + .04 + r, y, -.45 + r), (d - .04 - r, y, -.45 + r), (d - .04 - r, y, .45 - r), (a + .04 + r, y, .45 - r)]
         def quad(q, f): F.extend([(q[0], q[1], q[2]), (q[0], q[2], q[3])]); C.extend([[base * x for x in (f[0], f[1], f[2])], [base * x for x in (f[0], f[2], f[3])]])
         for k in (0, 4):

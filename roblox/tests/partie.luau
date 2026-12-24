@@ -103,7 +103,7 @@ end
 local function finir(nom)
 	local d = dernier
 	if nom then
-		F.avancer(0.25); photo(nom .. "-naissance")
+		F.avancer(0.25); photo(nom .. "-face"); F.avancer(0.3); photo(nom .. "-naissance")
 		F.avancer((2.1 + 0.42 * d.biome) * 0.2); photo(nom .. "-vol")
 		F.avancer((2.1 + 0.42 * d.biome) * 0.45); photo(nom .. "-vol2")
 	end
@@ -116,6 +116,21 @@ local function finir(nom)
 	F.avancer(0.3)
 	assert(not trouver("Bandes").Visible and not F.monde:FindFirstChild("Voyage") and trouver("Jeu").Visible, "le voyage ne se ferme pas")
 	assert(h.WalkSpeed == Config.VITESSE and objectif() ~= "", "joueur encore bloqué")
+end
+do -- corps de secours : bras et jambes vont au bout de leur geste, même si Roblox remet les articulations à zéro à chaque image
+	local C = charger("src/client/Corps")
+	local m = I("Model"); local hm = I("Humanoid"); hm.HipHeight = 2; hm.Parent = m
+	local epaule, hanche = I("Motor6D"), I("Motor6D"); epaule.Name, hanche.Name = "RightShoulder", "RightHip"; epaule.Parent, hanche.Parent = m, m
+	m.Parent = F.monde; hm.FloorMaterial = roblox.Enum.Material.Grass; hm.MoveDirection = V3.new(1, 0, 0)
+	C.remplacer(m)
+	local function maximum(j)
+		local r = 0
+		for _ = 1, 90 do epaule.Transform, hanche.Transform = CF.new(), CF.new(); F.avancer(1 / 60); r = math.max(r, math.abs((j.Transform:ToEulerAnglesXYZ()))) end
+		return math.deg(r)
+	end
+	local a = maximum(hanche); assert(a > 36 and a < 46, "jambe " .. a)
+	hm.FloorMaterial = roblox.Enum.Material.Air; a = maximum(epaule); assert(a > 130, "bras levés " .. a)
+	m.Parent = nil; F.avancer(0.1)
 end
 if require("@lune/process").args[1] == "visee" then -- images de la lunette, d'un coup et du corps de secours (environ 15 s) : lune run tests/partie visee
 	UIS.InputBegan:Fire(clic, false)
