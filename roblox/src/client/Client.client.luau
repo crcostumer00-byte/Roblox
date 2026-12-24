@@ -16,9 +16,10 @@ local carte = workspace:WaitForChild("Carte")
 while not carte:GetAttribute("Prete") do -- le serveur pose le village
 	carte:GetAttributeChangedSignal("Prete"):Wait()
 end
-require(script.Parent.Chargement)() -- avant les autres modules : ils se servent des modèles
+local finirChargement = require(script.Parent.Chargement)() -- avant les autres modules : ils se servent des modèles
 
 local Boutique = require(script.Parent.Boutique)
+local Corps = require(script.Parent.Corps)
 local Decor = require(script.Parent.Decor)
 local Effets = require(script.Parent.Effets)
 local Enclos = require(script.Parent.Enclos)
@@ -130,6 +131,8 @@ local function changer(nouvel: string)
 	etat = nouvel
 	Interface.etat(if nouvel == "frappe" or nouvel == "voyage" then "cinema" else nouvel)
 	ProximityPromptService.Enabled = nouvel == "libre"
+	Effets.sombre(nouvel == "visee")
+	Enclos.retenir(nouvel == "frappe" or nouvel == "voyage") -- la créature gagnée reste une surprise jusqu'à l'œuf
 	consigne()
 	if nouvel == "libre" then
 		MesQuetes.annoncer()
@@ -152,9 +155,9 @@ local function elan(): number
 end
 
 -- Portée du coup pour une précision donnée, avec tous les bonus (même calcul que le serveur).
-local function porteePour(precision: number): number
+local function porteePour(precision: number, e: number?): number
 	local bonus = Objets.bonus(moi:GetAttribute("Attaques"), moi:GetAttribute("Gant"))
-	return Economie.portee(moi:GetAttribute("Portee") or Config.PORTEE_DEPART, precision, elan(), bonus * Economie.bonusIndex(moi:GetAttribute("Index")))
+	return Economie.portee(moi:GetAttribute("Portee") or Config.PORTEE_DEPART, precision, e or elan(), bonus * Economie.bonusIndex(moi:GetAttribute("Index")))
 end
 
 local function viser(touche: InputObject?)
@@ -637,6 +640,7 @@ retrouvailles()
 Palmares.construire()
 Interface.chezSoi(false)
 Gants.demarrer()
+Corps.demarrer()
 if Maillages.erreur then
 	warn("Modèles sculptés :", Maillages.erreur)
 	if RunService:IsStudio() then
@@ -654,5 +658,6 @@ while not maBase() do -- le serveur donne un torii à chaque joueur
 end
 Monde.construire(maBase() :: CFrame)
 Ville.construire(maBase() :: CFrame, Monde.surCiel)
+finirChargement()
 Geants.demarrer()
 Decor.demarrer()

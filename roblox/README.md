@@ -26,7 +26,8 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
 - `client/Geants` : le dragon, l'oni et la tortue-île, décor animé par le code. Morceaux dans `outils/sculpture/monstres.py` (`python3 modeles.py geant-`).
 - `modeles/scripts_abris/` : abris des créatures (étable, portail, murets, socles), allégés par `ville.py`. `python3 outils/plan.py` réécrit les objets de `src/partage/Plan.luau` d'après `modeles/plan.py`.
 - `outils/sculpture/cubes.py` : style du jeu, « faces plates, cubique mais réaliste ». Toutes les sculptures y passent : boîtes aux arêtes vives (`cubiser`, `batir`), petits cubes (`cailler`), dessins à la main (`caisses`, par exemple `lion`, `chat`, `lanterne_rue` dans `ville.py`).
-- `lune run tests/partie visee` : images de la lunette de visée seulement (environ 10 s).
+- `client/Corps` : corps en blocs et marche de secours, seulement si Roblox refuse les modèles 3D de l'avatar (erreur 403).
+- `lune run tests/partie visee` : images de la lunette, d'un coup et du corps de secours (environ 15 s).
 - `lune run tests/vues` : images rapides du village, des abris et des géants (environ 5 s).
 - `client/EffetsGants` : arc-en-ciel, ronde, particules, lumière et traînée des 25 gants (`effets` dans `Objets`). Pour un gant neuf : une ligne dans `Objets.gants`, un dessin dans `outils/sculpture/gants.py`.
 - Jeu publié : activer « Allow Mesh / Image APIs ».

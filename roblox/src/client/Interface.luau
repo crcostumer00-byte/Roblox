@@ -352,6 +352,7 @@ function Interface.echelle(): number
 end
 
 ---------------------------------------------------------------- fenêtres
+local etat = "libre" -- libre | visee | entrainement | cinema
 local fenetres: { [string]: any } = {}
 
 -- Fenêtre centrée : fond sombre, en-tête coloré, croix rouge. Une seule ouverte à la fois.
@@ -370,6 +371,17 @@ function Interface.fenetre(nom: string, titre: string, couleur: Color3, largeur:
 	return fenetres[nom]
 end
 
+-- Le chat de Roblox passe par-dessus tout : on le cache pendant la visée, le voyage et dans les fenêtres.
+local chatVisible = true
+local function majChat()
+	local voulu = etat == "libre" and Interface.ouverte() == nil
+	if voulu ~= chatVisible then
+		chatVisible = voulu
+		pcall(function()
+			game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Chat, voulu)
+		end)
+	end
+end
 function Interface.ouvrir(nom: string?)
 	for n, f in fenetres do
 		f.cadre.Visible = n == nom and not f.cadre.Visible
@@ -377,6 +389,7 @@ function Interface.ouvrir(nom: string?)
 			f.maj()
 		end
 	end
+	majChat()
 end
 function Interface.ouverte(): string?
 	for n, f in fenetres do
@@ -530,7 +543,6 @@ bPoing.InputBegan:Connect(function(i)
 end)
 
 ---------------------------------------------------------------- états de l'écran
-local etat = "libre"
 local chezSoi = false
 local function appliquer()
 	jeu.Visible = etat == "libre"
@@ -548,6 +560,7 @@ function Interface.etat(nom: string)
 	if nom ~= "libre" then
 		Interface.ouvrir(nil)
 	end
+	majChat()
 	appliquer()
 end
 function Interface.chezSoi(oui: boolean)

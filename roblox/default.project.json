@@ -80,7 +80,7 @@
           0.6,
           0.64
         ],
-        "Brightness": 2.5,
+        "Brightness": 2.25,
         "ColorShift_Top": [
           0.36,
           0.27,
@@ -97,7 +97,7 @@
         "ShadowSoftness": 0.15,
         "EnvironmentDiffuseScale": 0.25,
         "EnvironmentSpecularScale": 0.2,
-        "ExposureCompensation": 0.05,
+        "ExposureCompensation": 0.0,
         "LightingStyle": "Realistic"
       },
       "Couleurs": {
@@ -116,7 +116,7 @@
       "Halo": {
         "$className": "BloomEffect",
         "$properties": {
-          "Intensity": 0.3,
+          "Intensity": 0.18,
           "Size": 24,
           "Threshold": 1.8
         }

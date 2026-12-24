@@ -85,14 +85,6 @@ local function croix(ecart)
 		F.avancer(1 / 60)
 	end
 end
-if require("@lune/process").args[1] == "visee" then -- images de la lunette seulement (environ 10 s) : lune run tests/partie visee
-	UIS.InputBegan:Fire(clic, false)
-	F.avancer(1)
-	moi:SetAttribute("Portee", 3e6)
-	for nom, e in { ["l_loin"] = 0.16, ["l_bien"] = 0.075, ["l_parfait"] = 0 } do croix(e); photo(nom) end
-	ecrirePhotos()
-	require("@lune/process").exit(0)
-end
 local function tirer(ecart, nom)
 	dernier = nil
 	UIS.InputBegan:Fire(clic, false)
@@ -124,6 +116,24 @@ local function finir(nom)
 	F.avancer(0.3)
 	assert(not trouver("Bandes").Visible and not F.monde:FindFirstChild("Voyage") and trouver("Jeu").Visible, "le voyage ne se ferme pas")
 	assert(h.WalkSpeed == Config.VITESSE and objectif() ~= "", "joueur encore bloqué")
+end
+if require("@lune/process").args[1] == "visee" then -- images de la lunette, d'un coup et du corps de secours (environ 15 s) : lune run tests/partie visee
+	UIS.InputBegan:Fire(clic, false)
+	F.avancer(1)
+	croix(0.075); photo("l_debut")
+	touche("S"); UIS.InputEnded:Fire(clic, false); moi:SetAttribute("Portee", 3e6); F.avancer(0.3)
+	UIS.InputBegan:Fire(clic, false); F.avancer(1)
+	for nom, e in { ["l_loin"] = 0.16, ["l_bien"] = 0.075, ["l_parfait"] = 0 } do croix(e); photo(nom) end
+	touche("S"); UIS.InputEnded:Fire(clic, false); F.avancer(0.3)
+	charger("src/client/Corps").habiller(corps)
+	for _, m in corps:GetChildren() do if m:IsA("BasePart") then m.Transparency = 1; m.Color = roblox.Color3.fromRGB(234, 184, 146) end end -- comme un modèle refusé
+	charger("src/client/Corps").habiller(corps)
+	local ici = corps.HumanoidRootPart.CFrame
+	F.env.CAMERA.CFrame = CF.lookAt((ici * CF.new(3.4, 1.4, -5.4)).Position, (ici * CF.new(0, -0.3, 0)).Position); photo("corps")
+	F.env.CAMERA.CFrame = CF.lookAt((ici * CF.new(-4, 3, 8)).Position, (ici * CF.new(0, 0, 0)).Position); photo("corps_dos")
+	tirer(0, "tir"); finir("tir")
+	ecrirePhotos()
+	require("@lune/process").exit(0)
 end
 do
 	F.env.CAMERA.CFrame = CF.lookAt((base * CF.new(5, 11, 36)).Position, (base * CF.new(0, 4, 0)).Position); photo("depart")

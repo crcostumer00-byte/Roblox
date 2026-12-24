@@ -166,6 +166,24 @@ RunService:BindToRenderStep("CameraManga", Enum.RenderPriority.Camera.Value + 1,
 	end
 end)
 
+---------------------------------------------------------------- lumière dans la lunette
+-- Verre teinté : moins d'exposition et presque pas de halo, pour que la cible et la rue restent lisibles.
+local exposition, halo = nil, nil
+function Effets.sombre(oui: boolean)
+	local h = Lighting:FindFirstChild("Halo") :: BloomEffect?
+	if oui == (exposition ~= nil) or not Lighting:IsA("Lighting") then
+		return
+	elseif oui then
+		exposition, halo = Lighting.ExposureCompensation, h and h.Intensity
+		Lighting.ExposureCompensation = exposition - 0.45
+	else
+		Lighting.ExposureCompensation, exposition = exposition, nil
+	end
+	if h and halo then
+		h.Intensity = if oui then halo * 0.2 else halo
+	end
+end
+
 ---------------------------------------------------------------- image d'impact (noir et blanc)
 local correction = Instance.new("ColorCorrectionEffect")
 correction.Name = "Impact"
@@ -228,22 +246,22 @@ function Effets.eclatPoing(main: BasePart, duree: number)
 	task.delay(duree, b.Destroy, b)
 end
 
----------------------------------------------------------------- poussière dessinée (boules blanches cernées de noir)
+---------------------------------------------------------------- poussière dessinée (cubes clairs cernés de noir)
 function Effets.nuages(position: Vector3, direction: Vector3, n: number, couleur: Color3, taille: number)
 	local m = Instance.new("Model")
 	for _ = 1, n do
 		local p = Instance.new("Part")
-		p.Shape = Enum.PartType.Ball
 		p.Material = Enum.Material.SmoothPlastic
 		p.Color = couleur
 		p.CastShadow = false
 		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
 		p.Size = Vector3.one * 0.4
-		p.Position = position
+		local tour = CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
+		p.CFrame = CFrame.new(position) * tour
 		p.Parent = m
 		local ecart = Vector3.new(math.random() - 0.5, math.random() * 0.5, math.random() - 0.5) * 9 * taille + direction * (0.4 + math.random())
 		local duree = 0.45 + math.random() * 0.35
-		TweenService:Create(p, TweenInfo.new(duree, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = position + ecart, Size = Vector3.one * (1.2 + math.random() * 2) * taille }):Play()
+		TweenService:Create(p, TweenInfo.new(duree, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { CFrame = CFrame.new(position + ecart) * tour * CFrame.Angles(1, 0.6, 0), Size = Vector3.one * (1 + math.random() * 1.7) * taille }):Play()
 		task.delay(duree * 0.75, function()
 			TweenService:Create(p, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Size = Vector3.one * 0.05 }):Play()
 		end)
@@ -315,10 +333,6 @@ function Effets.particules(nom: string, nombre: number, repere: CFrame, couleur:
 	for _ = 1, math.min(nombre, MAX_ECLATS - #eclats) do
 		local teinte = (genre.couleur or couleur):Lerp(if math.random() < 0.5 then C.papier else C.encre, math.random() * 0.28)
 		local p = bloc(genre.taille * (0.7 + math.random() * 0.7), repere, teinte, genre.brille)
-		if genre.boule then
-			p.Shape = Enum.PartType.Ball
-			p.Size = Vector3.one * p.Size.X
-		end
 		table.insert(eclats, {
 			p = p, genre = genre, repere = repere, v = Particules.gerbe(genre, math.random), taille = p.Size,
 			debut = os.clock(), duree = genre.duree * (0.7 + math.random() * 0.5), tour = Vector3.new(math.random(), math.random(), math.random()) * 18,

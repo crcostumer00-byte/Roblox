@@ -1,5 +1,6 @@
 -- La lunette de sniper : corps en métal, réticule gradué qui suit le curseur, cible holographique qui se déplace.
--- L'éventail de gauche montre en direct jusqu'où l'onde irait (une couleur par biome), celui de droite la précision.
+-- L'éventail de gauche montre en direct jusqu'où l'onde irait : du coup raté (en bas) au coup parfait (en haut),
+-- avec la couleur du biome atteint. Celui de droite montre la précision.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -16,7 +17,6 @@ local px, part = UDim2.fromOffset, UDim2.fromScale
 
 local RAYON = 0.42 -- rayon de la lentille, en part de la hauteur d'écran
 local RANGEES = 72
-local NB = #Biomes.liste
 local TAU = 2 * math.pi
 local V2, rgb = Vector2.new, Color3.fromRGB
 local CENTRE = V2(0.5, 0.5)
@@ -115,7 +115,7 @@ local reperes = {} -- quatre pointes qui se referment sur le centre quand on vis
 for i = 0, 3 do
 	reperes[i + 1] = { a = i * TAU / 4, f = cadre({ AnchorPoint = CENTRE, Size = part(0.085, 0.022), Rotation = i * 90, BackgroundColor3 = BLANC, ZIndex = 4 }, cible, 0.3, 1.5) }
 end
-local verdict = texte({ Name = "Verdict", AnchorPoint = V2(0.5, 0), Position = part(0.5, 0.79), Size = part(0.4, 0.07), Text = "", ZIndex = 5 }, zone, 2.5)
+local verdict = texte({ Name = "Verdict", AnchorPoint = V2(0.5, 0), Position = part(0.5, 0.13), Size = part(0.4, 0.075), Text = "", ZIndex = 5 }, zone, 2.5)
 
 ---------------------------------------------------------------- le réticule : traits fins d'un bord à l'autre, épais près du bord, graduations
 local croix = creer("Frame", { Name = "Croix", BackgroundTransparency = 1, Size = part(1, 1), ZIndex = 3 }, zone)
@@ -152,7 +152,7 @@ for i = 0, 3 do
 end
 
 ---------------------------------------------------------------- les éventails : portée à gauche (une couleur par biome), précision à droite
-local PAR_BIOME = 4
+local PORTEES = 32
 local eventails = creer("Frame", { Name = "Eventails", BackgroundTransparency = 1, Size = part(1, 1), ZIndex = 6 }, zone)
 local ETEINT = rgb(54, 56, 72)
 local function eventail(n: number, cote: number, ouverture: number, couleur: (number) -> Color3, groupe: number)
@@ -175,9 +175,9 @@ local function vive(c: Color3): Color3
 	return Color3.fromHSV(t, math.min(1, s * 1.2), math.max(v, 0.88))
 end
 local OUVERTURE = 1.5
-local portees = eventail(NB * PAR_BIOME, -1, OUVERTURE, function(i)
-	return vive(Biomes.liste[(i - 1) // PAR_BIOME + 1].sol)
-end, PAR_BIOME)
+local portees = eventail(PORTEES, -1, OUVERTURE, function() -- les couleurs dépendent du joueur : voir Visee.ouvrir
+	return K.vert
+end, 4)
 local function niveauDe(p: number): (string, Color3)
 	if p >= Config.PARFAIT then
 		return "PARFAIT", K.jaune
@@ -218,7 +218,8 @@ local tPrecision = texte({ Position = px(0, 0), Size = px(120, 40), Text = "", T
 texte({ Position = px(2, 41), Size = px(110, 15), Text = "PRÉCISION", TextColor3 = K.gris, TextXAlignment = Enum.TextXAlignment.Left }, lecture, 2)
 
 local consigne = texte({ Name = "Consigne", AnchorPoint = CENTRE, Position = part(0.5, 0.9), Size = part(0.46, 0.036), Text = "", ZIndex = 5 }, zone, 2)
-texte({ Name = "Zoom", AnchorPoint = CENTRE, Position = part(0.5, 0.075), Size = part(0.12, 0.03), Text = "x 12", TextColor3 = VERRE, ZIndex = 5 }, zone, 1.5)
+local fZoom = cadre({ Name = "Zoom", AnchorPoint = CENTRE, Position = part(0.5, 0.075), Size = part(0.11, 0.042), BackgroundColor3 = rgb(16, 16, 22), BackgroundTransparency = 0.25, ZIndex = 5 }, zone, 0.3, 1)
+texte({ AnchorPoint = CENTRE, Position = part(0.5, 0.5), Size = part(0.8, 0.74), Text = "x 12", TextColor3 = VERRE, ZIndex = 5 }, fZoom, 0)
 
 local annuler = creer("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -22, 1, -20), Size = px(180, 44), ZIndex = 8 }, ecran)
 Interface.redimensionnable(annuler)
@@ -238,25 +239,29 @@ local dernierDoigt = Vector2.zero
 local baton = Vector2.zero
 local graine = 0
 local base = CFrame.identity
-local calculer: ((number) -> number)? = nil
+local calculer: ((number, number?) -> number)? = nil
+local mini, maxi = 1, 2 -- portée d'un coup raté et d'un coup parfait, bras armé
 
 local function dessiner()
 	local taille = ecran.AbsoluteSize
-	h = taille.Y
+	-- sur un écran étroit, tout rapetisse pour garder les deux éventails visibles
+	local place = (taille.X / 2 - 130 * Interface.echelle()) / (1.42 * RAYON)
+	h = math.min(taille.Y, math.max(place, taille.X * 0.95))
 	local r = RAYON * h
+	local bord = r * 1.05 -- le noir commence sous le tube : ses marches ne se voient pas
 	zone.Size = px(2 * r, 2 * r)
 	for _, x in traits do
 		x.t.Thickness = math.max(1, x.e * r)
 	end
 	for i, b in bandes do
-		local y0, y1 = math.floor((i - 1) * h / RANGEES), math.floor(i * h / RANGEES)
-		local y = (y0 + y1) / 2 - h / 2
-		local demi = if math.abs(y) < r then math.sqrt(r * r - y * y) else 0
+		local y0, y1 = math.floor((i - 1) * taille.Y / RANGEES), math.floor(i * taille.Y / RANGEES)
+		local y = (y0 + y1) / 2 - taille.Y / 2
+		local demi = if math.abs(y) < bord then math.sqrt(bord * bord - y * y) else 0
 		local cote = math.ceil(taille.X / 2 - demi) + 1
 		b[1].Position, b[1].Size = px(0, y0), px(cote, y1 - y0)
 		b[2].Position, b[2].Size = px(taille.X - cote, y0), px(cote, y1 - y0)
 	end
-	lecture.Position = px(math.min(taille.X / 2 + 2 * r * 0.72, taille.X - 120 * Interface.echelle() - 8), h / 2)
+	lecture.Position = px(math.min(taille.X / 2 + 2 * r * 0.72, taille.X - 120 * Interface.echelle() - 8), taille.Y / 2)
 end
 
 -- Chemin de la cible : une boucle qui ne se répète jamais tout à fait.
@@ -348,8 +353,8 @@ local function avancer(dt: number)
 	tPrecision.Text, tPrecision.TextColor3 = `{math.round(p * 100)} %`, couleur
 	if calculer then
 		local portee = calculer(p)
-		local biome, avancee = Biomes.position(portee)
-		local niveau = (biome - 1 + avancee) / NB
+		local biome = Biomes.position(portee)
+		local niveau = math.clamp(math.log(portee / mini) / math.log(maxi / mini), 0.02, 1)
 		allumer(portees, niveau)
 		local c = vive(Biomes.liste[biome].sol)
 		tBiome.Text, tBiome.TextColor3 = Economie.majuscules(Biomes.liste[biome].nom), c:Lerp(BLANC, 0.35)
@@ -361,7 +366,7 @@ local function avancer(dt: number)
 		local gx = ecran.AbsoluteSize.X / 2 - r * math.cos(a)
 		local large = 196 * Interface.echelle()
 		fleche.Visible = gx > large + 14
-		repere.Position = if fleche.Visible then px(gx - 10, h / 2 + r * math.sin(a)) else px(large + 12, h * 0.08 + 20)
+		repere.Position = if fleche.Visible then px(gx - 10, ecran.AbsoluteSize.Y / 2 + r * math.sin(a)) else px(large + 12, ecran.AbsoluteSize.Y * 0.08 + 20)
 	end
 end
 Visee.avancer = avancer
@@ -372,9 +377,15 @@ function Visee.camera(): (CFrame, number)
 end
 
 local suivi: RBXScriptConnection? = nil
--- calcul : précision -> portée du coup, pour la barre de gauche.
-function Visee.ouvrir(repereTorii: CFrame, touche: InputObject?, calcul: (number) -> number)
+-- calcul : (précision, élan) -> portée du coup, pour l'éventail de gauche. Sans élan : celui du moment.
+function Visee.ouvrir(repereTorii: CFrame, touche: InputObject?, calcul: (number, number?) -> number)
 	base, calculer = repereTorii, calcul
+	mini, maxi = calcul(0, 0.5), calcul(1, 1)
+	for i, x in portees do
+		x.c = vive(Biomes.liste[(Biomes.position(mini * (maxi / mini) ^ ((i - 0.5) / PORTEES)))].sol)
+		x.allume = false
+		x.f.BackgroundColor3 = ETEINT
+	end
 	t, graine = 0, math.random() * 6
 	baton = Vector2.zero
 	vise = Vector2.zero

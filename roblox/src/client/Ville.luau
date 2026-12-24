@@ -891,6 +891,14 @@ RunService.Heartbeat:Connect(function()
 end)
 
 ---------------------------------------------------------------- pose
+-- Rend la main au moteur toutes les 40 ms de travail : pas de gel, et le village se pose vite derrière l'écran de chargement.
+local dernierSouffle = os.clock()
+local function souffler()
+	if os.clock() - dernierSouffle > 0.04 then
+		task.wait()
+		dernierSouffle = os.clock()
+	end
+end
 local dossier = Instance.new("Folder")
 dossier.Name = "Ville"
 local compte = 0
@@ -911,7 +919,7 @@ local function objet(nom: string, cf: CFrame, e: number, parent: Instance?)
 	end
 	m.Parent = parent or dossier
 	if compte % 6 == 0 then
-		task.wait() -- pas de gel au chargement
+		souffler()
 	end
 	return m
 end
@@ -1073,7 +1081,7 @@ local function relief(base: CFrame, parent: Instance)
 		m.Name = "Cascade"
 		cascade({ parent = m, origine = CF(c[1], 0.4, c[2]) * A(0, c[3], 0), pieces = {}, e = c[4] }, a, 34, 62)
 		m.Parent = parent
-		task.wait()
+		souffler()
 	end
 	-- rivières qui longent le village
 	local q = { parent = parent, origine = CFrame.identity, pieces = {}, e = 1 }

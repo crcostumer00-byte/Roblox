@@ -88,15 +88,15 @@ local ANNEAUX, SEGMENTS, VIE = 6, 20, 0.55
 local function construireOnde(parent: Instance, couleur: Color3, e: number)
 	local p = { parent = parent, origine = CFrame.identity, pieces = {} }
 	local function lumiere(taille: Vector3, cf: CFrame, c: Color3, opacite: number, forme: string?)
-		local o = Bestiaire.piece(p, taille * e, CF(cf.Position * e) * cf.Rotation, c, forme, true)
+		local o = Bestiaire.piece(p, taille * e, CF(cf.Position * e) * cf.Rotation, c, forme or "bloc", true)
 		o.Transparency, o.CastShadow = 1 - opacite, false
 		return o
 	end
-	local clair = couleur:Lerp(BLANC, 0.55)
+	local clair = couleur:Lerp(BLANC, 0.4)
 	-- le poing : paume, quatre doigts repliés, pouce, avant-bras qui se perd en traînée
 	lumiere(V(6.4, 5.6, 5.4), CF(0, 0, 0.6), couleur, 0.92)
 	for i = 0, 3 do
-		lumiere(V(1.24, 2.5, 2.2), CF(-1.86 + i * 1.24, 0.9, -2.3), if i % 2 == 0 then clair else BLANC, 1)
+		lumiere(V(1.24, 2.5, 2.2), CF(-1.86 + i * 1.24, 0.9, -2.3), if i % 2 == 0 then clair else couleur:Lerp(BLANC, 0.75), 1)
 		lumiere(V(1.16, 2, 1.6), CF(-1.86 + i * 1.24, -0.9, -2.1), clair, 1)
 	end
 	lumiere(V(3.4, 1.3, 1.5), CF(-0.7, -1.7, -2.5) * A(0, 0, 0.25), BLANC, 1)
@@ -104,8 +104,8 @@ local function construireOnde(parent: Instance, couleur: Color3, e: number)
 		lumiere(V(3.6 - i * 0.7, 3.2 - i * 0.6, 4), CF(0, 0, 4 + i * 3.6), couleur, 0.6 - i * 0.13)
 	end
 	local poing = #p.pieces
-	-- le dôme : cercles de plus en plus larges vers l'arrière
-	for k, c in { { 4.6, -4.6, 0.5, BLANC, 0.95 }, { 8, -2.4, 0.75, BLANC, 0.9 }, { 11.2, 1.4, 1, clair, 0.8 }, { 13.6, 6.4, 1.2, couleur, 0.6 } } do
+	-- le dôme : cercles de plus en plus larges vers l'arrière, assez transparents pour laisser voir le poing
+	for k, c in { { 5.4, -4.6, 0.4, clair, 0.6 }, { 8.6, -2.4, 0.6, clair, 0.5 }, { 11.6, 1.4, 0.9, couleur, 0.5 }, { 13.8, 6.4, 1.1, couleur, 0.4 } } do
 		for i = 1, SEGMENTS do
 			local a = i / SEGMENTS * math.pi * 2
 			lumiere(V(c[1] * 2.1 * math.sin(math.pi / SEGMENTS) * (0.86 + i % 3 * 0.12), c[3], c[3] * 2.4), A(0, 0, a) * CF(0, c[1], c[2]) * A(0.7 - k * 0.1, 0, 0), c[4], c[5], "bloc")
@@ -113,7 +113,7 @@ local function construireOnde(parent: Instance, couleur: Color3, e: number)
 	end
 	for i = 1, 18 do -- filets d'air
 		local a, r = i * 2.4, 6 + i % 5 * 2.1
-		lumiere(V(0.2, 0.2, 12 + i % 4 * 6), CF(math.cos(a) * r, math.sin(a) * r, 12), if i % 3 == 0 then couleur else BLANC, 0.65, "bloc")
+		lumiere(V(0.2, 0.2, 12 + i % 4 * 6), CF(math.cos(a) * r, math.sin(a) * r, 12), if i % 3 == 0 then couleur else clair, 0.45, "bloc")
 	end
 	local places, cadres = {}, {}
 	for i, o in p.pieces do
@@ -124,7 +124,7 @@ local function construireOnde(parent: Instance, couleur: Color3, e: number)
 	for k = 1, ANNEAUX do
 		local q = { parent = parent, origine = CFrame.identity, pieces = {} }
 		for i = 1, SEGMENTS do
-			local o = Bestiaire.piece(q, V(1, 1, 1), CF(0, -50, 0), if k % 2 == 0 then BLANC else couleur, "bloc", true)
+			local o = Bestiaire.piece(q, V(1, 1, 1), CF(0, -50, 0), if k % 2 == 0 then clair else couleur, "bloc", true)
 			o.CastShadow, o.Transparency = false, 1
 		end
 		traces[k] = { pieces = q.pieces, ne = -9, cf = CFrame.identity, cadres = {} }
@@ -152,7 +152,7 @@ local function construireOnde(parent: Instance, couleur: Color3, e: number)
 			local r = (6 + 19 * (1 - (1 - age) ^ 2)) * e
 			local taille = V(2.1 * r * math.sin(math.pi / SEGMENTS), 1.5 * e * (1 - age) + 0.05, 0.3)
 			for i, o in a.pieces do
-				o.Size, o.Transparency = taille, 0.15 + 0.85 * age
+				o.Size, o.Transparency = taille, 0.45 + 0.55 * age
 				a.cadres[i] = a.cf * A(0, 0, i / SEGMENTS * math.pi * 2) * CF(0, r, 0)
 			end
 			workspace:BulkMoveTo(a.pieces, a.cadres, Enum.BulkMoveMode.FireCFrameChanged)
@@ -197,12 +197,18 @@ end
 local function construireOeuf(parent: Instance, b)
 	local p = { parent = parent, origine = CFrame.identity, pieces = {} }
 	local clair = b.plante2:Lerp(BLANC, 0.45)
-	Bestiaire.piece(p, V(3.2, 4.2, 3.2), CF(0, 2.1, 0), clair)
-	Bestiaire.piece(p, V(3.32, 0.7, 3.32), CF(0, 1.7, 0), b.plante)
-	for i = 0, 5 do
-		local a = i * 1.047
-		Bestiaire.piece(p, V(0.8, 0.8, 0.3), A(0, a, 0) * CF(0, 2.8 + i % 2 * 0.35, 1.34 - i % 2 * 0.14) * A(-0.35, 0, 0), b.plante)
-		Bestiaire.piece(p, V(0.6, 0.6, 0.3), A(0, a + 0.5, 0) * CF(0, 0.85, 1.22) * A(0.4, 0, 0), b.plante)
+	-- étages de blocs : un œuf en cubes, avec une bande et des taches de la couleur du biome
+	for i, l in { 1.7, 2.5, 3.0, 3.2, 3.1, 2.7, 2.0, 1.1 } do
+		local y = (i - 0.5) * 0.54
+		local c = if i == 4 then b.plante else clair:Lerp(BLANC, i * 0.05)
+		Bestiaire.piece(p, V(l, 0.54, l * 0.72), CF(0, y, 0), c, "bloc") -- deux blocs croisés : les coins sont coupés
+		Bestiaire.piece(p, V(l * 0.72, 0.54, l), CF(0, y, 0), c, "bloc")
+	end
+	for i = 0, 3 do
+		local face = A(0, i * math.pi / 2, 0)
+		Bestiaire.piece(p, V(0.55, 0.55, 0.12), face * CF(-0.45, 2.95, 1.36), b.plante, "bloc")
+		Bestiaire.piece(p, V(0.4, 0.4, 0.12), face * CF(0.5, 3.2, 1.2), b.plante, "bloc")
+		Bestiaire.piece(p, V(0.5, 0.5, 0.12), face * CF(0.42, 1.0, 1.28), b.plante, "bloc")
 	end
 	local places, tailles = {}, {}
 	for i, o in p.pieces do
@@ -401,7 +407,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 				scene:ClearAllChildren()
 				Monde.passage(nil)
 				Effets.etoile(cf.Position, base.LookVector * -1, 0.1, couleur)
-				Effets.nuages((arrivee * CF(0, 1, 0)).Position, Vector3.zero, 12, biome.sol, 1.6)
+				Effets.nuages((arrivee * CF(0, 1, 0)).Position, Vector3.zero, 12, biome.sol, 1)
 				Effets.secouer(1)
 				Sons.jouer("explosion", 1.2, 0.6)
 				poserOeuf = construireOeuf(scene, biome)

@@ -40,7 +40,7 @@ local MANNEQUINS = {
 	{ rgb(112, 84, 226), rgb(255, 240, 130), true },
 }
 
-type Parcelle = { nom: string, base: CFrame, dossier: Folder, proprio: Player?, betes: { any }, cleBetes: string, mannequin: any, niveau: number, panneaux: any, liens: { RBXScriptConnection } }
+type Parcelle = { nom: string, base: CFrame, dossier: Folder, proprio: Player?, betes: { any }, cleBetes: string, mannequin: any, niveau: number, retenu: boolean, panneaux: any, liens: { RBXScriptConnection } }
 local parcelles: { [string]: Parcelle } = {}
 
 ---------------------------------------------------------------- mannequin
@@ -136,7 +136,7 @@ end
 
 local function majBetes(p: Parcelle)
 	local texteEnclos = p.proprio and p.proprio:GetAttribute("Enclos") or ""
-	if texteEnclos == p.cleBetes then
+	if texteEnclos == p.cleBetes or p.retenu then
 		return
 	end
 	p.cleBetes = texteEnclos
@@ -253,13 +253,24 @@ local function proprietaire(p: Parcelle, id: number)
 end
 
 function Enclos.creer(emplacement: Instance, base: CFrame)
-	local p: Parcelle = { nom = emplacement.Name, base = base, dossier = creer("Folder", { Name = "Enclos" }, workspace), proprio = nil, betes = {}, cleBetes = "", mannequin = nil, niveau = 0, panneaux = nil, liens = {} }
+	local p: Parcelle = { nom = emplacement.Name, base = base, dossier = creer("Folder", { Name = "Enclos" }, workspace), proprio = nil, betes = {}, cleBetes = "", mannequin = nil, niveau = 0, retenu = false, panneaux = nil, liens = {} }
 	parcelles[p.nom] = p
 	proprietaire(p, emplacement:GetAttribute("Proprio") or 0)
 	emplacement:GetAttributeChangedSignal("Proprio"):Connect(function()
 		proprietaire(p, emplacement:GetAttribute("Proprio") or 0)
 	end)
 	abri(p)
+end
+
+-- Pendant le coup et le voyage, mon enclos garde le secret : la créature gagnée n'y arrive qu'après l'œuf.
+function Enclos.retenir(oui: boolean)
+	local p = parcelles[moi:GetAttribute("Emplacement") or ""]
+	if p and p.retenu ~= oui then
+		p.retenu = oui
+		if not oui then
+			majBetes(p)
+		end
+	end
 end
 
 function Enclos.maj()

@@ -113,6 +113,13 @@ function Poing.arreter(personnage: Model)
 	end
 end
 
+-- Les articulations R15 d'un personnage, par nom.
+Poing.articulations = trouverArticulations
+
+function Poing.actif(personnage: Model): boolean
+	return lectures[personnage] ~= nil
+end
+
 -- Où en est l'attaque, en secondes (nil quand elle est finie). La caméra suit cette horloge.
 function Poing.temps(personnage: Model): number?
 	local l = lectures[personnage]
