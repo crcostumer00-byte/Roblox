@@ -1,6 +1,19 @@
 """Écriture d'un modèle pour le jeu (lu par src/client/Maillages.luau) et pour les rendus."""
 import base64, struct, numpy as np
 
+def reunir(pieces, yeux=False):
+    """Réunit les pièces de même nom et de même matière : fabriquer une pièce coûte cher au jeu, sa taille non.
+    Plusieurs couleurs : elles vont toutes sur les sommets et la pièce est blanche. La lumière (Neon) reste par couleur."""
+    g = {}
+    for nom, mat, c, v, t, s in pieces:
+        if yeux and mat == "Neon" and min(c) > .85: mat = "SmoothPlastic"  # reflet des yeux
+        g.setdefault((nom, mat, tuple(c) if mat == "Neon" else 0), []).append((np.array(c), v, t, s))
+    r = []
+    for (nom, mat, _), l in g.items():
+        seul = len(l) == 1; n = np.cumsum([0] + [len(x[1]) for x in l])
+        r.append((nom, mat, l[0][0] if seul else np.ones(3), np.vstack([x[1] for x in l]), np.vstack([x[2] + k for x, k in zip(l, n)]), np.vstack([x[3] if seul else x[3] * x[0] for x in l])))
+    return r
+
 def ecrire(chemin, pieces):
     b = [struct.pack("<H", len(pieces))]
     mot = lambda x: struct.pack("<B", len(x.encode())) + x.encode()

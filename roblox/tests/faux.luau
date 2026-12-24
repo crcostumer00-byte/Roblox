@@ -174,8 +174,12 @@ F.services = {
 		end }
 	end },
 	AssetService = {
-		CreateEditableMesh = function()
+		ouverts = 0, -- comme Roblox : 8 maillages modifiables à la fois, pas plus
+		CreateEditableMesh = function(s)
+			if F.maillagesRefuses or s.ouverts >= 8 then return nil end
+			s.ouverts += 1
 			local m = { v = {}, c = {}, t = {}, tc = {} }
+			function m:Destroy() assert(not m.mort, "détruit deux fois") m.mort = true s.ouverts -= 1 end
 			function m:AddVertex(v) assert(#m.v < 60000, "trop de sommets") table.insert(m.v, v) return #m.v end
 			function m:AddColor(c, a) assert(a == 1) table.insert(m.c, c) return #m.c end
 			function m:AddTriangle(a, b, c)
@@ -187,9 +191,19 @@ F.services = {
 			function m:SetFaceColors(f, l) assert(m.t[f] and #l == 3 and m.c[l[1]] and m.c[l[2]] and m.c[l[3]], "couleurs fausses") m.tc[f] = l end
 			return m
 		end,
+		CreateDataModelContentAsync = function(_, contenu)
+			if F.sansFiger then error("méthode absente") end
+			assert(not contenu.objet.mort)
+			return roblox.Enum.CreateContentResult.Success, { objet = contenu.objet, fige = true }
+		end,
+		CreateEditableMeshAsync = function(_, contenu, options)
+			assert(options.FixedSize and not contenu.objet.mort)
+			return { copie = contenu.objet }
+		end,
 		CreateMeshPartAsync = function(_, contenu)
-			if F.maillagesRefuses then error("interdit") end
-			table.insert(F.maillages, contenu.objet)
+			local o = contenu.objet.copie or contenu.objet
+			assert(contenu.fige or contenu.objet.copie, "maillage modifiable gardé en mémoire")
+			table.insert(F.maillages, o)
 			local p = roblox.Instance.new("MeshPart")
 			p:SetAttribute("Maillage", #F.maillages)
 			return p

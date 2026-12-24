@@ -672,21 +672,37 @@ local FICHES: { [string]: { any } } = {
 }
 
 ---------------------------------------------------------------- teintes spéciales
-local function teinter(pieces: { BasePart }, origine: CFrame, teinte: number)
-	local t = Creatures.teintes[teinte]
-	if not t.couleur then
+-- Nouvelle couleur d'un point de la créature, ou nil s'il garde la sienne.
+local function teinte(numero: number, couleur: Color3, place: Vector3): Color3?
+	local _, _, clair = couleur:ToHSV()
+	if clair < 0.16 then
+		return nil -- les yeux restent noirs
+	elseif numero == 4 then
+		return Color3.fromHSV((place.Y * 0.13 + place.Z * 0.09 + 5) % 1, 0.62, 1)
+	end
+	return Creatures.teintes[numero].couleur:Lerp(Color3.new(0, 0, 0), (1 - clair) * 0.55):Lerp(BLANC, math.max(0, clair - 0.9) * 2)
+end
+
+local function teinter(pieces: { BasePart }, origine: CFrame, numero: number, modele: string?)
+	if not Creatures.teintes[numero].couleur then
 		return
 	end
+	if modele then -- sculpture : les couleurs sont sur les sommets
+		Maillages.repeindre(modele, tostring(numero), pieces, function(couleur, place)
+			local c = teinte(numero, couleur, place)
+			if c and numero == 4 then -- garde les ombres peintes
+				local _, _, clair = couleur:ToHSV()
+				return Color3.new(0, 0, 0):Lerp(c, 0.45 + 0.55 * clair)
+			end
+			return c
+		end)
+	end
 	for _, o in pieces do
-		local _, _, clair = o.Color:ToHSV()
-		if clair < 0.16 then
-			continue -- les yeux restent noirs
+		local c = if modele and o.Material ~= NEON then nil else teinte(numero, o.Color, origine:PointToObjectSpace(o.CFrame.Position))
+		if c then
+			o.Color = c
 		end
-		if teinte == 4 then
-			local l = origine:PointToObjectSpace(o.CFrame.Position)
-			o.Color = Color3.fromHSV((l.Y * 0.13 + l.Z * 0.09 + 5) % 1, 0.62, 1)
-		else
-			o.Color = t.couleur:Lerp(Color3.new(0, 0, 0), (1 - clair) * 0.55):Lerp(BLANC, math.max(0, clair - 0.9) * 2)
+		if numero ~= 4 then
 			o.Reflectance = 0.12
 		end
 	end
@@ -700,10 +716,7 @@ function Bestiaire.construire(c: Creatures.Creature, cf: CFrame, parent: Instanc
 	if not sculptee then
 		FAMILLES[d[1]](p, d)
 	end
-	teinter(p.pieces, cf, c.teinte)
-	if sculptee and c.teinte == 4 then
-		Maillages.arcEnCiel(c.id, p.pieces)
-	end
+	teinter(p.pieces, cf, c.teinte, if sculptee then c.id else nil)
 	local e = Creatures.tailles[c.taille].echelle
 	local places = {}
 	for i, o in p.pieces do

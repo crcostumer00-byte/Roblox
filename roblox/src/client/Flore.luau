@@ -184,8 +184,14 @@ end
 
 -- Plante du biome b : une des variantes sculptées, ou le dessin simple.
 function Flore.planter(p: Pinceau, cf: CFrame, e: number, b, a: () -> number)
-	local v = math.min(math.floor(a() * Flore.VARIANTES), Flore.VARIANTES - 1) + 1
-	if not Maillages.poser(p, `{b.decor}-{v}`, cf, V(e, e, e)) then
+	local choix = {}
+	for v = 1, Flore.VARIANTES do -- seuls les dessins différents sont sculptés
+		if Maillages.modele(`{b.decor}-{v}`) then
+			table.insert(choix, `{b.decor}-{v}`)
+		end
+	end
+	local v = math.min(math.floor(a() * #choix), #choix - 1) + 1
+	if #choix == 0 or not Maillages.poser(p, choix[v], cf, V(e, e, e)) then
 		Flore.dessiner(p, cf, e, b, a)
 	end
 end

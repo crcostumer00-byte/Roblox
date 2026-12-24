@@ -20,6 +20,7 @@ for _, c in Bio.creatures do
 	B.construire({ id = c.id, taille = 1, teinte = 1 }, CF.new(), m)
 	r[c.id] = { genre = "creature", pieces = relever(m) }
 end
+local vus = {}
 for n, b in Bio.liste do
 	for v = 1, Flore.VARIANTES do
 		local g, premier = v * 97 + n * 31, true
@@ -30,7 +31,12 @@ for n, b in Bio.liste do
 		end
 		local m = I("Folder")
 		Flore.dessiner({ parent = m, origine = CF.new(), pieces = {} }, CF.new(), 1, b, a)
-		r[`{b.decor}-{v}`] = { genre = "plante", pieces = relever(m) }
+		local p = relever(m)
+		local cle = serde.encode("json", p)
+		if not vus[cle] then -- un dessin identique ne se sculpte qu'une fois
+			vus[cle] = true
+			r[`{b.decor}-{v}`] = { genre = "plante", pieces = p }
+		end
 	end
 end
 for _, g in Obj.gants do

@@ -34,7 +34,7 @@ def faire(nom):
     try:
         import numpy as np, falaises, gants
         from sculpter import sculpter
-        from format import ecrire
+        from format import ecrire, reunir
         d = time.time()
         a_part = falaises.LISTE | gants.LISTE
         if nom in a_part: r = a_part[nom]()
@@ -43,6 +43,7 @@ def faire(nom):
             f = formes(nom); b = None
             if g == "plante": f, b = feuiller(nom, f)
             r = sculpter(f, bruit=b, **{"creature": dict(budget=2600), "plante": dict(budget=2400 if b else 1400, portee=3)}[g])
+        r = reunir(r, nom[0].isdigit())
         n = ecrire(f"{SRC}/{nom}.txt", r)
         np.savez_compressed(f"{ICI}/sortie/{nom}.npz", n=len(r), **{f"{k}_{i}": x for i, p in enumerate(r) for k, x in zip(("nom", "mat", "c", "v", "t", "s"), p)})
         return nom, len(r), *n, round(time.time() - d, 1)

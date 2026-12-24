@@ -1,5 +1,6 @@
 -- Les modèles sculptés dans Blender (outils/sculpture). Leurs données sont dans ReplicatedStorage.Modeles et le jeu
 -- fabrique lui-même les maillages (EditableMesh) : rien à importer sur le compte, donc aucun droit d'accès à régler.
+-- Roblox ne laisse que quelques EditableMesh ouverts à la fois (8 mesurés) : chacun est figé puis détruit aussitôt.
 -- Si Roblox refuse, tout le jeu garde ses formes simples et Maillages.erreur dit pourquoi.
 -- Jeu publié : activer « Allow Mesh / Image APIs » dans Experience Settings > Security.
 --!native
@@ -10,7 +11,9 @@ local Maillages = { erreur = nil :: string?, avancee = 0 }
 
 export type Gabarit = { nom: string, piece: BasePart, cadre: CFrame }
 local modeles: { [string]: { Gabarit } } = {}
-local arcs: { [string]: { BasePart } } = {}
+local repeints: { [string]: { BasePart } } = {}
+local comptes = { fige = 0, fixe = 0 }
+local refus: { [string]: string } = {} -- première erreur de chaque méthode
 
 ---------------------------------------------------------------- lecture (format écrit par outils/sculpture/format.py)
 local CODE = {}
@@ -75,6 +78,28 @@ end
 
 ---------------------------------------------------------------- fabrication
 -- teinte : couleur d'un sommet (rang, position). La couleur de la pièce est multipliée par celle des sommets.
+local COLLISION = { CollisionFidelity = Enum.CollisionFidelity.Box }
+local function piece(maille: EditableMesh): MeshPart
+	if not refus.fige then -- contenu figé : ne compte plus dans la mémoire des maillages modifiables
+		local ok, p = pcall(function()
+			local resultat, contenu = (AssetService :: any):CreateDataModelContentAsync(Content.fromObject(maille))
+			assert(resultat == (Enum :: any).CreateContentResult.Success, tostring(resultat))
+			return AssetService:CreateMeshPartAsync(contenu, COLLISION)
+		end)
+		if ok then
+			comptes.fige += 1
+			return p
+		end
+		refus.fige = tostring(p)
+	end
+	-- sinon une copie de taille fixe, qui ne réserve que la place utile
+	local fixe = AssetService:CreateEditableMeshAsync(Content.fromObject(maille), { FixedSize = true })
+	assert(fixe, "mémoire des maillages épuisée (copie)")
+	local p = AssetService:CreateMeshPartAsync(Content.fromObject(fixe), COLLISION)
+	comptes.fixe += 1
+	return p
+end
+
 local function fabriquer(m: Brut, teinte: ((number) -> Color3)?): MeshPart
 	local maille = AssetService:CreateEditableMesh()
 	assert(maille, "mémoire des maillages épuisée")
@@ -87,10 +112,12 @@ local function fabriquer(m: Brut, teinte: ((number) -> Color3)?): MeshPart
 		local a, b, c = m.faces[i], m.faces[i + 1], m.faces[i + 2]
 		maille:SetFaceColors(maille:AddTriangle(points[a], points[b], points[c]), { couleurs[a], couleurs[b], couleurs[c] })
 	end
-	local p = AssetService:CreateMeshPartAsync(Content.fromObject(maille), { CollisionFidelity = Enum.CollisionFidelity.Box })
+	local ok, p = pcall(piece, maille)
+	maille:Destroy() -- libère la place pour le suivant
+	assert(ok, p)
 	p.Name = m.nom
 	p.Size = m.taille
-	p.Color = if teinte then Color3.new(1, 1, 1) else m.couleur
+	p.Color = if teinte then Color3.new(1, 1, 1) else m.couleur -- blanc : toutes les couleurs sont sur les sommets
 	p.Material = (Enum.Material :: any)[m.matiere]
 	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
 	if m.matiere == "Neon" then
@@ -99,7 +126,6 @@ local function fabriquer(m: Brut, teinte: ((number) -> Color3)?): MeshPart
 	return p
 end
 
-local bruts: { [string]: { Brut } } = {}
 local function preparer(nom: string)
 	local r = {}
 	for i, m in lire(nom) do
@@ -116,25 +142,28 @@ function Maillages.preparerTout(limite: number)
 		table.insert(noms, v.Name)
 	end
 	table.sort(noms)
-	local faits, fini = 0, false
+	local faits, fini, rates, depart = 0, false, 0, os.clock()
 	task.spawn(function()
 		local debut = os.clock()
-		for _, nom in noms do
+		for i, nom in noms do
 			local ok, e = pcall(preparer, nom)
 			if not ok then
 				Maillages.erreur = Maillages.erreur or `{nom} : {e}`
-				if faits == 0 then
+				rates += 1
+				if rates >= 3 then
 					break -- Roblox refuse : inutile d'insister
 				end
+			else
+				faits += 1
 			end
-			faits += 1
-			Maillages.avancee = faits / #noms
+			Maillages.avancee = i / #noms
 			if os.clock() - debut > 0.012 then
 				task.wait()
 				debut = os.clock()
 			end
 		end
 		fini = true
+		print(`[PoingFinal] sculptures : {faits}/{#noms} modèles, {comptes.fige} pièces figées, {comptes.fixe} fixes, {math.floor((os.clock() - depart) * 10) / 10} s, refus : {refus.fige or "aucun"} | {Maillages.erreur or "aucune erreur"}`)
 	end)
 	local t = os.clock()
 	while not fini and os.clock() - t < limite do
@@ -167,30 +196,29 @@ function Maillages.poser(p: { parent: Instance, origine: CFrame, pieces: { BaseP
 	return true
 end
 
--- Repeint une créature en arc-en-ciel, sommet par sommet, dès que son maillage spécial est fait.
-function Maillages.arcEnCiel(nom: string, pieces: { BasePart })
+-- Repeint un modèle posé, sommet par sommet, dès que son maillage spécial est fait. peindre(couleur, position) : la
+-- nouvelle couleur, ou nil pour garder celle-ci.
+function Maillages.repeindre(nom: string, genre: string, pieces: { BasePart }, peindre: (Color3, Vector3) -> Color3?)
 	task.spawn(function()
-		local liste = arcs[nom]
+		local cle = `{nom}/{genre}`
+		local liste = repeints[cle]
 		if not liste then
 			liste = {}
 			local ok = pcall(function()
-				bruts[nom] = bruts[nom] or lire(nom)
-				for i, m in bruts[nom] do
-					local _, _, clair = m.couleur:ToHSV()
-					if clair >= 0.16 and m.matiere ~= "Neon" then
+				for i, m in lire(nom) do
+					if m.matiere ~= "Neon" then
 						liste[i] = fabriquer(m, function(k)
-							local v, t = m.sommets[k] + m.centre, m.teintes[k]
-							local c = Color3.fromHSV((v.Y * 0.16 + v.Z * 0.11 + 5) % 1, 0.6, 1)
-							return Color3.new(c.R * t.R, c.G * t.G, c.B * t.B)
+							local b, t = m.couleur, m.teintes[k]
+							local avant = Color3.new(b.R * t.R, b.G * t.G, b.B * t.B)
+							return peindre(avant, m.sommets[k] + m.centre) or avant
 						end) :: any
 					end
 				end
 			end)
-			bruts[nom] = nil
 			if not ok then
 				return
 			end
-			arcs[nom] = liste
+			repeints[cle] = liste
 		end
 		for i, g in liste :: { [number]: BasePart } do
 			local o = pieces[i] :: MeshPart
