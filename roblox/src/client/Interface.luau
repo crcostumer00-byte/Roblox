@@ -94,6 +94,118 @@ function Interface.bouton(props, parent, couleur: Color3, legende: string): (Tex
 	return b, t
 end
 
+---------------------------------------------------------------- boutons penchés de la boutique
+-- Parallélogramme arrondi dessiné ligne par ligne : contour noir, tranche foncée en bas, dégradé, trame de points et
+-- deux reflets en biais. Au survol il grossit, l'icône penche et une lumière traverse le texte ; il rétrécit à l'appui.
+-- Changer BackgroundColor3 du bouton le repeint. Options : icone, cote ("haut" ou "gauche"), penchant, tranche.
+local LIGNE, BORD = 1, 3
+local function ligne(parent, x: number, y: number, l: number, h: number, couleur: Color3, z: number)
+	return creer("Frame", { BorderSizePixel = 0, Position = px(x, y), Size = px(l, h), BackgroundColor3 = couleur, ZIndex = z }, parent)
+end
+local function creux(y: number, h: number, r: number): number -- retrait du coin arrondi à la hauteur y
+	local d = math.min(y, h - y)
+	return if d >= r then 0 else r - math.sqrt(math.max(0, r * r - (r - d) ^ 2))
+end
+function Interface.penche(props, parent, couleur: Color3, legende: string, options): (TextButton, TextLabel)
+	options = options or {}
+	local l, h = props.Size.X.Offset, props.Size.Y.Offset
+	local biais, tranche, r = options.penchant or math.min(16, h * 0.24), options.tranche or math.max(4, h * 0.08), math.min(8, h * 0.17)
+	props.Text, props.AutoButtonColor, props.BackgroundTransparency, props.BackgroundColor3 = "", false, 1, couleur
+	local b = creer("TextButton", props, parent)
+	local f = creer("Frame", { Name = "Forme", AnchorPoint = V2(0.5, 0.5), Position = part(0.5, 0.5), Size = px(l, h), BackgroundTransparency = 1 }, b)
+	local taille = creer("UIScale", {}, f)
+	local function gauche(y: number): number
+		return biais * (1 - y / h)
+	end
+	local L, H = l - biais, h + BORD * 2
+	for y = 0, H - LIGNE, LIGNE do
+		local c = creux(y + 0.5, H, r + BORD)
+		ligne(f, gauche(y - BORD + 0.5) - BORD + c, y - BORD, L + BORD * 2 - c * 2, LIGNE + 0.5, NOIR, 1)
+	end
+	local rangs = {}
+	for y = 0, h - LIGNE, LIGNE do
+		local c = creux(y + 0.5, h, r)
+		rangs[#rangs + 1] = { y = y, fond = y >= h - tranche, o = ligne(f, gauche(y + 0.5) + c, y, L - c * 2, LIGNE + (if y < h - LIGNE then 0.5 else 0), BLANC, 2) }
+	end
+	for _, g in rangs do
+		g.degrade = if g.fond then nil else creer("UIGradient", {}, g.o)
+	end
+	for i = 0, 3 do -- trame de points, de plus en plus fine
+		for k = 0, math.floor(l / 26) do
+			local t = (h * 0.085) * (1 - i * 0.17) * (1 - k * 26 / l * 0.55)
+			local y = h * 0.12 + i * h * 0.13
+			creer("UICorner", { CornerRadius = UDim.new(0.5, 0) }, creer("Frame", { BorderSizePixel = 0, AnchorPoint = V2(0.5, 0.5), Position = px(gauche(y) + 9 + k * h * 0.15 + (i % 2) * h * 0.075, y), Size = px(t, t), BackgroundColor3 = BLANC, BackgroundTransparency = 0.45 + i * 0.1 + k * 0.05, ZIndex = 3, Visible = k * h * 0.15 < L * 0.6 and 0.45 + i * 0.1 + k * 0.05 < 0.95 }, f))
+		end
+	end
+	local function peindre()
+		local c = b.BackgroundColor3
+		for _, g in rangs do
+			local u = g.y / h
+			if g.fond then
+				g.o.BackgroundColor3 = c:Lerp(NOIR, 0.45)
+				continue
+			end
+			local corps = if g.y < 2.5 then c:Lerp(BLANC, 0.85) else c:Lerp(BLANC, 0.42 * (1 - u) ^ 1.3):Lerp(NOIR, 0.1 * u)
+			local clair, bord = corps:Lerp(BLANC, 0.4 * (1 - u * 0.7)), corps:Lerp(BLANC, 0.6 * (1 - u))
+			local x = 0.5 + u * 0.12
+			local function cle(t, q)
+				return ColorSequenceKeypoint.new(t, q)
+			end
+			g.degrade.Color = ColorSequence.new({
+				cle(0, bord), cle(2.5 / L, bord), cle(4 / L, corps), cle(x, corps), cle(x + 0.02, clair), cle(x + 0.13, clair), cle(x + 0.15, corps),
+				cle(x + 0.19, corps), cle(x + 0.2, clair), cle(x + 0.24, clair), cle(x + 0.25, corps), cle(1 - 4 / L, corps), cle(1 - 2.5 / L, bord), cle(1, bord),
+			})
+		end
+	end
+	peindre()
+	b:GetPropertyChangedSignal("BackgroundColor3"):Connect(peindre)
+
+	local icone, t
+	local haut = options.cote ~= "gauche"
+	if options.icone then
+		local c = if haut then h * 0.74 else h * 0.86
+		icone = Interface.icone(options.icone, { AnchorPoint = V2(0.5, 0.5), Position = if haut then px(l / 2, h * 0.37) else px(biais * 0.5 + 8 + c / 2, h * 0.46), Size = px(c, c), ZIndex = 4 }, f)
+	end
+	local props = { Name = "Texte", ZIndex = 5, Text = legende, AnchorPoint = V2(0.5, 0.5) }
+	if options.icone and haut then
+		props.Position, props.Size = px(l / 2 - biais * 0.25, h * 0.8), px(l - 16, h * 0.32)
+	elseif options.icone then
+		local x = biais * 0.5 + 12 + h * 0.86
+		props.Position, props.Size = px((x + l - biais * 0.6) / 2, (h - tranche) / 2), px(l - biais * 0.6 - x - 4, h * 0.56)
+	else
+		props.Position, props.Size = px(l / 2, (h - tranche) / 2), px(L - 12, (h - tranche) * 0.74)
+	end
+	t = texte(props, f, 3)
+	local lueur = creer("UIGradient", { Rotation = 20, Offset = V2(-1, 0), Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, BLANC), ColorSequenceKeypoint.new(0.38, BLANC), ColorSequenceKeypoint.new(0.5, rgb(255, 206, 70)), ColorSequenceKeypoint.new(0.62, BLANC), ColorSequenceKeypoint.new(1, BLANC),
+	}) }, t)
+
+	local function vers(o, d: number, style, but)
+		TweenService:Create(o, TweenInfo.new(d, style, Enum.EasingDirection.Out), but):Play()
+	end
+	b.MouseEnter:Connect(function()
+		vers(taille, 0.22, Enum.EasingStyle.Back, { Scale = 1.08 })
+		if icone then
+			vers(icone, 0.25, Enum.EasingStyle.Back, { Rotation = -9 })
+		end
+		lueur.Offset = V2(-1, 0)
+		vers(lueur, 0.6, Enum.EasingStyle.Sine, { Offset = V2(1, 0) })
+	end)
+	b.MouseLeave:Connect(function()
+		vers(taille, 0.18, Enum.EasingStyle.Quad, { Scale = 1 })
+		if icone then
+			vers(icone, 0.2, Enum.EasingStyle.Quad, { Rotation = 0 })
+		end
+	end)
+	b.MouseButton1Down:Connect(function()
+		vers(taille, 0.07, Enum.EasingStyle.Quad, { Scale = 0.93 })
+	end)
+	b.MouseButton1Up:Connect(function()
+		vers(taille, 0.2, Enum.EasingStyle.Back, { Scale = 1.04 })
+	end)
+	return b, t
+end
+
 ---------------------------------------------------------------- icônes dessinées. t : côté en pixels
 local ICONES = {}
 local function point(parent, x, y, t, couleur, epais: number?)
@@ -122,12 +234,16 @@ function ICONES.cristal(f)
 	barre(f, 0.44, 0.36, 0.16, 0.16, BLANC, 45, 0.1)
 end
 function ICONES.boutique(f)
-	barre(f, 0.5, 0.36, 0.5, 0.5, K.fond, 0, 0.5, 3)
-	barre(f, 0.5, 0.62, 0.84, 0.56, K.rouge, 0, 0.16, 2.5)
-	for i = -1, 1 do
-		barre(f, 0.5 + i * 0.22, 0.65, 0.09, 0.32, rgb(150, 22, 40), 0, 0.5)
+	-- petite échoppe : toit bleu nuit, store rayé, comptoir en bois et lampion
+	barre(f, 0.5, 0.64, 0.74, 0.5, rgb(255, 226, 170), 0, 0.06, 3)
+	barre(f, 0.5, 0.8, 0.86, 0.22, rgb(150, 84, 48), 0, 0.12, 3)
+	barre(f, 0.5, 0.735, 0.86, 0.06, rgb(206, 130, 76), 0, 0.3)
+	barre(f, 0.5, 0.17, 0.9, 0.17, rgb(62, 58, 120), 0, 0.3, 3)
+	for i = -2, 2 do
+		barre(f, 0.5 + i * 0.188, 0.37, 0.188, 0.27, if i % 2 == 0 then K.rouge else BLANC, 0, 0.35, 2.5)
 	end
-	barre(f, 0.5, 0.42, 0.94, 0.16, rgb(255, 120, 104), 0, 0.4, 2)
+	barre(f, 0.5, 0.26, 0.92, 0.08, rgb(255, 120, 104), 0, 0.3)
+	point(f, 0.5, 0.61, 0.17, K.orange, 2)
 end
 function ICONES.index(f)
 	barre(f, 0.53, 0.54, 0.72, 0.84, rgb(24, 84, 190), 6, 0.12, 2.5)
@@ -222,13 +338,13 @@ function Interface.fenetre(nom: string, titre: string, couleur: Color3, largeur:
 	grandir(f)
 	local tete = cadre({ Name = "EnTete", Size = UDim2.new(1, 0, 0, 52), BackgroundColor3 = couleur }, f, 14, 3)
 	reflet(tete)
-	texte({ Size = UDim2.new(1, -90, 0, 34), Position = px(18, 9), Text = titre, TextXAlignment = Enum.TextXAlignment.Left }, tete, 3)
+	local t = texte({ Size = UDim2.new(1, -150, 0, 34), Position = px(18, 9), Text = titre, TextXAlignment = Enum.TextXAlignment.Left }, tete, 3)
 	local x = Interface.bouton({ Name = "Fermer", AnchorPoint = V2(1, 0.5), Position = UDim2.new(1, -9, 0.5, 0), Size = px(38, 36) }, tete, K.rouge, "X")
 	x.Activated:Connect(function()
 		Interface.ouvrir(nil)
 	end)
 	local corps = creer("Frame", { Name = "Corps", BackgroundTransparency = 1, Position = px(14, 64), Size = UDim2.new(1, -28, 1, -78) }, f)
-	fenetres[nom] = { cadre = f, corps = corps, tete = tete, maj = nil }
+	fenetres[nom] = { cadre = f, corps = corps, tete = tete, titre = t, maj = nil }
 	return fenetres[nom]
 end
 
@@ -261,38 +377,27 @@ function Interface.objectif(t: string)
 	tObjectif.Text = t
 end
 
----------------------------------------------------------------- boutons carrés à gauche et à droite
-local function carre(nom: string, legende: string, icone: string, y: number, surClic: () -> ())
-	local b = cadre({ Classe = "TextButton", Name = nom, Text = "", AutoButtonColor = true, AnchorPoint = V2(0, 0.5), Position = UDim2.new(0, 22, 0.46, y), Size = px(66, 66), BackgroundColor3 = K.fond2 }, jeu, 12, 3.5)
-	grandir(b)
-	Interface.icone(icone, { AnchorPoint = V2(0.5, 0), Position = UDim2.new(0.5, 0, 0, 3), Size = px(44, 44) }, b)
-	texte({ AnchorPoint = V2(0.5, 1), Position = UDim2.new(0.5, 0, 1, 2), Size = px(74, 21), Text = legende }, b, 2.5)
-	local pastille = cadre({ AnchorPoint = V2(0.5, 0.5), Position = UDim2.new(1, -3, 0, 4), Size = px(22, 22), BackgroundColor3 = K.rouge, Visible = false, ZIndex = 3 }, b, 0.5, 2.5)
-	texte({ Size = part(1, 0.86), Position = part(0, 0.07), Text = "!" }, pastille, 0)
-	b.Activated:Connect(surClic)
+---------------------------------------------------------------- menu penché à gauche
+local menu = creer("Frame", { Name = "Menu", AnchorPoint = V2(0, 0.5), Position = UDim2.new(0, 22, 0.44, 0), Size = px(196, 174), BackgroundTransparency = 1 }, jeu)
+grandir(menu)
+local function entree(nom: string, legende: string, icone: string, couleur: Color3, position: UDim2, taille: UDim2, cote: string?)
+	local b = Interface.penche({ Name = nom, Position = position, Size = taille }, menu, couleur, legende, { icone = icone, cote = cote, penchant = taille.Y.Offset * 0.2 })
+	local pastille = cadre({ AnchorPoint = V2(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = px(26, 26), BackgroundColor3 = K.jaune, Visible = false, Rotation = 8, ZIndex = 8 }, b, 6, 3)
+	texte({ Size = part(1, 0.9), Position = part(0, 0.05), Text = "!", ZIndex = 9 }, pastille, 2.5)
 	return b, pastille
 end
-local bBoutique, pBoutique = carre("BoutonBoutique", "Boutique", "boutique", -40, function()
+local bBoutique, pBoutique = entree("BoutonBoutique", "Boutique", "boutique", K.rouge, px(12, 0), px(184, 72), "gauche")
+bBoutique.Activated:Connect(function()
 	Interface.ouvrir("Boutique")
 end)
-local bIndex, pIndex = carre("BoutonIndex", "Index", "index", 40, function()
+local bIndex, pIndex = entree("BoutonIndex", "Index", "index", K.bleu, px(0, 84), px(94, 86))
+bIndex.Activated:Connect(function()
 	Interface.ouvrir("Index")
 end)
+Interface.boutonCreatures = entree("BoutonCreatures", "Créatures", "patte", K.orange, px(93, 84), px(94, 86))
 function Interface.pastilles(boutique: boolean, index: boolean)
 	pBoutique.Visible, pIndex.Visible = boutique, index
 end
--- les deux boutons se rapprochent sur un petit écran
-local function ranger()
-	local s = echelles[1].Scale
-	bBoutique.Position, bIndex.Position = UDim2.new(0, 22, 0.46, -40 * s), UDim2.new(0, 22, 0.46, 40 * s)
-end
-ranger()
-ecran:GetPropertyChangedSignal("AbsoluteSize"):Connect(ranger)
-
-local bCreatures = cadre({ Classe = "TextButton", Name = "BoutonCreatures", Text = "", AutoButtonColor = true, AnchorPoint = V2(1, 0.5), Position = UDim2.new(1, -22, 0.46, 0), Size = px(54, 54), BackgroundColor3 = K.orange }, jeu, 12, 3.5)
-grandir(bCreatures)
-Interface.icone("patte", { AnchorPoint = V2(0.5, 0.5), Position = part(0.5, 0.5), Size = part(0.78, 0.78) }, bCreatures)
-Interface.boutonCreatures = bCreatures
 
 ---------------------------------------------------------------- compteurs (bas gauche)
 local bas = creer("Frame", { Name = "Compteurs", AnchorPoint = V2(0, 1), Position = UDim2.new(0, 22, 1, -16), Size = px(280, 104), BackgroundTransparency = 1 }, jeu)
@@ -368,14 +473,14 @@ function Interface.evenement(actif: boolean, secondes: number)
 end
 
 ---------------------------------------------------------------- gros boutons du bas
-local bQuitter = Interface.bouton({ Name = "Quitter", AnchorPoint = V2(0.5, 1), Position = UDim2.new(0.5, 0, 1, -24), Size = px(250, 72), Visible = false }, racine, K.rouge, "QUITTER")
+local bQuitter = Interface.penche({ Name = "Quitter", AnchorPoint = V2(0.5, 1), Position = UDim2.new(0.5, 0, 1, -24), Size = px(250, 72), Visible = false }, racine, K.rouge, "QUITTER")
 grandir(bQuitter)
 bQuitter.Activated:Connect(function()
 	if Interface.surQuitter then
 		Interface.surQuitter()
 	end
 end)
-local bRetour = Interface.bouton({ Name = "Retour", AnchorPoint = V2(0.5, 1), Position = UDim2.new(0.5, 0, 0.9, 0), Size = px(280, 56), Visible = false }, jeu, K.rouge, "RETOUR À MON TORII")
+local bRetour = Interface.penche({ Name = "Retour", AnchorPoint = V2(0.5, 1), Position = UDim2.new(0.5, 0, 0.9, 0), Size = px(280, 56), Visible = false }, jeu, K.rouge, "RETOUR À MON TORII")
 grandir(bRetour)
 bRetour.Activated:Connect(function()
 	if Interface.surRetour then

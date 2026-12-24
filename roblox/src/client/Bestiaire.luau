@@ -681,7 +681,7 @@ local function teinter(pieces: { BasePart }, origine: CFrame, teinte: number)
 			continue -- les yeux restent noirs
 		end
 		if teinte == 4 then
-			local l = origine:PointToObjectSpace(o.Position)
+			local l = origine:PointToObjectSpace(o.CFrame.Position)
 			o.Color = Color3.fromHSV((l.Y * 0.13 + l.Z * 0.09 + 5) % 1, 0.62, 1)
 		else
 			o.Color = t.couleur:Lerp(Color3.new(0, 0, 0), (1 - clair) * 0.55):Lerp(BLANC, math.max(0, clair - 0.9) * 2)

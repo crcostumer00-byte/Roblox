@@ -18,7 +18,9 @@ local moi = Players.LocalPlayer
 
 local Boutique = { surObjet = nil, surDe = nil, surEssai = nil }
 
-local fenetre = Interface.fenetre("Boutique", "Boutique", K.vert, 780, 470)
+local fenetre = Interface.fenetre("Boutique", "Boutique", K.rouge, 780, 474)
+Interface.icone("boutique", { Position = px(12, -12), Size = px(66, 66), Rotation = -6, ZIndex = 5 }, fenetre.tete)
+fenetre.titre.Position = px(88, 9)
 local corps = fenetre.corps
 
 local pages, onglets = {}, {}
@@ -27,13 +29,13 @@ local function montrer(nom: string)
 	active = nom
 	for n, p in pages do
 		p.Visible = n == nom
-		onglets[n].BackgroundColor3 = if n == nom then K.orange else K.gris
+		onglets[n].BackgroundColor3 = if n == nom then K.rouge else K.gris
 	end
 end
 for i, nom in { "Gants", "Attaques", "Dés" } do
-	onglets[nom] = Interface.bouton({ Name = "Onglet" .. nom, Position = px((i - 1) * 254, 0), Size = px(244, 40) }, corps, K.gris, nom)
+	onglets[nom] = Interface.penche({ Name = "Onglet" .. nom, Position = px((i - 1) * 252, 2), Size = px(248, 42) }, corps, K.gris, nom)
 	pages[nom] = creer("ScrollingFrame", {
-		Name = nom, BackgroundTransparency = 1, BorderSizePixel = 0, Position = px(0, 54), Size = px(752, 338), Visible = false,
+		Name = nom, BackgroundTransparency = 1, BorderSizePixel = 0, Position = px(0, 56), Size = px(752, 340), Visible = false,
 		CanvasSize = px(0, 0), ScrollingDirection = Enum.ScrollingDirection.X, ScrollBarThickness = 10, ScrollBarImageColor3 = K.gris,
 	}, corps)
 	onglets[nom].Activated:Connect(function()
@@ -52,7 +54,7 @@ local function carte(genre: string, objet, i: number, page): (Carte, Frame)
 	creer("UIGradient", { Rotation = 70, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(130, 120, 150)) }, f)
 	texte({ Size = px(LARGEUR - 14, 30), Position = px(7, 7), Text = objet.nom }, f)
 	texte({ Size = px(LARGEUR - 14, 18), Position = px(7, 37), Text = r.nom, TextColor3 = r.couleur:Lerp(Color3.new(1, 1, 1), 0.55) }, f, 2)
-	local b, legende = Interface.bouton({ Name = "Acheter", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = px(LARGEUR - 20, 42) }, f, K.vert, "")
+	local b, legende = Interface.penche({ Name = "Acheter", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = px(LARGEUR - 20, 42) }, f, K.vert, "")
 	b.Activated:Connect(function()
 		if Boutique.surObjet then
 			Boutique.surObjet(genre, objet.id)
@@ -120,14 +122,14 @@ for i = 1, Economie.DES_MAX do
 end
 texte({ Position = px(26, 112), Size = px(700, 32), Text = "Un dé doré multiplie beaucoup plus ta chance." }, page)
 texte({ Position = px(26, 148), Size = px(700, 26), Text = "Chaque coup PARFAIT te donne 1 cristal.", TextColor3 = K.cristal }, page)
-local bDe, tDe = Interface.bouton({ Name = "AcheterDe", Position = px(216, 196), Size = px(320, 62) }, page, K.vert, "")
+local bDe, tDe = Interface.penche({ Name = "AcheterDe", Position = px(216, 196), Size = px(320, 62) }, page, K.vert, "")
 bDe.Activated:Connect(function()
 	if Boutique.surDe then
 		Boutique.surDe()
 	end
 end)
 if RunService:IsStudio() then -- pour tout essayer sans jouer des heures ; le serveur refuse hors de Studio
-	local b = Interface.bouton({ Name = "Essai", Position = px(216, 276), Size = px(320, 42) }, page, K.violet, "TEST STUDIO : ARGENT ET PORTÉE x10")
+	local b = Interface.penche({ Name = "Essai", Position = px(216, 276), Size = px(320, 42) }, page, K.violet, "TEST STUDIO : ARGENT ET PORTÉE x10")
 	b.Activated:Connect(function()
 		if Boutique.surEssai then
 			Boutique.surEssai()

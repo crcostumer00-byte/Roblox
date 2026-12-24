@@ -42,6 +42,9 @@ assert(objectif():find("VISER"), objectif())
 -- aperçus : l'écran et le monde à cet instant
 local apercus = {}
 local function photo(nom)
+	for _, o in F.gui:GetDescendants() do -- le faux Roblox ne signale pas les changements de propriété
+		if o:IsA("TextButton") then F.signalDe(o, "pBackgroundColor3"):Fire() end
+	end
 	apercus[nom] = { gui = F.arbre(F.gui), scene = F.vue() }
 	apercus[nom].scene.pieces = F.scene(F.monde)
 end

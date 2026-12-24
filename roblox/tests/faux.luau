@@ -70,7 +70,7 @@ local function de(o, nom)
 end
 F.signalDe = de
 for classe, noms in {
-	Instance = { "Destroying", "Changed", "DescendantAdded" }, GuiObject = { "InputBegan", "InputEnded" }, GuiButton = { "Activated" }, BasePart = { "Touched" },
+	Instance = { "Destroying", "Changed", "DescendantAdded" }, GuiObject = { "InputBegan", "InputEnded", "MouseEnter", "MouseLeave" }, GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up" }, BasePart = { "Touched" },
 } do
 	for _, n in noms do
 		roblox.implementProperty(classe, n, function(o) return de(o, n) end, function() end)
