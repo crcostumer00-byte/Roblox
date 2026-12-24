@@ -99,7 +99,7 @@ end)
 ---------------------------------------------------------------- lumière selon le moment
 -- Dans la lunette (verre teinté) et pendant le voyage de l'onde : moins d'exposition et moins de halo,
 -- pour que la cible, le poing et les biomes gardent leurs couleurs. { exposition ajoutée, part du halo }
-local LUMIERES = { libre = { 0, 1 }, visee = { -0.45, 0.2 }, voyage = { -0.2, 0.3 } }
+local LUMIERES = { libre = { 0, 1 }, visee = { -0.25, 0.2 }, voyage = { -0.1, 0.3 } }
 local exposition, halo = Lighting.ExposureCompensation, nil
 function Effets.lumiere(moment: string)
 	local l, h = LUMIERES[moment], Lighting:FindFirstChild("Halo") :: BloomEffect?

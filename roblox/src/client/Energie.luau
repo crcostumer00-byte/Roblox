@@ -82,7 +82,7 @@ local function deplacer(pieces, cadres)
 end
 
 ---------------------------------------------------------------- la charge
--- main : la main qui frappe ; sol : pied du joueur, le torii vers -z ; rang 1 à 3.
+-- main : la main qui frappe (sa taille) ; sol : pied du joueur, le torii vers -z ; rang 1 à 3.
 -- Renvoie { poing = fonction(taille voulue du poing géant), exploser = fonction(), finir = fonction() }.
 function Energie.charger(main: BasePart, sol: CFrame, couleur: Color3, rang: number)
 	local m = Instance.new("Model")
@@ -106,7 +106,8 @@ function Energie.charger(main: BasePart, sol: CFrame, couleur: Color3, rang: num
 	local voulu, taille, naissance = 0, 0, nil :: number?
 	local eclate = nil :: number?
 	local fini = false
-	local avance = sol.Rotation
+	-- il flotte devant le joueur, manchette tournée vers lui : le coup le frappe et le lance, jamais dans le corps
+	local hauteur = 3.4 * math.clamp(main.Size.X, 0.7, 1.4)
 	local depart = os.clock()
 	animer(m, function(t)
 		local oeil = workspace.CurrentCamera.CFrame.Position
@@ -116,7 +117,7 @@ function Energie.charger(main: BasePart, sol: CFrame, couleur: Color3, rang: num
 			local a = x.a + t * 0.5
 			local r = x.r + part * 5
 			cadres[i] = sol * CF(math.cos(a) * r, x.h * u * (1 - part) + math.sin(t * 1.4 + i) * 0.12 * u - 0.5 * (1 - u) - part, math.sin(a) * r) * A(0, a + t * 0.3, 0.12 * math.sin(t + i))
-			if (cadres[i].Position - oeil).Magnitude < 6 then -- jamais devant l'objectif
+			if (cadres[i].Position - oeil).Magnitude < 8.5 then -- jamais devant l'objectif
 				cadres[i] = CF(0, -60, 0)
 			end
 		end
@@ -125,7 +126,7 @@ function Energie.charger(main: BasePart, sol: CFrame, couleur: Color3, rang: num
 		if taille > 0.02 then
 			naissance = naissance or t
 			local file = if eclate then (t - eclate) * 40 else 0 -- au contact, il part devant : c'est lui l'onde
-			local vue = CF(main.Position) * avance * CF(0, 0, -0.35 - taille * 1.2 - file)
+			local vue = sol * CF(0, hauteur + math.sin(t * 1.6) * 0.1, -2.7 - taille * 5.2 - file)
 			local range = if eclate then 1 - doux((t - eclate - 0.45) / 0.3) else 1
 			for i, x in morceaux do
 				local u = if eclate then 1 else doux((t - naissance :: number - i * 0.035) / 0.4)

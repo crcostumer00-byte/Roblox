@@ -187,6 +187,10 @@ end
 
 ---------------------------------------------------------------- fabrication
 -- teinte : couleur d'un sommet (rang, position). La couleur de la pièce est multipliée par celle des sommets.
+-- Le néon sort environ deux fois plus lumineux que sa couleur dans Roblox et vire au blanc : on l'assombrit d'autant.
+function Maillages.neon(c: Color3): Color3
+	return Color3.new(c.R * 0.7, c.G * 0.7, c.B * 0.7)
+end
 local COLLISION = { CollisionFidelity = Enum.CollisionFidelity.Box }
 local function piece(maille: EditableMesh): MeshPart
 	if not refus.fige then -- contenu figé : ne compte plus dans la mémoire des maillages modifiables
@@ -251,11 +255,22 @@ local function fabriquer(m: Brut, teinte: ((number) -> Color3)?): MeshPart
 	end
 	local coins = m.coins or m.faces
 	local plans = if m.coins then aretes(m) else nil
+	-- Roblox refuse un maillage qui a trop de normales : les coins de même direction partagent la leur
+	local connues: { [number]: number } = {}
+	local function normale(n: Vector3): number
+		local cle = (math.round(n.X * 200) + 200) * 160801 + (math.round(n.Y * 200) + 200) * 401 + math.round(n.Z * 200) + 200
+		local r = connues[cle]
+		if not r then
+			r = maille:AddNormal(n)
+			connues[cle] = r
+		end
+		return r
+	end
 	for i = 1, #m.faces, 3 do
 		local face = maille:AddTriangle(points[m.faces[i]], points[m.faces[i + 1]], points[m.faces[i + 2]])
 		maille:SetFaceColors(face, { couleurs[coins[i]], couleurs[coins[i + 1]], couleurs[coins[i + 2]] })
 		if plans then
-			maille:SetFaceNormals(face, { maille:AddNormal(plans[i]), maille:AddNormal(plans[i + 1]), maille:AddNormal(plans[i + 2]) })
+			maille:SetFaceNormals(face, { normale(plans[i]), normale(plans[i + 1]), normale(plans[i + 2]) })
 		end
 	end
 	local ok, p = pcall(piece, maille)
@@ -263,7 +278,7 @@ local function fabriquer(m: Brut, teinte: ((number) -> Color3)?): MeshPart
 	assert(ok, p)
 	p.Name = m.nom
 	p.Size = m.taille
-	p.Color = if teinte then Color3.new(1, 1, 1) else m.couleur -- blanc : toutes les couleurs sont sur les sommets
+	p.Color = if teinte then Color3.new(1, 1, 1) elseif m.matiere == "Neon" then Maillages.neon(m.couleur) else m.couleur -- blanc : toutes les couleurs sont sur les sommets
 	p.Material = if m.matiere == "Neon" or m.matiere == "Metal" or m.matiere == "Foil" then (Enum.Material :: any)[m.matiere] else Enum.Material.SmoothPlastic -- tout est en plastique lisse
 	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
 	if m.matiere == "Neon" or m.plots then

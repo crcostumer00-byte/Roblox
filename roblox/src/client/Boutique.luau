@@ -50,7 +50,7 @@ end
 
 ---------------------------------------------------------------- cartes
 local LARGEUR, HAUTEUR = 184, 358
-type Carte = { objet: any, genre: string, bouton: TextButton, legende: TextLabel, animer: ((number) -> ())? }
+type Carte = { objet: any, genre: string, bouton: TextButton, legende: TextLabel, cache: Frame?, vitrine: ViewportFrame?, animer: ((number) -> ())? }
 local cartes: { Carte } = {}
 local arcs: { UIGradient } = {} -- dégradés qui tournent sans arrêt
 
@@ -87,14 +87,22 @@ end
 
 local facesDes = {} -- dés dessinés, repeints quand on achète un dé doré
 for i, g in Objets.gants do
-	local _, f = carte("gant", g, i, pages.Gants)
-	Portrait.gant(g, { Position = px(4, 56), Size = px(LARGEUR - 8, 178) }, f, function()
-		if not fenetre.cadre.Visible or active ~= "Gants" then
+	local c, f = carte("gant", g, i, pages.Gants)
+	-- cache : le gant reste secret tant que le joueur n'a pas de quoi le débloquer
+	local cache = cadre({ Name = "Secret", Size = px(LARGEUR, HAUTEUR - 72), BackgroundColor3 = K.fond, ZIndex = 5 }, f, 12)
+	Interface.plots(cache, LARGEUR, HAUTEUR - 72, 46, 0.5, 5)
+	texte({ Position = px(0, 74), Size = px(LARGEUR, 110), Text = "?", TextColor3 = K.gris, ZIndex = 6 }, cache, 5)
+	texte({ Position = px(14, 206), Size = px(LARGEUR - 28, 22), Text = "GANT SECRET", ZIndex = 6 }, cache, 2.5)
+	texte({ Position = px(14, 232), Size = px(LARGEUR - 28, 18), Text = `se dévoile à ${Economie.format(g.prix)}`, TextColor3 = K.gris, ZIndex = 6 }, cache, 2)
+	c.cache = cache
+	local vitrine = Portrait.gant(g, { Position = px(4, 56), Size = px(LARGEUR - 8, 178) }, f, function()
+		if not fenetre.cadre.Visible or active ~= "Gants" or cache.Visible then
 			return false
 		end
 		local x = f.Position.X.Offset - pages.Gants.CanvasPosition.X / Interface.echelle()
 		return x > -LARGEUR and x < 778
 	end)
+	c.vitrine = vitrine
 	local b = bandeau(f)
 	for k = 1, g.des do
 		local t = 15
@@ -161,12 +169,25 @@ if RunService:IsStudio() then -- pour tout essayer sans jouer des heures ; le se
 end
 
 ---------------------------------------------------------------- mises à jour
+local devoiles = 0 -- rang du plus beau gant dévoilé
 function Boutique.maj()
 	local pieces = moi:GetAttribute("Pieces") or 0
 	local possedes = { attaque = Objets.lire("attaque", moi:GetAttribute("Attaques")), gant = Objets.lire("gant", moi:GetAttribute("Gants")) }
 	local porte = { attaque = moi:GetAttribute("Attaque"), gant = moi:GetAttribute("Gant") }
 	local achetable = false
+	for i = #Objets.gants, 1, -1 do -- dévoilés : ceux qu'il a, ceux d'avant, et tous ceux qu'il a pu s'offrir depuis son arrivée
+		local g = Objets.gants[i]
+		if possedes.gant[g.id] or pieces >= g.prix then
+			devoiles = math.max(devoiles, i)
+		end
+	end
+	local rang = 0
 	for _, c in cartes do
+		if c.cache then
+			rang += 1
+			local secret = rang > devoiles
+			c.cache.Visible, (c.vitrine :: ViewportFrame).Visible = secret, not secret
+		end
 		local a = possedes[c.genre][c.objet.id]
 		local peut = not a and pieces >= c.objet.prix
 		achetable = achetable or peut

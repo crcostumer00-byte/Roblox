@@ -38,7 +38,7 @@ end
 -- forme : "bloc" (par défaut), "rond", "tube" (axe y), "coin" (pente qui descend vers -z)
 local function poser(q: Pinceau, taille: Vector3, cf: CFrame, couleur: Color3, mat: Enum.Material?, forme: string?): Part
 	local e = q.e
-	local o = Bestiaire.piece(q, taille * e, CF(cf.Position * e) * cf.Rotation, couleur, if forme == "rond" then nil elseif forme == "tube" then "tube" else "bloc", mat == M.Neon)
+	local o = Bestiaire.piece(q, taille * e, CF(cf.Position * e) * cf.Rotation, if mat == M.Neon then Maillages.neon(couleur) else couleur, if forme == "rond" then nil elseif forme == "tube" then "tube" else "bloc", mat == M.Neon)
 	if forme == "coin" then
 		o.Shape = Enum.PartType.Wedge
 	end
@@ -51,7 +51,7 @@ end
 
 local function eclairer(o: BasePart, portee: number, force: number)
 	local l = Instance.new("PointLight")
-	l.Color, l.Range, l.Brightness, l.Shadows = rgb(255, 190, 126), portee, force, false
+	l.Color, l.Range, l.Brightness, l.Shadows = rgb(255, 190, 126), portee, force * 0.6, false
 	l.Parent = o
 end
 
@@ -726,10 +726,10 @@ local BANDES = { -- hauteur, rayon
 	{ 321.693, 901.615 }, { 412.487, 867.13 }, { 511.337, 816.91 }, { 617.97, 744.86 }, { 732.149, 640.11 }, { 853.666, 476.817 }, { 917.07, 347.315 },
 }
 -- Couchant peint : jaune à l'horizon, orange, rouge, puis violet. { hauteur, face au soleil, dos au soleil }
--- Le néon clair devient blanc dans Roblox : ces couleurs restent moyennes, sans être criardes.
+-- Couleurs vues à l'écran : poser les assombrit, car le néon clair devient blanc dans Roblox.
 local COUCHANT = {
-	{ 60, rgb(232, 186, 112), rgb(222, 158, 110) },
-	{ 170, rgb(228, 164, 98), rgb(214, 136, 106) },
+	{ 60, rgb(230, 162, 94), rgb(218, 140, 98) },
+	{ 170, rgb(226, 148, 90), rgb(210, 126, 100) },
 	{ 270, rgb(218, 136, 94), rgb(192, 112, 112) },
 	{ 390, rgb(194, 108, 104), rgb(158, 96, 128) },
 	{ 520, rgb(158, 94, 126), rgb(124, 88, 140) },

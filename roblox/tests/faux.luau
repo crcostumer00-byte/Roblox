@@ -195,7 +195,7 @@ F.services = {
 				return #m.t
 			end
 			m.n, m.tn = {}, {}
-			function m:AddNormal(n) assert(math.abs(n.Magnitude - 1) < 1e-3, "normale fausse") table.insert(m.n, n) return #m.n end
+			function m:AddNormal(n) assert(math.abs(n.Magnitude - 1) < 1e-3, "normale fausse") assert(#m.n < 20000, "trop de normales") table.insert(m.n, n) return #m.n end
 			function m:SetFaceNormals(f, l) assert(m.t[f] and #l == 3 and m.n[l[1]] and m.n[l[2]] and m.n[l[3]], "normales fausses") m.tn[f] = l end
 			function m:SetFaceColors(f, l) assert(m.t[f] and #l == 3 and m.c[l[1]] and m.c[l[2]] and m.c[l[3]], "couleurs fausses") m.tc[f] = l end
 			return m
@@ -339,7 +339,7 @@ function F.scene(racine, liste)
 	for _, p in racine:GetDescendants() do
 		if p:IsA("BasePart") and p ~= terrain and not efface(p) then
 			local m = p:FindFirstChildOfClass("SpecialMesh")
-			table.insert(liste, { cf = { p.CFrame:GetComponents() }, s = { p.Size.X, p.Size.Y, p.Size.Z }, c = c3(p.Color), t = p.Transparency, f = if m then m.MeshType.Name elseif p:IsA("Part") then p.Shape.Name else "Block", n = p.Material.Name == "Neon", k = p:GetAttribute("Maillage") })
+			table.insert(liste, { cf = { p.CFrame:GetComponents() }, s = { p.Size.X, p.Size.Y, p.Size.Z }, c = if p.Material.Name == "Neon" then { p.Color.R / 0.7, p.Color.G / 0.7, p.Color.B / 0.7 } else c3(p.Color), t = p.Transparency, f = if m then m.MeshType.Name elseif p:IsA("Part") then p.Shape.Name else "Block", n = p.Material.Name == "Neon", k = p:GetAttribute("Maillage") })
 		end
 	end
 	return liste

@@ -321,6 +321,11 @@ do
 	touche("Seven"); F.avancer(0.3); assert(UI.ouverte() == "Boutique" and trouver("Attaques", trouver("Boutique")).Visible)
 	photo("attaques")
 	local B = charger("src/client/Boutique")
+	do -- gants secrets tant qu'on n'a pas de quoi les débloquer
+		local vus, secrets = 0, 0
+		for _, g in Obj.gants do local s = trouver("Secret", trouver(g.id, trouver("Gants", trouver("Boutique")))); if s.Visible then secrets += 1 else vus += 1 end end
+		assert(vus >= 1 and secrets >= 1, `gants dévoilés : {vus}, secrets : {secrets}`)
+	end
 	B.page("Gants"); F.avancer(3); photo("gants")
 	for i = 2, 7 do trouver("Gants", trouver("Boutique")).CanvasPosition = roblox.Vector2.new(((i - 1) * 4 * 196 - (if i == 7 then 392 else 0)) * UI.echelle(), 0); F.avancer(0.1); photo("gants" .. i) end
 	B.page("Dés"); F.avancer(0.1); photo("des")

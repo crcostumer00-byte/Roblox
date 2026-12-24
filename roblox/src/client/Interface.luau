@@ -894,7 +894,7 @@ end
 
 -- Message d'installation, visible seulement dans Studio.
 function Interface.alerte(message: string)
-	local f = cadre({ AnchorPoint = V2(0.5, 0), Position = UDim2.new(0.5, 0, 0, 128), Size = px(620, 84), BackgroundColor3 = K.rouge, ZIndex = 9 }, racine, 12, 4)
+	local f = cadre({ AnchorPoint = V2(0.5, 0), Position = UDim2.new(0.5, 0, 1, -300), Size = px(620, 84), BackgroundColor3 = K.rouge, ZIndex = 9 }, racine, 12, 4)
 	grandir(f)
 	texte({ Size = UDim2.new(1, -24, 1, -16), Position = px(12, 8), Text = message, TextWrapped = true }, f)
 end

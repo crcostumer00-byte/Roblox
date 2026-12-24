@@ -7,8 +7,8 @@ local Attaques = require(ReplicatedStorage:WaitForChild("Partage").Attaques)
 
 local Poing = {}
 
-local FONDU = { charge = 0.24, frappe = 0.09, sortie = 0.09 } -- secondes pour passer d'une pose à l'autre
-local DUREE_SORTIE = 0.26
+local FONDU = { charge = 0.24, frappe = 0.16, sortie = 0.12 } -- secondes pour passer d'une pose à l'autre
+local DUREE_SORTIE = 0.34
 
 type Lecture = {
 	articulations: { [string]: any }, clip: any, echelle: number,
@@ -146,7 +146,7 @@ local function avancer(l: Lecture, dt: number)
 		l.gel -= dt
 		return
 	end
-	l.t += dt * (if l.phase == "frappe" and l.touche <= #l.clip.touches then l.vitesse else 1)
+	l.t += dt * (if l.phase == "frappe" and l.touche <= #l.clip.touches then l.vitesse else math.min(1, 0.35 + l.vitesse * 0.65)) -- après le contact, le geste finit sans accélérer d'un coup
 	if l.phase ~= "frappe" then
 		return
 	end

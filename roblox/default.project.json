@@ -83,11 +83,11 @@
           0.45,
           0.55
         ],
-        "Brightness": 1.7,
+        "Brightness": 1.25,
         "ColorShift_Top": [
-          0.24,
-          0.15,
-          0.07
+          0.13,
+          0.08,
+          0.04
         ],
         "ColorShift_Bottom": [
           0.14,
@@ -100,7 +100,7 @@
         "ShadowSoftness": 0.15,
         "EnvironmentDiffuseScale": 0.25,
         "EnvironmentSpecularScale": 0.2,
-        "ExposureCompensation": -0.15,
+        "ExposureCompensation": -0.35,
         "LightingStyle": "Realistic"
       },
       "Couleurs": {

@@ -253,15 +253,14 @@ local function prendreElan(personnage: Model, nom: string, sol: CFrame, suite: (
 		return suite()
 	end
 	local duree = 1.25 + 0.15 * rang
-	local depart, tour = os.clock(), sol.Rotation
+	local depart, e = os.clock(), Poing.echelle(personnage)
 	Spectacle.concentrer(nom, sol, duree)
 	Sons.jouer("charge", 1.3)
-	energie.poing(0.34 + rang * 0.05)
+	energie.poing(0.3 + rang * 0.04)
 	Effets.cadrer(function()
 		local v = Bestiaire.doux((os.clock() - depart) / duree)
-		local milieu = (sol * CFrame.new(0, 3.2, -0.6 * v)).Position
-		return CFrame.lookAt(milieu + tour * CFrame.Angles(0, 0.85 - v * 0.45, 0) * Vector3.new(0, 0.4 + v * 1.2, -13 + v * 2), milieu), 58 - 4 * v
-	end, 0.35)
+		return Spectacle.approche(nom, sol, e, v)
+	end, 0.55)
 	task.delay(duree, suite)
 end
 
@@ -297,10 +296,11 @@ local function relacher()
 			return coup == numero
 		end)
 		if energie then -- le poing géant grossit encore pendant le geste
-			energie.poing(0.2)
+			local rang = Spectacle.rang(nom)
+			energie.poing(0.36 + rang * 0.04)
 			task.delay(math.max(0, tContact - 0.2), function()
 				if energie and coup == numero then
-					energie.poing(0.3)
+					energie.poing(0.46 + rang * 0.05)
 				end
 			end)
 		end

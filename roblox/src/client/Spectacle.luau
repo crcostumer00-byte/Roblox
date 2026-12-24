@@ -120,10 +120,19 @@ function Spectacle.camera(nom: string, personnage: Model, sol: CFrame, e: number
 		local u = math.clamp(t / duree, 0, 1)
 		u = u * u * (3 - 2 * u)
 		haut += (sol:PointToObjectSpace(tete.Position).Y - 1.1 * e - haut) * math.min(1, dt * 5) -- suit les bonds, avec du retard
-		local milieu = sol * CFrame.new(0, haut, -1.6 * e)
+		local milieu = sol * CFrame.new(0, haut, -2.8 * e)
 		local angle = p[1] + (p[2] - p[1]) * u
 		return CFrame.lookAt((milieu * CFrame.new(math.sin(angle) * p[4] * e, p[3] * e, math.cos(angle) * p[4] * e)).Position, milieu.Position), p[5]
 	end
+end
+
+-- Pendant l'élan : même côté et même angle que le plan de l'attaque, d'un peu plus loin et plus haut. v de 0 à 1 ; à 1, la vue
+-- est exactement la première de Spectacle.camera : la caméra ne traverse jamais le joueur.
+function Spectacle.approche(nom: string, sol: CFrame, e: number, v: number): (CFrame, number)
+	local p, r = PLANS[nom], 1 - v
+	local milieu = sol * CFrame.new(0, 3.4 * e, -2.8 * e)
+	local angle, loin = p[1] * (1 - 0.5 * r), p[4] + 3.5 * r
+	return CFrame.lookAt((milieu * CFrame.new(math.sin(angle) * loin * e, (p[3] + 2.6 * r) * e, math.cos(angle) * loin * e)).Position, milieu.Position), p[5] + 4 * r
 end
 
 function Spectacle.rythme(nom: string): number
