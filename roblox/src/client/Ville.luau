@@ -715,27 +715,36 @@ function OBJETS.Fuji(q)
 end
 function OBJETS.Soleil(q)
 	for i, r in { 196, 176 } do
-		poser(q, V(r, 1.4, r), CF(0, 100, i * 0.8) * A(PI / 2, 0, 0), if i == 1 then rgb(255, 232, 186) else rgb(255, 246, 220), M.Neon, "tube")
+		poser(q, V(r, 1.4, r), CF(0, 100, i * 0.8) * A(PI / 2, 0, 0), if i == 1 then rgb(238, 104, 24) else rgb(246, 170, 42), M.Neon, "tube")
 	end
 end
 
-local BANDES = { -- hauteur, rayon, couleur
-	{ -46.252, 949, rgb(255, 226, 196) },
-	{ -29.15, 949.74, rgb(255, 226, 196) },
-	{ 2.732, 949.97, rgb(254, 224, 196) },
-	{ 46.616, 949.41, rgb(252, 220, 200) },
-	{ 101.192, 946.14, rgb(244, 217, 208) },
-	{ 165.616, 938.46, rgb(230, 215, 218) },
-	{ 239.275, 924.405, rgb(212, 213, 227) },
-	{ 321.693, 901.615, rgb(193, 210, 233) },
-	{ 412.487, 867.13, rgb(174, 204, 236) },
-	{ 511.337, 816.91, rgb(156, 196, 236) },
-	{ 617.97, 744.86, rgb(140, 187, 234) },
-	{ 732.149, 640.11, rgb(126, 178, 230) },
-	{ 853.666, 476.817, rgb(114, 169, 226) },
-	{ 917.07, 347.315, rgb(108, 164, 223) },
+local BANDES = { -- hauteur, rayon
+	{ -46.252, 949 }, { -29.15, 949.74 }, { 2.732, 949.97 }, { 46.616, 949.41 }, { 101.192, 946.14 }, { 165.616, 938.46 }, { 239.275, 924.405 },
+	{ 321.693, 901.615 }, { 412.487, 867.13 }, { 511.337, 816.91 }, { 617.97, 744.86 }, { 732.149, 640.11 }, { 853.666, 476.817 }, { 917.07, 347.315 },
 }
--- Anneaux du ciel peint : panneaux lumineux, crème à l'horizon puis bleu clair (fin d'après-midi).
+-- Couchant peint : jaune à l'horizon, orange, rouge, puis violet. { hauteur, face au soleil, dos au soleil }
+-- Le néon clair devient blanc dans Roblox : ces couleurs restent saturées et plutôt sombres.
+local COUCHANT = {
+	{ 60, rgb(240, 178, 40), rgb(234, 138, 40) },
+	{ 170, rgb(238, 156, 30), rgb(224, 104, 42) },
+	{ 270, rgb(230, 104, 26), rgb(196, 62, 56) },
+	{ 390, rgb(204, 54, 40), rgb(152, 40, 86) },
+	{ 520, rgb(152, 36, 84), rgb(108, 34, 110) },
+	{ 680, rgb(100, 32, 112), rgb(76, 30, 108) },
+	{ 940, rgb(54, 24, 92), rgb(54, 24, 92) },
+}
+local function teinteCiel(y: number, dos: number): Color3
+	for i = 1, #COUCHANT - 1 do
+		local a, b = COUCHANT[i], COUCHANT[i + 1]
+		if y < b[1] then
+			local u = math.clamp((y - a[1]) / (b[1] - a[1]), 0, 1)
+			return a[2]:Lerp(b[2], u):Lerp(a[3]:Lerp(b[3], u), dos)
+		end
+	end
+	return COUCHANT[#COUCHANT][2]
+end
+-- Anneaux du ciel peint : panneaux lumineux, trois par bande pour un dégradé doux.
 local function ciel(parent: Instance): Model
 	local m = Instance.new("Model")
 	m.Name = "Ciel"
@@ -743,14 +752,20 @@ local function ciel(parent: Instance): Model
 	local N = 24
 	for i = 1, #BANDES - 1 do
 		local b, c = BANDES[i], BANDES[i + 1]
-		local r1, r2, y1, y2 = b[2], c[2], b[1], c[1]
-		local long = math.sqrt((r1 - r2) ^ 2 + (y2 - y1) ^ 2)
-		for k = 0, N - 1 do
-			local o = poser(q, V(2 * r1 * math.tan(PI / N) + 3, long + 4, 1), A(0, k / N * PI * 2, 0) * CF(0, (y1 + y2) / 2, -(r1 + r2) / 2) * A(math.atan2(r1 - r2, y2 - y1), 0, 0), b[3], M.Neon)
-			o.CastShadow = false
+		local n = if b[1] < 0 then 1 else 3
+		for j = 0, n - 1 do
+			local u1, u2 = j / n, (j + 1) / n
+			local r1, r2 = b[2] + (c[2] - b[2]) * u1, b[2] + (c[2] - b[2]) * u2
+			local y1, y2 = b[1] + (c[1] - b[1]) * u1, b[1] + (c[1] - b[1]) * u2
+			local long = math.sqrt((r1 - r2) ^ 2 + (y2 - y1) ^ 2)
+			for k = 0, N - 1 do
+				local t = k / N * PI * 2 -- 0 : côté du soleil
+				local o = poser(q, V(2 * r1 * math.tan(PI / N) + 3, long + 4, 1), A(0, t, 0) * CF(0, (y1 + y2) / 2, -(r1 + r2) / 2) * A(math.atan2(r1 - r2, y2 - y1), 0, 0), teinteCiel((y1 + y2) / 2, (1 - math.cos(t)) / 2), M.Neon)
+				o.CastShadow = false
+			end
 		end
 	end
-	local toit2 = poser(q, V(720, 2, 720), CF(0, 940, 0), rgb(108, 164, 223), M.Neon)
+	local toit2 = poser(q, V(720, 2, 720), CF(0, 940, 0), COUCHANT[#COUCHANT][2], M.Neon)
 	toit2.CastShadow = false
 	m.WorldPivot = CFrame.identity
 	m.Parent = parent

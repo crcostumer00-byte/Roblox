@@ -71,25 +71,25 @@
     "Lighting": {
       "$properties": {
         "Ambient": [
-          0.5,
-          0.5,
-          0.55
+          0.46,
+          0.4,
+          0.48
         ],
         "OutdoorAmbient": [
-          0.6,
-          0.6,
-          0.64
+          0.54,
+          0.45,
+          0.55
         ],
-        "Brightness": 2.25,
+        "Brightness": 1.8,
         "ColorShift_Top": [
-          0.36,
-          0.27,
-          0.14
+          0.4,
+          0.24,
+          0.08
         ],
         "ColorShift_Bottom": [
-          0.1,
-          0.1,
-          0.16
+          0.14,
+          0.07,
+          0.18
         ],
         "ClockTime": 15.6,
         "GeographicLatitude": 20,
@@ -97,53 +97,53 @@
         "ShadowSoftness": 0.15,
         "EnvironmentDiffuseScale": 0.25,
         "EnvironmentSpecularScale": 0.2,
-        "ExposureCompensation": 0.0,
+        "ExposureCompensation": -0.15,
         "LightingStyle": "Realistic"
       },
       "Couleurs": {
         "$className": "ColorCorrectionEffect",
         "$properties": {
           "Contrast": 0.06,
-          "Saturation": 0.1,
+          "Saturation": 0.12,
           "Brightness": 0.0,
           "TintColor": [
             1,
-            0.985,
-            0.96
+            0.965,
+            0.93
           ]
         }
       },
       "Halo": {
         "$className": "BloomEffect",
         "$properties": {
-          "Intensity": 0.18,
-          "Size": 24,
-          "Threshold": 1.8
+          "Intensity": 0.08,
+          "Size": 16,
+          "Threshold": 2.4
         }
       },
       "Rayons": {
         "$className": "SunRaysEffect",
         "$properties": {
-          "Intensity": 0.04,
+          "Intensity": 0.0,
           "Spread": 0.6
         }
       },
       "Air": {
         "$className": "Atmosphere",
         "$properties": {
-          "Density": 0.18,
+          "Density": 0.1,
           "Offset": 0,
-          "Haze": 0.8,
+          "Haze": 0,
           "Glare": 0,
           "Color": [
             0.86,
-            0.89,
-            0.94
+            0.5,
+            0.36
           ],
           "Decay": [
-            0.9,
-            0.82,
-            0.76
+            0.5,
+            0.26,
+            0.46
           ]
         }
       },

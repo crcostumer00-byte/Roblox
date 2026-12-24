@@ -310,7 +310,11 @@ RunService.Heartbeat:Connect(function(dt)
 			local b = p.betes[math.random(1, math.max(1, #p.betes))]
 			if b and (b.cf.Position - camera).Magnitude < 60 then
 				b.bulle(Repliques[b.id])
-				task.delay(3.4, b.bulle, nil)
+				task.delay(3.4, function()
+					if table.find(p.betes, b) then -- vendue entre-temps : sa bulle est partie avec elle
+						b.bulle(nil)
+					end
+				end)
 			end
 		end
 		for _, b in p.betes do
