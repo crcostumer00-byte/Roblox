@@ -43,8 +43,6 @@ return {
 	ABSENCE_MAX = 8 * 3600,
 	ABSENCE_MIN = 120,
 
-	COMBATTANT = true, -- les joueurs jouent le combattant sculpté ; false : chacun garde son avatar
-
 	CLASSEMENT_LIGNES = 10,
 	SAUVEGARDE_AUTO = 90,
 

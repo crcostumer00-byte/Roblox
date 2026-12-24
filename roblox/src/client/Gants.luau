@@ -9,6 +9,8 @@ local Objets = require(ReplicatedStorage:WaitForChild("Partage").Objets)
 local Gants = {}
 
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
+-- les gants sont sculptés sur un bras fin : agrandis, ils entourent les bras carrés des avatars
+local LARGE_BRAS, LARGE_MAIN = V(1.45, 1, 1.45), V(1.26, 1.2, 1.26)
 local BRILLE = Enum.Material.Neon
 
 type Piece = { bras: boolean?, taille: Vector3, cf: CFrame, accent: boolean?, neon: boolean?, forme: string?, sombre: number? }
@@ -148,7 +150,7 @@ function Gants.construire(g, main: BasePart, bras: BasePart, parent: Instance, p
 	for _, m in modele or {} do -- gant sculpté : le côté gauche a ses propres pièces
 		local membre = if m.nom:sub(1, 4) == "bras" then bras else main
 		if (m.nom:sub(-1) == "G") == (main.Name:sub(1, 4) == "Left") then
-			local e = membre.Size.X
+			local e = (if membre == bras then LARGE_BRAS else LARGE_MAIN) * membre.Size.X
 			local p = m.piece:Clone()
 			p.Name = "PieceGant"
 			p.Size = m.piece.Size * e
@@ -159,6 +161,7 @@ function Gants.construire(g, main: BasePart, bras: BasePart, parent: Instance, p
 		end
 	end
 	if modele then
+		main.Transparency = 1 -- le poing sculpté prend la place de la main
 		return premiere
 	end
 	for _, d in FORMES[g.forme]() do
@@ -186,6 +189,12 @@ function Gants.mettre(personnage: Model, id: string?)
 	local ancien = personnage:FindFirstChild("Gants")
 	if ancien then
 		ancien:Destroy()
+		for _, nom in { "RightHand", "LeftHand" } do
+			local m = personnage:FindFirstChild(nom)
+			if m and m:IsA("BasePart") then
+				m.Transparency = 0
+			end
+		end
 	end
 	local g = Objets.parId.gant[id or ""]
 	if not g then

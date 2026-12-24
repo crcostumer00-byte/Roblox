@@ -115,13 +115,7 @@ function Maillages.preparerTout(limite: number)
 	for _, v in if dossier then dossier:GetChildren() else {} do
 		table.insert(noms, v.Name)
 	end
-	table.sort(noms, function(a, b) -- les plus visibles d'abord
-		local x, y = a:find("^combattant") ~= nil, b:find("^combattant") ~= nil
-		if x ~= y then
-			return x
-		end
-		return a < b
-	end)
+	table.sort(noms)
 	local faits, fini = 0, false
 	task.spawn(function()
 		local debut = os.clock()

@@ -1,7 +1,7 @@
 """python3 montrer.py sortie.png id… : rendu Blender (Cycles) d'une planche de modèles."""
 import sys, os, math, numpy as np, bpy
 from mathutils import Vector
-ICI = os.path.dirname(os.path.abspath(__file__)); from combattant import C; sortie, ids = sys.argv[1], sys.argv[2:]
+ICI = os.path.dirname(os.path.abspath(__file__)); sortie, ids = sys.argv[1], sys.argv[2:]
 bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene
 def matiere(neon):
     m = bpy.data.materials.new("m"); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; b = N["Principled BSDF"]
@@ -14,7 +14,6 @@ for i, n in enumerate(ids):
     d = np.load(f"{ICI}/sortie/{n}.npz"); a = math.radians(float(os.environ.get("TOUR", 32)))
     for k in range(int(d["n"])):
         v, t, neon = d[f"v_{k}"], d[f"t_{k}"], str(d[f"mat_{k}"]) == "Neon"
-        if n == "combattant": v = v + np.array(C[str(d[f"nom_{k}"])]) + [0, 2.25, 0]
         if n.startswith("gant"):
             if str(d[f"nom_{k}"])[-1] == "G": continue
             v = v + [0, .8 if str(d[f"nom_{k}"]) == "main" else 1.476, 0]

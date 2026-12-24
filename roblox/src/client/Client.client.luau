@@ -19,7 +19,6 @@ end
 require(script.Parent.Chargement)() -- avant les autres modules : ils se servent des modèles
 
 local Boutique = require(script.Parent.Boutique)
-local Combattant = require(script.Parent.Combattant)
 local Decor = require(script.Parent.Decor)
 local Effets = require(script.Parent.Effets)
 local Enclos = require(script.Parent.Enclos)
@@ -636,7 +635,6 @@ changer("libre")
 retrouvailles()
 Palmares.construire()
 Interface.chezSoi(false)
-Combattant.demarrer()
 Gants.demarrer()
 if Maillages.erreur then
 	warn("Modèles sculptés :", Maillages.erreur)

@@ -32,11 +32,11 @@ def feuiller(nom, f):
 
 def faire(nom):
     try:
-        import numpy as np, combattant, falaises, gants
+        import numpy as np, falaises, gants
         from sculpter import sculpter
         from format import ecrire
         d = time.time()
-        a_part = falaises.LISTE | combattant.LISTE | gants.LISTE
+        a_part = falaises.LISTE | gants.LISTE
         if nom in a_part: r = a_part[nom]()
         else:
             g = D[nom]["genre"]
@@ -50,9 +50,9 @@ def faire(nom):
         return nom, "ECHEC", traceback.format_exc()
 
 if __name__ == "__main__":
-    import combattant, falaises
+    import falaises
     os.makedirs(SRC, exist_ok=True)
-    tous = [*combattant.LISTE, *falaises.LISTE, *D]
+    tous = [*falaises.LISTE, *D]
     noms = [n for n in tous if not sys.argv[1:] or any(n.startswith(x) for x in sys.argv[1:])]
     with Pool(4) as p:
         for x in p.imap_unordered(faire, noms): print(*x, flush=True)
