@@ -142,9 +142,7 @@ end
 -- Avant le coup : l'énergie se rassemble sur le personnage.
 function Spectacle.concentrer(nom: string, sol: CFrame, duree: number)
 	local couleur = COULEURS[nom]
-	for i = 0, RANGS[nom] - 1 do
-		task.delay(i * duree / 4, Effets.onde, sol * CFrame.new(0, 0.5 + i, 0) * PLAT, 13 - i * 2, 1.4, couleur, duree * 0.5)
-	end
+	Effets.onde(sol * CFrame.new(0, 0.5, 0) * PLAT, 11, 1.4, couleur, duree * 0.6)
 end
 
 function Spectacle.couleur(nom: string): Color3
@@ -160,7 +158,9 @@ function Spectacle.contact(nom: string, face: CFrame, sol: CFrame, force: number
 	local couleur, rang = COULEURS[nom], RANGS[nom]
 	Energie.impact(face, sol, couleur, rang, force or 0.6)
 	local devant = face * CFrame.new(0, 0, 0.4)
-	Effets.solSouleve(sol * CFrame.new(0, 0, -0.5), if nom == "Seisme" then 12 else 5 + rang * 1.5, TERRE)
+	if nom == "Seisme" or nom == "Meteore" then -- seules les attaques qui frappent le sol le soulèvent
+		Effets.solSouleve(sol * CFrame.new(0, 0, -0.5), 10, TERRE)
+	end
 	if nom == "Meteore" then
 		Effets.particules("braises", 26, devant, couleur)
 		Effets.onde(sol * CFrame.new(0, 0.3, -2) * PLAT, 1, 24, couleur, 0.7)

@@ -95,12 +95,12 @@ local function dessinerAura(o, f)
 	animer(1.7)
 	table.insert(animees, { cadre = f, f = animer })
 end
--- Onde : le vrai poing de lumière du jeu.
+-- Onde : le vrai poing du jeu.
 local function dessinerOnde(o, f)
 	local v, camera = vitrine(f)
 	local m = creer("Model", {}, v)
 	local poser = Voyage.onde(m, o.couleur, 1, o, true)
-	camera.CFrame = CFrame.lookAt(Vector3.new(-15, 8, -27), Vector3.new(0, 0, 2))
+	camera.CFrame = CFrame.lookAt(Vector3.new(-12.5, 5.5, -15), Vector3.new(0, 0, 3.6))
 	local function animer(t: number)
 		poser(CFrame.Angles(0, math.sin(t * 0.8) * 0.3, 0), 1 + t % 1000)
 	end

@@ -60,9 +60,9 @@ local function preparerPersonnage(joueur: Player, personnage: Model)
 		groupe(joueur, p)
 	end)
 	local etat = etats[joueur]
-	if etat and etat.emplacement then -- on arrive chez soi, face à son torii
+	if etat and etat.emplacement then -- on arrive à la porte de son enclos : le chemin mène droit à la ligne de lancement
 		task.wait() -- Roblox place d'abord le personnage au point de départ
-		personnage:PivotTo(repere(etat.emplacement).CFrame * CFrame.new(0, 3.5, 34))
+		personnage:PivotTo(repere(etat.emplacement).CFrame * CFrame.new(0, 3.5, Config.CHEMIN - 6))
 	end
 	local h = personnage:WaitForChild("Humanoid", 10)
 	if h then
@@ -194,7 +194,7 @@ end
 
 local function chezLui(joueur: Player, etat: Etat): boolean
 	local racine = joueur.Character and joueur.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	return racine ~= nil and (racine.Position - repere(etat.emplacement :: Instance).Position).Magnitude <= Config.DISTANCE_SERVEUR
+	return racine ~= nil and Economie.chezSoi(repere(etat.emplacement :: Instance).CFrame:PointToObjectSpace(racine.Position))
 end
 
 local function fraction(v): number? -- nombre valide ramené entre 0 et 1

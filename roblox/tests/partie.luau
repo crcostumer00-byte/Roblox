@@ -22,7 +22,7 @@ for cote, s in { Right = 1, Left = -1 } do -- corps R15 debout : x, y, tailles
 	membres[cote .. "UpperLeg"], membres[cote .. "LowerLeg"], membres[cote .. "Foot"] = { 0.5 * s, -1.421, 1, 1.217, 1 }, { 0.5 * s, -2.201, 1, 1.193, 1 }, { 0.5 * s, -2.899, 1, 0.3, 1 }
 end
 for n, d in membres do
-	local p = I("Part"); p.Name = n; p.Size = V3.new(d[3], d[4], d[5]); p.CFrame = CF.new(d[1], 3 + d[2], 0); p.Parent = corps
+	local p = I("Part"); p.Name = n; p.Size = V3.new(d[3], d[4], d[5]); p.CFrame = CF.new(d[1], 3 + d[2], 0); p.Color = roblox.Color3.fromRGB(214, 160, 122); p.Parent = corps
 end
 local h = I("Humanoid"); h.HipHeight = 2; h.Health = 100; h.Sit = false; h.WalkSpeed = Config.VITESSE; h.Parent = corps
 corps.Parent = F.monde
@@ -181,6 +181,10 @@ do -- corps de secours : bras et jambes vont au bout de leur geste, même si Rob
 	local a = maximum(hanche, V3.new(1, 0, 0) * Config.VITESSE); assert(a > 48 and a < 70, "jambe " .. a)
 	hm.FloorMaterial = roblox.Enum.Material.Air; a = maximum(epaule, V3.new(0, 30, 0)); assert(a > 120, "bras levés " .. a)
 	m.Parent = nil; F.avancer(0.1)
+end
+if require("@lune/process").args[1] == "vol" then -- le poing géant et sa traînée, de l'élan à l'œuf (images tir-…) : lune run tests/partie vol
+	moi:SetAttribute("Portee", 3e4); F.avancer(0.3); tirer(0, "tir"); finir("tir"); ecrirePhotos()
+	require("@lune/process").exit(0)
 end
 if require("@lune/process").args[1] == "visee" then -- images de la lunette, d'un coup, des fenêtres et du corps de secours (environ 15 s) : lune run tests/partie visee ; LARGEUR=812 HAUTEUR=375 devant pour un petit écran
 	photo("h_depart")

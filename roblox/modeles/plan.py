@@ -65,8 +65,8 @@ for k in range(16):
 pose("ToriiGeant", 0, 84, S)
 for s in (-1, 1):
     pose("LanternePierre", s*14, 62, S)
-    for y in range(128, 250, 24): pose("LanternePierre", s*10, y, S, 0, 1.2); pose(("Buisson", "RocherC")[y//24 % 2], s*16, y+12, S, y*7, 1.4)
-YM = 260; XT = (-290, -182, -74, 74, 182, 290)      # les 6 toriis, une allee au milieu ; memes valeurs dans outils/generer_carte.py
+    for y in range(128, 370, 24): pose("LanternePierre", s*10, y, S, 0, 1.2); pose(("Buisson", "RocherC")[y//24 % 2], s*16, y+12, S, y*7, 1.4)
+YM = 380; XT = (-290, -182, -74, 74, 182, 290)      # les 6 toriis, une allee au milieu ; memes valeurs dans outils/generer_carte.py
 for i, x in enumerate(XT):
     pose("Torii", x, YM, S, 0, 2); pose("Socle", x, YM, S-.08, 0, 2); pose("Tatami", x, YM-30.8, S-.02, 0, 2)
     if i:   # entre deux toriis : un jardin
@@ -74,6 +74,7 @@ for i, x in enumerate(XT):
         for d in ((0,) if c else (-34, 34)):
             pose("LanternePierre", c+d-13, YM-52, S, 0, 1.8); pose("LanternePierre", c+d+13, YM-52, S, 0, 1.8); b = 22 if c else 12; pose("Banniere", c+d-b, YM-4, S, 0, 1.7); pose("Banniere", c+d+b, YM-4, S, 0, 1.7)
             pose(("SakuraA", "SakuraC", "SakuraB")[i % 3], c+d, YM-26, S, 60*i, 1.25); pose("Bambous", c+d-15, YM-14, S, 90*i, 1.2); pose("RocherB", c+d+13, YM-16, S, 40*i, 1.6)
+            pose(("SakuraC", "SakuraA")[i % 2], c+d, YM-171, S, 70*i, 1.15); pose("Buisson", c+d-9, YM-172, S, 40*i, 1.3); pose("RocherC", c+d+8, YM-173, S, 90*i, 1.3); pose("Buisson", c+d+3, YM-120, S, 50*i, 1.2); pose("RocherC", c+d-3, YM-118, S, 20*i, 1.2)  # au pied des enclos, entre deux chemins
             for m, a, b in (("Buisson", -9, -40), ("Buisson", 10, -37), ("HerbeTouffe", -4, -46), ("Buisson", 16, -30), ("Roseaux", -17, -30)): pose(m, c+d+a, YM+b, S, a*31, 1.3)
 for k in range(9):
     x = (k-4)*40; pose(("SakuraA", "SakuraC", "SakuraB")[k % 3], x+R.uniform(-6, 6), YM+104+R.uniform(-8, 8), S, R.randint(0, 359), 1.7)

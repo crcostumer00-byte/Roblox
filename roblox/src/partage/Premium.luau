@@ -41,7 +41,7 @@ Premium.offres = {
 	{ id = "o_or", genre = "onde", nom = "ONDE D'OR", couleur = rgb(255, 186, 20), robux = 79, cristaux = 40, produit = 0, texte = "Ton onde devient un poing en or" },
 	{ id = "o_rose", genre = "onde", nom = "ONDE BONBON", couleur = rgb(255, 70, 170), robux = 49, produit = 0, texte = "Une onde rose vif" },
 	{ id = "o_ombre", genre = "onde", nom = "ONDE DE L'OMBRE", couleur = rgb(92, 30, 170), robux = 99, produit = 0, sombre = true, texte = "Un poing noir et violet" },
-	{ id = "o_arc", genre = "onde", nom = "ONDE ARC-EN-CIEL", couleur = rgb(255, 255, 255), robux = 149, produit = 0, arc = true, texte = "Le poing et ses anneaux changent de couleur" },
+	{ id = "o_arc", genre = "onde", nom = "ONDE ARC-EN-CIEL", couleur = rgb(255, 255, 255), robux = 149, produit = 0, arc = true, texte = "Le poing et sa traînée changent de couleur" },
 
 	-- lots : argent (en secondes du revenu de ton enclos) et cristaux
 	{ id = "sac", genre = "lot", nom = "SAC D'ARGENT", icone = "argent", couleur = rgb(84, 200, 60), robux = 49, produit = 0, secondes = 15 * 60, hasard = true, texte = "15 minutes de ton revenu" },

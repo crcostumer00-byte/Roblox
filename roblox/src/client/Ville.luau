@@ -1023,7 +1023,8 @@ local function sols(parent: Instance)
 	end
 	rue(0, 146, 46, 220)
 	rue(0, -160, 26, 230)
-	rue(0, -231, 700, 62, nil, nil, 0.48)
+	local R = Config.Z_TORII -- tout ce qui touche à la ligne de lancement se place par rapport aux toriis
+	rue(0, R + 29, 700, 62, nil, nil, 0.48)
 	rue(0, -103, 700, 26, nil, nil, 0.47)
 	rue(0, 4, 160, 26, nil, nil, 0.49)
 	poser(q, V(112, 0.5, 112), CF(0, 0.25, 0), TERRE, M.Ground, "tube")
@@ -1038,22 +1039,25 @@ local function sols(parent: Instance)
 	-- rues pavées : { x1, z1, x2, z2 }
 	local rues = {
 		{ -11, 46, 11, 250 }, -- grand-rue du marché
-		{ -7, -92, 7, -45 }, { -7, -201, 7, -114 }, -- place, puis toriis
+		{ -7, -92, 7, -45 }, { -7, R + 59, 7, -114 }, -- place, puis toriis
 		{ -345, -114, 345, -92 }, -- devant les portails des abris
 		{ -62, -1, -44, 13 }, { 44, -3, 63, 11 }, -- boutique, salle VIP
 	}
 	local TX, T = Config.TORIIS, 12.7 * Config.ECHELLE_BASE -- entre les tatamis des toriis
 	for i = 0, #TX do
-		table.insert(rues, { if i == 0 then -345 else TX[i] + T, -219, if i == #TX then 345 else TX[i + 1] - T, -201 })
+		table.insert(rues, { if i == 0 then -345 else TX[i] + T, R + 41, if i == #TX then 345 else TX[i + 1] - T, R + 59 })
+	end
+	for _, x in TX do -- le chemin guidé, de l'enclos à la ligne de lancement (portes et flèches : client/Enclos)
+		table.insert(rues, { x - 8, R + 62, x + 8, R + Config.CHEMIN + 2 })
 	end
 	local passages = table.clone(rues)
-	for _, x in Config.TORIIS do -- les allées des abris coupent les bordures
-		table.insert(passages, { x - 9, -202, x + 9, -113 })
-		table.insert(passages, { x - 26, -220, x + 26, -200 })
+	for _, x in TX do -- les allées des abris coupent les bordures
+		table.insert(passages, { x - 9, R + Config.CHEMIN - 2, x + 9, -113 })
+		table.insert(passages, { x - 26, R + 40, x + 26, R + 60 })
 	end
 	for _, x in TX do -- sous les tatamis et les toriis : rien
-		Plaques.zone(x - 25, -254, x + 25, -204, 0.5, nil)
-		Plaques.zone(x - 29, -268, x + 29, -253, 0.5, nil)
+		Plaques.zone(x - 25, R + 6, x + 25, R + 56, 0.5, nil)
+		Plaques.zone(x - 29, R - 8, x + 29, R + 7, 0.5, nil)
 	end
 	for _, r in rues do
 		Plaques.zone(r[1] - 0.5, r[2] - 0.5, r[3] + 0.5, r[4] + 0.5, 0.5, nil)
@@ -1200,7 +1204,7 @@ local function relief(base: CFrame, parent: Instance)
 		return math.abs(x) > 408 - marge and math.abs(x) < 610 + marge and z > -350 - marge and z < 10 + marge
 	end
 	local function libre(x: number, z: number, marge: number): boolean -- ni dans le village, ni dans la zone de lancer, ni dans le couloir
-		return not geants(x, z, marge) and not (math.abs(x) < 362 + marge and z > -306 - marge and z < 266 + marge) and not (z < -250 and math.abs(x - bx) < 128 + marge)
+		return not geants(x, z, marge) and not (math.abs(x) < 362 + marge and z > Config.Z_TORII - 46 - marge and z < 266 + marge) and not (z < Config.Z_TORII + 10 and math.abs(x - bx) < 128 + marge)
 	end
 	-- cascades : deux de part et d'autre de la zone de lancer, les autres face au village
 	for _, c in { { bx - 186, debut + 40, 0.34, 2.7 }, { bx + 186, debut + 40, -0.34, 2.7 }, { -452, 110, PI / 2, 2 }, { 452, 150, -PI / 2, 2 }, { -120, 372, PI, 1.7 }, { 150, 380, PI, 1.4 }, { bx - 168, debut - 560, PI / 2, 1.8 }, { bx + 168, debut - 1050, -PI / 2, 1.8 } } do
@@ -1213,7 +1217,7 @@ local function relief(base: CFrame, parent: Instance)
 	-- rivières qui longent le village
 	local q = { parent = parent, origine = CFrame.identity, pieces = {}, e = 1 }
 	for _, s in { -1, 1 } do
-		for i = 0, 9 do
+		for i = -2, 9 do
 			local z = -280 + i * 62
 			local x = s * (386 + math.sin(i * 1.3) * 8)
 			poser(q, V(27, 0.8, 66), CF(x, 0.3, z) * A(0, s * math.cos(i * 1.3) * 0.16, 0), rgb(74, 176, 204), M.Glass).Transparency = 0.08
@@ -1227,7 +1231,7 @@ local function relief(base: CFrame, parent: Instance)
 	end
 	-- montagnes : une couronne proche, une seconde plus haute derrière, et de chaque côté du couloir
 	local places = {}
-	for i = 0, 6 do
+	for i = -1, 6 do
 		for _, s in { -1, 1 } do
 			table.insert(places, { s * (520 + i % 2 * 50), -270 + i * 112, 1.6 + a() * 0.7 })
 		end

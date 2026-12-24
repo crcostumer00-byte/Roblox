@@ -27,7 +27,7 @@ local moi = Players.LocalPlayer
 
 -- Les mesures de l'abri sont écrites pour une base simple ; E les agrandit toutes ensemble.
 local E = Config.ECHELLE_BASE
-local AVANT, ARRIERE, DEMI = 30, 72, 27 -- limites de l'abri : côté torii, côté village, demi-largeur
+local AVANT, ARRIERE, DEMI = Config.CHEMIN / E, (Config.CHEMIN + Config.ENCLOS) / E, 27 -- limites de l'abri : côté torii, côté village, demi-largeur
 local ETABLE = 19.3 -- milieu des étables
 local TERRE = CF(0, -0.4, 0) -- hors du tatami, le sol est plus bas que le pied du torii
 local HERBE = rgb(134, 182, 106)
@@ -52,7 +52,7 @@ local MANNEQUINS = {
 	{ rgb(112, 84, 226), rgb(255, 240, 130), true },
 }
 
-type Parcelle = { nom: string, base: CFrame, dossier: Folder, proprio: Player?, betes: { [number]: any }, liste: { any }, cleBetes: string, mannequin: any, niveau: number, retenu: boolean, panneaux: any, liens: { RBXScriptConnection } }
+type Parcelle = { nom: string, base: CFrame, dossier: Folder, proprio: Player?, betes: { [number]: any }, liste: { any }, cleBetes: string, mannequin: any, niveau: number, retenu: boolean, panneaux: any, chemin: Model?, liens: { RBXScriptConnection } }
 local parcelles: { [string]: Parcelle } = {}
 
 ---------------------------------------------------------------- mannequin
@@ -105,8 +105,8 @@ local function poserMannequin(p: Parcelle)
 end
 
 ---------------------------------------------------------------- panneaux (chez soi seulement)
-local function panneau(p: Parcelle, nom: string, x: number, action: string)
-	local q = { parent = p.dossier, origine = p.base * TERRE * CF(x, 0, 14) * A(0, if x < 0 then 0.35 else -0.35, 0), pieces = {} }
+local function panneau(p: Parcelle, nom: string, x: number, z: number, action: string)
+	local q = { parent = p.dossier, origine = p.base * TERRE * CF(x, 0, z) * A(0, if x < 0 then 0.35 else -0.35, 0), pieces = {} }
 	local function piece(q, taille: Vector3, cf: CFrame, couleur: Color3, forme: string) -- panneaux agrandis avec la base
 		return Bestiaire.piece(q, taille * 1.6, CF(cf.Position * 1.6) * cf.Rotation, couleur, forme)
 	end
@@ -145,12 +145,12 @@ end
 
 ---------------------------------------------------------------- créatures
 -- De chaque côté de l'allée, quatre socles d'herbe puis cinq stalles. Les deux monstres qui rapportent le plus montent la garde
--- à leur vraie taille de chaque côté du tatami ; les autres se font plus petits pour tenir sur leur socle ou dans leur stalle.
+-- à leur vraie taille le long du chemin, loin de la ligne de lancement ; les autres se font plus petits pour tenir sur leur socle ou dans leur stalle.
 local GARDES = 2
 local GRANDEUR = 0.92 -- taille des gardiens, par rapport à la révélation
 local function garde(i: number): CFrame
 	local cote = if i == 1 then 1 else -1
-	return CF(cote * 37, 0.9, 37) * A(0, cote * 1.12, 0) -- tourné vers le joueur qui vise
+	return CF(cote * 38, 0.9, if i == 1 then 96 else 142) * A(0, cote * math.pi / 2, 0) -- tournés vers le chemin, en quinconce : le voisin a les siens
 end
 local function socle(cote: number, k: number): CFrame -- k : 0 à 3
 	return CF(cote * (8.4 + k % 2 * 2.6), 0, AVANT + 5 + k * 6.6)
@@ -315,6 +315,53 @@ local function abri(p: Parcelle)
 	pose("Buisson", CF(-13.4, 0, ARRIERE - 2.6), 0.7)
 end
 
+-- Le chemin guidé, de la porte de l'enclos à la ligne de lancement : portes rouges, haies basses et flèches d'or au sol.
+-- Les pavés viennent de Ville.sols. Chez soi, les flèches s'allument l'une après l'autre dans le sens de la marche.
+local OR, OR_VIF = rgb(196, 146, 62), rgb(255, 214, 92)
+local fleches: { { pieces: { BasePart }, z: number } } = {}
+local function chemin(p: Parcelle)
+	local sol = p.base * TERRE
+	local decor = creer("Model", { Name = "Chemin" }, p.dossier)
+	local q = { parent = decor, origine = sol, pieces = {} }
+	local debut, fin = Config.CHEMIN - 6, 64
+	for i = 0, 4 do -- portes : les mêmes toriis que sur la ligne, à la taille du joueur
+		Ville.objet("Torii", sol * CF(0, 0, 76 + i * 23), 0.78, decor)
+	end
+	for _, s in { -1, 1 } do
+		for i = 0, 4 do -- entre deux portes, une haie de briques et ses fleurs
+			local z = if i == 0 then 67 else 64.5 + i * 23
+			local long = if i == 0 then 9 else 17
+			piece(q, V(1.6, 1.3, long), CF(s * 10.2, 0.65, z), rgb(88, 150, 84), "bloc").CastShadow = false
+			piece(q, V(1.9, 0.4, long + 0.3), CF(s * 10.2, 0.2, z), rgb(150, 132, 128), "bloc").CastShadow = false
+			for k = 1, if i == 0 then 1 else 3 do
+				local o = Maillages.brique(1, 1, V(0.9, 0.5, 0.9), if k % 2 == 0 then rgb(250, 226, 214) else rgb(244, 134, 164))
+				o.CFrame, o.CastShadow, o.Parent = sol * CF(s * 10.2, 1.5, z + (k - 2) * 5), false, decor
+			end
+		end
+	end
+	for z = debut, fin, -9 do -- flèches : deux barres en pointe, vers le lancement
+		local l = {}
+		for _, s in { -1, 1 } do
+			local o = piece(q, V(4.2, 0.14, 1.15), CF(s * 1.42, 0.34, z) * A(0, -s * 0.62, 0), OR, "bloc")
+			o.CastShadow = false
+			table.insert(l, o)
+		end
+		if p.proprio == moi then
+			table.insert(fleches, { pieces = l, z = z })
+		end
+	end
+	return decor
+end
+
+-- Panneau suspendu à la première porte de chaque bout, chez soi : où mène le chemin.
+local function ecriteau(p: Parcelle, z: number, mot: string, face: Enum.NormalId)
+	local q = { parent = p.dossier, origine = p.base * TERRE, pieces = {} }
+	piece(q, V(10.6, 2.9, 0.5), CF(0, 14.6, z), BOIS2, "bloc")
+	local plaque = piece(q, V(10, 2.3, 0.7), CF(0, 14.6, z), LAQUE, "bloc")
+	local g = creer("SurfaceGui", { Name = "Texte", Face = face, CanvasSize = Vector2.new(500, 115), LightInfluence = 0, SizingMode = Enum.SurfaceGuiSizingMode.FixedSize }, plaque)
+	texte({ Position = UDim2.fromOffset(14, 16), Size = UDim2.fromOffset(472, 84), Text = mot, TextColor3 = OR_VIF }, g, 6)
+end
+
 local function proprietaire(p: Parcelle, id: number)
 	for _, l in p.liens do
 		l:Disconnect()
@@ -335,20 +382,28 @@ local function proprietaire(p: Parcelle, id: number)
 	construireMannequin(p, j and j:GetAttribute("Mannequin") or 1)
 	poserMannequin(p)
 	if j == moi and not p.panneaux then
-		p.panneaux = { mannequin = panneau(p, "AmeliorerMannequin", -31, "Acheter"), places = panneau(p, "Places", 31, "Agrandir") }
+		p.panneaux = { mannequin = panneau(p, "AmeliorerMannequin", -31, 14, "Acheter"), places = panneau(p, "Places", 19, Config.CHEMIN - 9, "Agrandir") }
 		creer("ProximityPrompt", { Name = "Mannequin", ActionText = "S'entraîner", ObjectText = "", MaxActivationDistance = 11, RequiresLineOfSight = false }, creer("Attachment", { CFrame = p.base * Enclos.MANNEQUIN * CF(0, 4, 1) }, workspace.Terrain))
 		majPanneaux(p)
+		ecriteau(p, 170.2, "LANCEMENT", Enum.NormalId.Back)
+		ecriteau(p, 73.8, "MON ENCLOS", Enum.NormalId.Front)
+		fleches = {}
+		if p.chemin then -- le chemin a été dessiné avant que la place soit à nous
+			p.chemin:Destroy()
+			p.chemin = chemin(p)
+		end
 	end
 end
 
 function Enclos.creer(emplacement: Instance, base: CFrame)
-	local p: Parcelle = { nom = emplacement.Name, base = base, dossier = creer("Folder", { Name = "Enclos" }, workspace), proprio = nil, betes = {}, liste = {}, cleBetes = "", mannequin = nil, niveau = 0, retenu = false, panneaux = nil, liens = {} }
+	local p: Parcelle = { nom = emplacement.Name, base = base, dossier = creer("Folder", { Name = "Enclos" }, workspace), proprio = nil, betes = {}, liste = {}, cleBetes = "", mannequin = nil, niveau = 0, retenu = false, panneaux = nil, chemin = nil, liens = {} }
 	parcelles[p.nom] = p
 	proprietaire(p, emplacement:GetAttribute("Proprio") or 0)
 	emplacement:GetAttributeChangedSignal("Proprio"):Connect(function()
 		proprietaire(p, emplacement:GetAttribute("Proprio") or 0)
 	end)
 	abri(p)
+	p.chemin = chemin(p)
 end
 
 -- Pendant le coup et le voyage, mon enclos garde le secret : la créature gagnée n'y arrive qu'après l'œuf.
@@ -382,12 +437,20 @@ local prochaine = 0
 RunService.Heartbeat:Connect(function(dt)
 	local camera = workspace.CurrentCamera.CFrame.Position
 	local t = os.clock()
+	for _, f in fleches do -- une vague lente, de l'enclos vers le lancement
+		local u = (t * 0.45 + f.z / 72) % 1
+		local c = OR:Lerp(OR_VIF, math.max(0, 1 - u * 2.2) ^ 1.5)
+		for _, o in f.pieces do
+			o.Color = c
+		end
+	end
 	for _, p in parcelles do
 		if p.mannequin.choc > 0 then
 			p.mannequin.choc = math.max(0, p.mannequin.choc - dt * 1.6)
 			poserMannequin(p)
 		end
-		if (p.base.Position - camera).Magnitude > 230 then
+		local vu = p.base:PointToObjectSpace(camera) -- distance au plus proche point du chemin ou de l'enclos
+		if (vu - V(0, 0, math.clamp(vu.Z, 0, Config.CHEMIN + Config.ENCLOS))).Magnitude > 200 then
 			continue
 		end
 		if p.proprio == moi and t > prochaine then -- chez soi, une créature prise au hasard dit sa réplique

@@ -22,7 +22,7 @@ local Config = charger("src/partage/Config")
 for _, o in Plan.objets do -- abris : rien du village dedans, et un torii devant chacun
 	for i, tx in Config.TORIIS do
 		local x, z = o[2] - tx, o[4] - Config.Z_TORII
-		local dedans = math.abs(x) < 55 and z > 60 and z < 144
+		local dedans = math.abs(x) < 55 and z > Config.CHEMIN and z < Config.CHEMIN + Config.ENCLOS or math.abs(x) < 13 and z > 60 and z < Config.CHEMIN + 1 -- et rien sur le chemin
 		assert(not dedans or o[3] > 20, `{o[1]} dans l'abri {i}`)
 	end
 end

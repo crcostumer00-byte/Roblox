@@ -29,10 +29,12 @@ charger("src/client/Promeneurs").demarrer()
 if fs.isFile("src/client/Geants.luau") then charger("src/client/Geants").demarrer(); F.avancer(tonumber(require("@lune/process").args[1]) or 6) end
 local B = bases[3].Position
 charger("src/client/Plaques").demarrer()
+local Z = Config.Z_TORII
 local VUES = {
-	s_base = { B.X, 150, -175, B.X, 0, -205 }, s_haut = { B.X + 70, 100, -40, B.X, 0, -165 }, s_entree = { B.X, 9, -82, B.X, 9, -150 }, s_dedans = { B.X + 1, 9, -196, B.X - 16, 6, -150 }, s_droite = { B.X - 6, 9, -124, B.X + 28, 6, -165 },
-	s_torii = { B.X + 8, 14, -190, B.X, 12, -260 }, s_rue = { 6, 8, 236, 0, 12, 100 }, s_place = { -30, 9, 62, 14, 14, -20 }, s_tout = { 250, 230, 300, 0, 0, -90 }, s_allee = { 0, 10, -60, 0, 10, -200 },
-	s_lancer = { B.X, 9, -238, B.X, 9, -330 }, s_zone = { B.X + 60, 70, -262, B.X - 6, 0, -390 }, s_zone2 = { B.X - 12, 7, -330, B.X + 40, 12, -400 }, s_zone3 = { B.X + 8, 10, -450, B.X, 16, -530 }, s_canal = { B.X + 36, 6, -300, B.X + 42, 5, -380 },
+	s_base = { B.X, 190, Z + 150, B.X, 0, Z + 110 }, s_haut = { B.X + 90, 120, Z + 300, B.X, 0, Z + 130 }, s_entree = { B.X, 9, -82, B.X, 9, -150 }, s_dedans = { B.X + 1, 9, -196, B.X - 16, 6, -150 }, s_droite = { B.X - 6, 9, -124, B.X + 28, 6, -165 },
+	s_chemin = { B.X, 9, Z + 196, B.X, 5, Z + 100 }, s_chemin2 = { B.X + 15, 26, Z + 200, B.X - 2, 2, Z + 90 }, s_retour = { B.X - 3, 9, Z + 30, B.X, 9, Z + 120 },
+	s_torii = { B.X + 8, 14, Z + 70, B.X, 12, Z }, s_rue = { 6, 8, 236, 0, 12, 100 }, s_place = { -30, 9, 62, 14, 14, -20 }, s_tout = { 270, 260, 260, 0, 0, -170 }, s_allee = { 0, 10, -60, 0, 10, -200 },
+	s_lancer = { B.X, 9, Z + 22, B.X, 9, Z - 70 }, s_zone = { B.X + 60, 70, Z - 2, B.X - 6, 0, Z - 130 }, s_zone2 = { B.X - 12, 7, Z - 70, B.X + 40, 12, Z - 140 }, s_zone3 = { B.X + 8, 10, Z - 190, B.X, 16, Z - 270 }, s_canal = { B.X + 36, 6, Z - 40, B.X + 42, 5, Z - 120 },
 	s_dragon = { 20, 12, 60, -60, 90, -40 }, s_oni = { -330, 30, -100, -500, 70, -150 }, s_tortue = { 330, 26, -100, 480, 40, -170 }, s_pre = { 120, 10, -60, 220, 10, 60 }, s_pre2 = { -100, 40, 60, -260, 4, 120 },
 	s_prom = { -16, 6, 46, -2, 4, 28 }, s_loin = { -60, 40, -40, -60, 40, -430 },
 }

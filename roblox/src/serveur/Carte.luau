@@ -3,6 +3,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Partage = ReplicatedStorage:WaitForChild("Partage")
+local Config = require(Partage.Config)
 local Plan = require(Partage.Plan)
 
 local TERRE = Color3.fromRGB(176, 104, 66)
@@ -98,8 +99,8 @@ local function limites(parent: Instance)
 	terre.Transparency = 0
 	terre.Color = TERRE
 	terre.Material = Enum.Material.Ground
-	invisible(parent, "Sol", CFrame.new(0, SOL - 2, -40), Vector3.new(800, 4, 760))
-	for _, m in { { 352, -22, 2, 560 }, { -352, -22, 2, 560 }, { 0, -302, 706, 2 }, { 0, 256, 706, 2 } } do
+	invisible(parent, "Sol", CFrame.new(0, SOL - 2, -100), Vector3.new(800, 4, 880))
+	for _, m in { { 352, -83, 2, 680 }, { -352, -83, 2, 680 }, { 0, Config.Z_TORII - 42, 706, 2 }, { 0, 256, 706, 2 } } do
 		invisible(parent, "Limite", CFrame.new(m[1], 40, m[2]), Vector3.new(m[3], 80, m[4])).CanQuery = false
 	end
 end

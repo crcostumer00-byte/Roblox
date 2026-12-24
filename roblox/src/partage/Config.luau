@@ -2,7 +2,9 @@
 return {
 	NB_EMPLACEMENTS = 6,
 	TORIIS = { -290, -182, -74, 74, 182, 290 }, -- leur x (mêmes valeurs dans modeles/plan.py et outils/generer_carte.py)
-	Z_TORII = -260,
+	Z_TORII = -380,
+	CHEMIN = 180, -- du torii (ligne de lancement) à l'entrée de l'enclos : une allée guidée les relie
+	ENCLOS = 84, -- profondeur de l'enclos
 	ECHELLE_BASE = 2, -- taille des enclos, des toriis et de leurs abris
 	ECHELLE_CREATURES = 2, -- taille des créatures partout dans le jeu
 	VITESSE = 32, -- marche, en studs par seconde (16 dans Roblox par défaut)
@@ -26,7 +28,6 @@ return {
 	PORTEE_DEPART = 10,
 	DELAI_ENTRAINEMENT = 0.3, -- entre deux coups sur le mannequin
 	DELAI_TIR = 2.5, -- entre deux ondes
-	DISTANCE_SERVEUR = 135, -- tolérance du serveur autour de son torii
 
 	-- Enclos et sac
 	PLACES_DEPART = 6,

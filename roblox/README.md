@@ -34,7 +34,8 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
 - `client/Geants` : le dragon, l'oni et la tortue-île, décor animé par le code. Morceaux dans `outils/sculpture/monstres.py` (`python3 modeles.py geant-`).
 - `modeles/scripts_abris/` : abris des créatures (étable, portail, murets, socles), allégés par `ville.py`. `python3 outils/plan.py` réécrit les objets de `src/partage/Plan.luau` d'après `modeles/plan.py`.
 - `outils/sculpture/cubes.py` : style du jeu, « faces plates, cubique mais réaliste ». Toutes les sculptures y passent : boîtes aux arêtes vives (`cubiser`, `batir`), petits cubes (`cailler`), dessins à la main (`caisses`, par exemple `lion`, `chat`, `lanterne_rue` dans `ville.py`).
-- `client/Energie` : poing géant de charge et explosion du contact. `client/Fluidite` : mesure les images par seconde (relevé dans la console de Studio) et allège le décor si l'appareil peine.
+- Chemin guidé (`client/Enclos`, `chemin`) : `Config.CHEMIN` = distance entre la ligne de lancement et l'enclos (180 studs), `Config.Z_TORII` = la ligne. Portes rouges, haies, flèches dorées, écriteaux. `YM` dans `modeles/plan.py` suit la ligne.
+- `client/Energie` : le poing géant sculpté (`outils/sculpture/poing.py`, `src/modeles/poing.txt`), à la couleur de peau du joueur, et sa traînée (rubans `Trail`) ; la charge et l'anneau du contact. `Energie.poing` : le poing en briques de secours. `client/Fluidite` : mesure les images par seconde (relevé dans la console de Studio) et allège le décor si l'appareil peine.
 - Tailles : `ECHELLE_BASE`, `ECHELLE_CREATURES`, `DEPART_COULOIR` (zone de lancer), `LONGUEUR_BIOME` dans `Partage/Config` ; les x des torii sont aussi dans `modeles/plan.py` et `outils/generer_carte.py`.
 - `client/Corps` : corps en blocs, marche, course et saut de secours, seulement si Roblox refuse les modèles 3D de l'avatar (erreur 403).
 - `partage/Premium` : toutes les offres de la boutique Robux (prix conseillés, bonus, recharges). Pour vendre : publier le jeu, créer chaque produit sur le tableau de bord de Roblox, recopier son numéro dans `produit`. À 0 : gratuit dans Studio, « BIENTÔT » en ligne.
@@ -43,11 +44,12 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
 - Style du jeu : briques à plots, couleurs mates, une seule caméra lente par coup, aucun flash plein écran.
   - `client/Maillages.brique(nx, nz, taille, couleur)` : une brique à plots (1x1 à 8x8). `client/Plaques` : le tapis de plots qui suit la caméra sur tous les sols (`Plaques.zone`, `Plaques.fond`).
   - `outils/sculpture/briques.py` : ajoute les plots aux sculptures et adoucit leurs couleurs (`python3 briques.py [préfixe…]`, à relancer après `modeles.py`, `brainrot.py` ou `ville.py`). Les plots lointains sont masqués.
-  - `client/Effets` : fondu, briques qui volent, couronne, onde, sol soulevé. `client/Energie.poing` : le poing en briques.
+  - `client/Effets` : fondu, briques qui volent, couronne, onde, sol soulevé. `client/Energie.geant` : le vrai poing et sa traînée.
   - `client/Chargement` et `client/Maquette` : écran de chargement, une maquette en briques montée au rythme du chargement.
 - `lune run tests/chargement` : images de l'écran de chargement (`g_debut`, `g_milieu`, `g_plein`).
 - `lune run tests/partie premium` : images de la boutique Robux et des deux animations (environ 40 s).
 - `lune run tests/monstres [id…]` : images des monstres au repos (`m_<id>`) et en plein rugissement (`r_<id>`), et contrôle qu'aucune pièce ne saute. `lune run tests/partie monstres` : gardiens dans la base ; avec `4` ou `5` : réveil LEGENDARIO ou DIVINO. Un seul test à images à la fois : ils écrivent dans le même fichier.
+- `lune run tests/partie vol` : le poing géant et sa traînée, de l'élan à l'œuf (images `tir-…`, environ 40 s).
 - `lune run tests/partie visee` : images de la lunette, d'un coup, des fenêtres et du corps de secours (environ 15 s).
 - `lune run tests/vues` : images rapides du village, des abris et des géants (environ 5 s).
 - `client/EffetsGants` : arc-en-ciel, ronde, particules, lumière et traînée des 25 gants (`effets` dans `Objets`). Pour un gant neuf : une ligne dans `Objets.gants`, un dessin dans `outils/sculpture/gants.py`.

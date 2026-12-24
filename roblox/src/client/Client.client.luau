@@ -58,7 +58,6 @@ local moi = Players.LocalPlayer
 local C, K = Config.COULEURS, Interface.COULEURS
 
 local DISTANCE_EFFETS = 300
-local CHEZ_SOI = 128 -- jusqu'au bout de l'enclos
 local RECUL = 3.4 -- le joueur frappe à cette distance du torii
 local TAP = 0.12 -- un appui plus court n'est pas une visée
 local BREF = 0.4 -- sur le gros bouton : relâché avant, la lunette reste ouverte et le clic suivant frappe
@@ -165,7 +164,7 @@ local function viser(touche: InputObject?)
 	if etat ~= "libre" or not base or not personnage or not racine or not h or not Monde.pret() then
 		return
 	end
-	if (racine.Position - base.Position).Magnitude > CHEZ_SOI then
+	if not Economie.chezSoi(base:PointToObjectSpace(racine.Position)) then
 		return
 	end
 	Effets.finPrise(true)
@@ -228,7 +227,7 @@ local function contact(base: CFrame, personnage: Model, nom: string, precision: 
 	return gel
 end
 
--- Avant le coup : un seul plan, lent, qui glisse autour du joueur pendant que le poing géant s'assemble brique par brique.
+-- Avant le coup : un seul plan, lent, qui glisse autour du joueur pendant que le poing géant grandit.
 local energie: any = nil
 local function lacher(explose: boolean?)
 	if energie then
@@ -247,7 +246,8 @@ local function prendreElan(personnage: Model, nom: string, sol: CFrame, suite: (
 		return suite()
 	end
 	local rang, couleur = Spectacle.rang(nom), Gants.sillage(moi) or Spectacle.couleur(nom)
-	energie = Energie.charger(main, sol, couleur, rang)
+	local teinte, style = Cosmetiques.onde(moi, couleur)
+	energie = Energie.charger(main, sol, teinte, rang, Energie.peau(moi), style)
 	if not Reglages.gros then
 		energie.poing(0.4)
 		return suite()
@@ -378,7 +378,8 @@ Evenements.Onde.OnClientEvent:Connect(function(d)
 		toucheLegere(base, personnage)
 	end, function()
 		contact(base, personnage, d.attaque, d.precision, false)
-		Voyage.depart(base, Cosmetiques.onde(joueur, Gants.sillage(joueur) or Spectacle.couleur(d.attaque)))
+		local couleur, style = Cosmetiques.onde(joueur, Gants.sillage(joueur) or Spectacle.couleur(d.attaque))
+		Voyage.depart(base, couleur, style, Energie.peau(joueur))
 	end, Spectacle.rythme(d.attaque))
 end)
 
@@ -418,7 +419,7 @@ end
 local function entrainer()
 	local base = maBase()
 	local personnage, racine, h = valide()
-	if etat ~= "libre" or not base or not personnage or not racine or not h or (racine.Position - base.Position).Magnitude > CHEZ_SOI then
+	if etat ~= "libre" or not base or not personnage or not racine or not h or not Economie.chezSoi(base:PointToObjectSpace(racine.Position)) then
 		return
 	end
 	majEntrainement()
@@ -689,7 +690,7 @@ RunService.RenderStepped:Connect(function(dt)
 		Interface.evenement(Economie.evenement(workspace:GetServerTimeNow()))
 		majPouvoir()
 		local base, personnage = maBase(), moi.Character
-		local ici = base ~= nil and personnage ~= nil and (personnage:GetPivot().Position - base.Position).Magnitude < CHEZ_SOI
+		local ici = base ~= nil and personnage ~= nil and Economie.chezSoi(base:PointToObjectSpace(personnage:GetPivot().Position))
 		if ici ~= chezSoi then
 			chezSoi = ici
 			Interface.chezSoi(ici)

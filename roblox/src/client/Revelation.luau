@@ -1,6 +1,6 @@
 -- Animations des créatures très rares, entre l'œuf et la révélation. Un clic les passe.
 -- LEGENDARIO : l'œuf monte au milieu d'une tour de briques d'or qui se construit autour de lui, puis s'ouvre.
--- DIVINO : la nuit tombe, les dix mondes entrent dans l'œuf un par un, puis un poing géant en briques descend du ciel et l'ouvre.
+-- DIVINO : la nuit tombe, les dix mondes entrent dans l'œuf un par un, puis un poing géant descend du ciel et l'ouvre.
 -- Puis, pour les deux, le réveil du monstre : un cercle se dessine au sol, une ombre immense en sort, ses yeux s'allument,
 -- et il rugit : ses couleurs, ses effets et son nom arrivent d'un coup.
 local Lighting = game:GetService("Lighting")

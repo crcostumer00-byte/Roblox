@@ -1,4 +1,4 @@
--- L'onde de choc traverse la ville puis les biomes : poing géant en briques, anneaux, briques du sol soulevées, dés de chance, nom des biomes, puis l'œuf et la créature.
+-- L'onde de choc traverse la ville puis les biomes : poing géant et sa traînée, dés de chance, nom des biomes, puis l'œuf et la créature.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -134,107 +134,22 @@ function Voyage.verdict(precision: number)
 end
 
 ---------------------------------------------------------------- l'onde de choc
-local franc = Energie.franc
-
--- Un poing géant en briques pousse un dôme de briques translucides ; des anneaux restent derrière lui et s'élargissent.
-local ANNEAUX, SEGMENTS, VIE = 4, 16, 0.9
--- style (facultatif, voir Cosmetiques) : arc = les couleurs défilent ; sombre = poing presque noir.
--- vitrine : vrai dans une fenêtre 3D de l'interface, où les pièces se déplacent une par une.
-local function construireOnde(parent: Instance, couleur: Color3, e: number, style, vitrine: boolean?)
-	local arc, nuit = style ~= nil and style.arc, if style ~= nil and style.sombre then 0.5 else 1
-	local main = creer("Model", { Name = "PoingDeBriques" }, parent)
-	local vif, clair = franc(couleur, 0.88 * nuit), franc(couleur, 0.98):Lerp(BLANC, 0.3)
-	local morceaux = Energie.poing(couleur, nuit)
-	local pieces, places, tons = Energie.monter(main, morceaux, e), {}, {}
-	for i, x in morceaux do
-		places[i], tons[i] = CF(x.cf.Position * e) * x.cf.Rotation, select(3, x.couleur:ToHSV())
-	end
-	local poing = #pieces
-	local function brique(taille: Vector3, c: Color3, clarte: number): BasePart
-		local o = Maillages.brique(1, 2, taille, c)
-		o.CFrame, o.Transparency = CF(0, -60, 0), clarte
-		o.Parent = parent
-		return o
-	end
-	-- le dôme : cercles de plus en plus larges vers l'arrière, briques couchées comme des tuiles
-	for k, c in { { 7.4, -1.6, 1.1, clair, 0.3 }, { 10.4, 1.8, 1.3, vif, 0.4 }, { 12.8, 6, 1.5, vif, 0.52 } } do
-		for i = 1, SEGMENTS do
-			table.insert(pieces, brique(V(c[1] * 2 * math.sin(math.pi / SEGMENTS) * 0.86, c[3] * 0.8, c[3] * 2.2) * e, if i % 4 == 0 then clair else c[4], c[5]))
-			local cf = A(0, 0, i / SEGMENTS * math.pi * 2 + k * 0.2) * CF(0, c[1], c[2]) * A(0.6 - k * 0.1, 0, 0)
-			places[#pieces], tons[#pieces] = CF(cf.Position * e) * cf.Rotation, 0.95
-		end
-	end
-	-- anneaux laissés sur le passage
-	local traces = {}
-	for k = 1, ANNEAUX do
-		local l = {}
-		for i = 1, SEGMENTS do
-			l[i] = brique(V(1, 1, 1), if k % 2 == 0 then clair else vif, 1)
-		end
-		traces[k] = { pieces = l, ne = -9, cf = CFrame.identity, cadres = {} }
-	end
-	local cadres = {}
-	local suivant, dernier = 1, nil
+-- Un vrai poing géant et sa traînée, rien d'autre. Il naît petit en vrillant, comme un vrai direct, puis file droit.
+-- style (facultatif, voir Cosmetiques) ; vitrine : vrai dans une fenêtre 3D de l'interface, sans traînée ; peau : celle du joueur local par défaut.
+local TRAINEE = 26
+local function construireOnde(parent: Instance, couleur: Color3, e: number, style, vitrine: boolean?, peau: Color3?)
+	local poser = Energie.geant(parent, couleur, peau or Energie.peau(Players.LocalPlayer), style, if vitrine then -1 else TRAINEE)
 	return function(cf: CFrame, t: number)
-		local ouvre = 0.35 + 0.65 * Bestiaire.doux(t / 0.5) -- elle naît dans le poing puis s'ouvre
-		local tour = A(0, 0, t * 0.5)
-		for i, l in places do
-			local ici = if i > poing then tour * l else l
-			cadres[i] = cf * (CF(ici.Position * V(ouvre, ouvre, 1)) * ici.Rotation)
-		end
-		if vitrine then
-			for i, o in pieces do
-				o.CFrame = cadres[i]
-			end
-		else
-			workspace:BulkMoveTo(pieces, cadres, Enum.BulkMoveMode.FireCFrameChanged)
-		end
-		if arc then
-			for i, o in pieces do
-				o.Color = Color3.fromHSV(((cadres[i].Position - cf.Position).Magnitude * 0.03 / e + t * 0.12) % 1, 0.6, tons[i])
-			end
-		end
-		if not dernier or (cf.Position - dernier).Magnitude > 22 * e then
-			dernier = cf.Position
-			traces[suivant].ne, traces[suivant].cf = t, cf
-			suivant = suivant % ANNEAUX + 1
-		end
-		for _, a in traces do
-			local age = (t - a.ne) / VIE
-			if age > 1.2 or vitrine then
-				continue
-			end
-			age = math.min(age, 1)
-			local r = (8 + 12 * (1 - (1 - age) ^ 2)) * e
-			local cote = 2 * r * math.sin(math.pi / SEGMENTS) * 0.6 * (1 - age)
-			for i, o in a.pieces do
-				o.Size, o.Transparency = V(cote, 0.9 * e * (1 - age), 1.6 * e * (1 - age)) + V(0.05, 0.05, 0.05), 0.35 + 0.65 * age
-				a.cadres[i] = a.cf * A(0, 0, i / SEGMENTS * math.pi * 2) * CF(0, r, 0)
-			end
-			workspace:BulkMoveTo(a.pieces, a.cadres, Enum.BulkMoveMode.FireCFrameChanged)
-		end
+		local ouvre = Bestiaire.doux(t / 0.5)
+		poser(cf * A(0, 0, -1.3 * (1 - ouvre) + math.sin(t * 1.7) * 0.05), e * (0.35 + 0.65 * ouvre), t)
 	end
 end
 Voyage.onde = construireOnde
 
--- Le sol s'ouvre sous l'onde : les briques se soulèvent de chaque côté et restent en place.
-local function eventrer(parent: Instance, sol: CFrame, b, force: number)
-	for _, s in { -1, 1 } do
-		for k = 1, 2 do
-			local e = (1.9 + math.random() * 1.3) * (0.7 + force * 0.3)
-			local pose = CF(s * (5.5 + k * 3 + math.random()), 0, (math.random() - 0.5) * 10) * A(0, math.random(0, 3) * math.pi / 2 + (math.random() - 0.5) * 0.4, 0) * A(0, 0, s * -(0.12 + math.random() * 0.3))
-			local o = Maillages.brique(2, 2, V(2, 1.2, 2) * e, if k == 1 then b.sol else b.sol2)
-			o.CFrame = sol * pose * CF(0, -e * 1.4, 0)
-			o.Parent = parent
-			TweenService:Create(o, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { CFrame = sol * pose * CF(0, e * (0.1 + math.random() * 0.35), 0) }):Play()
-		end
-	end
-end
-
 -- L'onde d'un autre joueur : on la voit seulement partir sous son torii.
-function Voyage.depart(base: CFrame, couleur: Color3, style)
+function Voyage.depart(base: CFrame, couleur: Color3, style, peau: Color3?)
 	local m = creer("Model", { Name = "Onde" }, workspace)
-	local avancer = construireOnde(m, couleur, 1.3, style)
+	local avancer = construireOnde(m, couleur, 1.3, style, false, peau)
 	local debut = os.clock()
 	local suivi
 	suivi = RunService.Heartbeat:Connect(function()
@@ -284,7 +199,7 @@ local function construireOeuf(parent: Instance, b)
 end
 
 ---------------------------------------------------------------- le voyage
-local GRAND = 1.7 -- taille de l'onde, à la mesure des biomes
+local GRAND = 2.1 -- taille de l'onde, à la mesure des biomes
 local enCours: { arreter: () -> () }? = nil
 
 local function onDoux(u: number): number
@@ -307,7 +222,6 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 	local duree = Voyage.duree(d.biome)
 	local scene = creer("Model", { Name = "Voyage" }, workspace)
 	local avancerOnde = construireOnde(scene, couleur, GRAND * (1 + d.biome * 0.04), style)
-	local sillon = -2
 
 	bandes.Visible, fBiome.Visible, fDes.Visible, fChance.Visible = true, true, true, true
 	local taux = {}
@@ -496,15 +410,11 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 		tDistance.Text = `{math.floor(math.max(0, z + 4))} m`
 		local cf = Monde.point(0, 5.4 * GRAND, z)
 		avancerOnde(cf, t)
-		while sillon < z - 10 do
-			sillon += 16
-			eventrer(scene, Monde.point(0, if ici == 0 then -0.5 else 0, sillon), sol, 0.8 + d.precision * 0.6)
-		end
 		Monde.passage(cf.Position)
-		if t - derniereTrace > 0.2 then -- terre soulevée et anneaux laissés derrière
+		if t - derniereTrace > 0.3 then -- un peu de poussière au ras du sol, de chaque côté
 			derniereTrace = t
 			for _, x in { -17, 17 } do
-				Effets.nuages((cf * CF(x, -4.4 * GRAND, 6)).Position, base.LookVector * -8, 2, if x < 0 then sol.sol2 else sol.plante2, 2)
+				Effets.nuages((cf * CF(x, -4.4 * GRAND, 6)).Position, base.LookVector * -8, 1, sol.sol2, 1.6)
 			end
 		end
 		if t - dernierDe > 0.13 then
@@ -526,11 +436,11 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 			surgir(tChance)
 			table.remove(bonus, 1)
 		end
-		-- la caméra part de derrière le joueur, glisse doucement sur le côté, puis revient dans l'axe
-		local cote = math.sin(math.min(1, t / duree) * math.pi) * (if d.biome % 2 == 0 then 18 else -18)
-		cote *= 0.5 + 0.5 * math.clamp((z - Config.DEPART_COULOIR + 60) / 90, 0, 1) -- au-dessus de l'avenue, on reste entre les arbres
+		-- la caméra part de derrière le joueur, glisse doucement du côté du pouce, puis revient dans l'axe
+		local cote = math.sin(math.min(1, t / duree) * math.pi) * -36
+		cote *= 0.32 + 0.68 * math.clamp((z - Config.DEPART_COULOIR + 60) / 90, 0, 1) -- au-dessus de l'avenue, on reste entre les arbres
 		local v = Bestiaire.doux(t / 1.4)
-		local vue = CFrame.lookAt(Monde.point(cote, 10 + 16 * v, z - 32 - 18 * v + math.abs(cote) * 0.4).Position, Monde.point(0, 8, z + 16).Position)
+		local vue = CFrame.lookAt(Monde.point(cote, 10 + 13 * v - math.abs(cote) * 0.2, z - 42 - 20 * v + math.abs(cote) * 1.36).Position, Monde.point(cote * 0.12, 9.5, z + 15).Position)
 		return vue, 72
 	end
 

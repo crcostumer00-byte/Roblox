@@ -20,6 +20,11 @@ Economie.mannequins = {
 -- Places d'enclos : prix pour passer de n à n + 2.
 Economie.places = { [6] = 1e3, [8] = 80e3, [10] = 10e6, [12] = 800e6, [14] = 60e9, [16] = 4e12 }
 
+-- Vrai si ce point, dans le repère du torii, est chez le joueur : ligne de lancement, chemin ou enclos.
+function Economie.chezSoi(p: Vector3): boolean
+	return math.abs(p.X) < 60 and math.abs(p.Y) < 60 and p.Z > -40 and p.Z < Config.CHEMIN + Config.ENCLOS + 2
+end
+
 ---------------------------------------------------------------- précision et portée
 -- distance : écart entre le curseur et le centre de la cible, en part de la hauteur d'écran.
 function Economie.precision(distance: number): number

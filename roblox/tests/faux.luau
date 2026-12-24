@@ -304,6 +304,37 @@ function F.lancer(chemin)
 	tache.spawn(f)
 end
 
+-- Rubans (Trail) : on garde le chemin de leurs deux attaches, comme Roblox.
+local rubans, neuf = {}, roblox.Instance.new
+env.Instance = { new = function(c, ...) local o = neuf(c, ...); if c == "Trail" then table.insert(rubans, { o = o, k = {} }) end return o end }
+local function lieu(a) local p = a and a.Parent; return if p and p:IsA("BasePart") then (p.CFrame * a.CFrame).Position else nil end
+function F.tracer()
+	for i = #rubans, 1, -1 do
+		local r = rubans[i]; local o = r.o
+		local vivant, dedans = pcall(o.IsDescendantOf, o, monde)
+		if not vivant then table.remove(rubans, i) continue end
+		if not dedans then continue end
+		local a, b = lieu(o.Attachment0), lieu(o.Attachment1)
+		if a and b and o.Enabled then table.insert(r.k, { t = F.heure, a = a, b = b }) end
+		while r.k[1] and F.heure - r.k[1].t > o.Lifetime do table.remove(r.k, 1) end
+	end
+end
+function F.traces()
+	local l = {}
+	for _, r in rubans do
+		if #r.k < 2 or not pcall(function() return r.o.Parent.Parent.Name end) then continue end
+		local o, p = r.o, {}
+		local function sur(q, u) for i = 2, #q do if u <= q[i].Time then local v = (u - q[i - 1].Time) / math.max(1e-6, q[i].Time - q[i - 1].Time); return q[i - 1].Value, q[i].Value, v end end return q[#q].Value, q[#q].Value, 0 end
+		for _, k in r.k do
+			local u = math.clamp((F.heure - k.t) / o.Lifetime, 0, 1); local m = (k.a + k.b) / 2
+			local t1, t2, tv = sur(o.Transparency.Keypoints, u); local w1, w2, wv = sur(o.WidthScale.Keypoints, u); local c1, c2, cv = sur(o.Color.Keypoints, u)
+			table.insert(p, { m.X, m.Y, m.Z, (k.a - k.b).Magnitude / 2 * (w1 + (w2 - w1) * wv), 1 - (t1 + (t2 - t1) * tv), c1.R + (c2.R - c1.R) * cv, c1.G + (c2.G - c1.G) * cv, c1.B + (c2.B - c1.B) * cv })
+		end
+		table.insert(l, p)
+	end
+	return l
+end
+
 -- Fait passer le temps, image par image.
 function F.avancer(duree, chaque)
 	local fin = F.heure + duree
@@ -323,6 +354,7 @@ function F.avancer(duree, chaque)
 		R.Heartbeat:Fire(PAS)
 		for _, f in R.rendu do f(PAS) end
 		R.RenderStepped:Fire(PAS)
+		F.tracer()
 		if chaque and chaque() then return true end
 	end
 	return false
@@ -380,7 +412,7 @@ function F.vue()
 	local cf = camera.CFrame
 	local but = cf * CF.new(0, 0, -10)
 	local grains, lampes = F.effets(monde)
-	return { cam = { cf.X, cf.Y, cf.Z }, cible = { but.X, but.Y, but.Z }, champ = camera.FieldOfView, grains = grains, lampes = lampes }
+	return { cam = { cf.X, cf.Y, cf.Z }, cible = { but.X, but.Y, but.Z }, champ = camera.FieldOfView, grains = grains, lampes = lampes, rubans = F.traces() }
 end
 function F.arbre(o)
 	local t = { classe = o.ClassName, nom = o.Name, enfants = {} }

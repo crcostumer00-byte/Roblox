@@ -1,7 +1,7 @@
 """Construit le squelette de la carte (carte/Carte.model.json) : les 6 emplacements de torii et le point d'apparition.
 Le reste du village est pose par src/serveur/Carte.luau au lancement. Usage : python3 outils/generer_carte.py"""
 import json, os
-XT, Z, SOL = (-290, -182, -74, 74, 182, 290), -260, 0.5  # memes valeurs que modeles/plan.py
+XT, Z, SOL = (-290, -182, -74, 74, 182, 290), -380, 0.5  # memes valeurs que modeles/plan.py
 def part(nom, pos, taille, classe="Part", **plus):
     return {"Name": nom, "ClassName": classe, "Properties": {"Size": list(taille), "CFrame": {"CFrame": {"position": list(pos), "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}},
             "Anchored": True, "Transparency": 1, "CanQuery": False, "CanTouch": False, "TopSurface": "Smooth", "BottomSurface": "Smooth", **plus}, "Children": []}
