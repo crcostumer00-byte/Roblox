@@ -275,7 +275,7 @@ Evenements.Frappe.OnServerEvent:Connect(function(joueur, precision, elan)
 	ranger(joueur, enclos, sac)
 
 	Evenements.Onde:FireAllClients({
-		joueur = joueur.UserId, emplacement = etat.emplacement.Name, attaque = joueur:GetAttribute("Attaque"),
+		joueur = joueur.UserId, emplacement = etat.emplacement.Name, attaque = Objets.jouee(joueur:GetAttribute("Attaque"), precision),
 		precision = precision, parfait = parfait, portee = portee, biome = biome, avancee = avancee,
 		des = des, chance = chance, etoiles = etoiles, creature = creature, nouvelle = nouvelle, prime = prime,
 	})

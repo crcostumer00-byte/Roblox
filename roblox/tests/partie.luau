@@ -69,7 +69,7 @@ local function tirer(ecart, nom)
 	UIS.InputEnded:Fire(clic, false)
 	F.avancer(0.12)
 	assert(not trouver("Lunette").Enabled)
-	if nom then photo(nom .. "-verdict") end
+	if nom then F.avancer(0.12); photo(nom .. "-elan"); F.avancer(0.45); photo(nom .. "-poing"); F.avancer(0.45); photo(nom .. "-coup") end
 	assert(F.avancer(4, function() return trouver("Bandes").Visible end), "l'onde ne part pas")
 	assert(dernier, "pas de réponse du serveur")
 	return dernier
@@ -77,8 +77,9 @@ end
 local function finir(nom)
 	local d = dernier
 	if nom then
-		F.avancer((1.5 + 0.42 * d.biome) * 0.3); photo(nom .. "-vol")
-		F.avancer((1.5 + 0.42 * d.biome) * 0.45); photo(nom .. "-vol2")
+		F.avancer(0.25); photo(nom .. "-naissance")
+		F.avancer((2.1 + 0.42 * d.biome) * 0.2); photo(nom .. "-vol")
+		F.avancer((2.1 + 0.42 * d.biome) * 0.45); photo(nom .. "-vol2")
 	end
 	assert(F.avancer(9, function() return trouver("Oeuf").Visible end), "pas d'œuf")
 	if nom then F.avancer(0.6); photo(nom .. "-oeuf") end
@@ -105,7 +106,7 @@ do
 	assert(#Cre.lire(moi:GetAttribute("Enclos")) == 1 and moi:GetAttribute("Cristaux") == 1 and moi:GetAttribute("Pieces") > 0)
 	assert(#F.monde:GetDescendants() > 100)
 	F.avancer(3)
-	d = tirer(0.19); assert(d.precision < 0.2, "précision " .. d.precision); finir(); F.avancer(3)
+	d = tirer(0.19, "petit"); assert(d.precision < 0.2, "précision " .. d.precision); finir("petit"); F.avancer(3)
 
 	-- entraînement
 	local avant = moi:GetAttribute("Portee")

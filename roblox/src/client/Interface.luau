@@ -263,7 +263,7 @@ end
 
 ---------------------------------------------------------------- boutons carrés à gauche et à droite
 local function carre(nom: string, legende: string, icone: string, y: number, surClic: () -> ())
-	local b = cadre({ Classe = "TextButton", Name = nom, Text = "", AutoButtonColor = true, AnchorPoint = V2(0, 0.5), Position = UDim2.new(0, 10, 0.46, y), Size = px(66, 66), BackgroundColor3 = K.fond2 }, jeu, 12, 3.5)
+	local b = cadre({ Classe = "TextButton", Name = nom, Text = "", AutoButtonColor = true, AnchorPoint = V2(0, 0.5), Position = UDim2.new(0, 22, 0.46, y), Size = px(66, 66), BackgroundColor3 = K.fond2 }, jeu, 12, 3.5)
 	grandir(b)
 	Interface.icone(icone, { AnchorPoint = V2(0.5, 0), Position = UDim2.new(0.5, 0, 0, 3), Size = px(44, 44) }, b)
 	texte({ AnchorPoint = V2(0.5, 1), Position = UDim2.new(0.5, 0, 1, 2), Size = px(74, 21), Text = legende }, b, 2.5)
@@ -284,18 +284,18 @@ end
 -- les deux boutons se rapprochent sur un petit écran
 local function ranger()
 	local s = echelles[1].Scale
-	bBoutique.Position, bIndex.Position = UDim2.new(0, 10, 0.46, -40 * s), UDim2.new(0, 10, 0.46, 40 * s)
+	bBoutique.Position, bIndex.Position = UDim2.new(0, 22, 0.46, -40 * s), UDim2.new(0, 22, 0.46, 40 * s)
 end
 ranger()
 ecran:GetPropertyChangedSignal("AbsoluteSize"):Connect(ranger)
 
-local bCreatures = cadre({ Classe = "TextButton", Name = "BoutonCreatures", Text = "", AutoButtonColor = true, AnchorPoint = V2(1, 0.5), Position = UDim2.new(1, -10, 0.46, 0), Size = px(54, 54), BackgroundColor3 = K.orange }, jeu, 12, 3.5)
+local bCreatures = cadre({ Classe = "TextButton", Name = "BoutonCreatures", Text = "", AutoButtonColor = true, AnchorPoint = V2(1, 0.5), Position = UDim2.new(1, -22, 0.46, 0), Size = px(54, 54), BackgroundColor3 = K.orange }, jeu, 12, 3.5)
 grandir(bCreatures)
 Interface.icone("patte", { AnchorPoint = V2(0.5, 0.5), Position = part(0.5, 0.5), Size = part(0.78, 0.78) }, bCreatures)
 Interface.boutonCreatures = bCreatures
 
 ---------------------------------------------------------------- compteurs (bas gauche)
-local bas = creer("Frame", { Name = "Compteurs", AnchorPoint = V2(0, 1), Position = UDim2.new(0, 12, 1, -10), Size = px(280, 104), BackgroundTransparency = 1 }, jeu)
+local bas = creer("Frame", { Name = "Compteurs", AnchorPoint = V2(0, 1), Position = UDim2.new(0, 22, 1, -16), Size = px(280, 104), BackgroundTransparency = 1 }, jeu)
 grandir(bas)
 local compteurs = {}
 for i, c in { { "cristal", K.cristal }, { "portee", K.portee }, { "argent", K.argent } } do

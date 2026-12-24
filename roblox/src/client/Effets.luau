@@ -23,6 +23,7 @@ dossier.Parent = workspace
 local function calme(): boolean
 	return GuiService.ReducedMotionEnabled
 end
+Effets.calme = calme
 
 ---------------------------------------------------------------- lignes de vitesse
 local ecran = Instance.new("ScreenGui")

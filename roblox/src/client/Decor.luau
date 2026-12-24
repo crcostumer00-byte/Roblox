@@ -9,8 +9,9 @@ local DISTANCE_CONTOURS = 130
 
 local Decor = {}
 
-local function petales()
-	local modeles = ReplicatedStorage:FindFirstChild("Modeles")
+-- importes : les modèles importés se chargent sur cet appareil.
+local function petales(importes: boolean)
+	local modeles = importes and ReplicatedStorage:FindFirstChild("Modeles")
 	local fx = modeles and modeles:FindFirstChild("Fx_Petale")
 	local modele = fx and fx:FindFirstChildWhichIsA("BasePart")
 	local dossier = Instance.new("Folder")
@@ -86,9 +87,11 @@ local function contours()
 	end
 end
 
-function Decor.demarrer()
-	petales()
-	task.spawn(contours)
+function Decor.demarrer(importes: boolean)
+	petales(importes)
+	if importes then
+		task.spawn(contours)
+	end
 end
 
 return Decor

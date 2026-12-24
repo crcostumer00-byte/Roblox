@@ -19,7 +19,7 @@ return {
 	-- Parcours des biomes (studs)
 	LONGUEUR_BIOME = 130,
 	LARGEUR_COULOIR = 64,
-	DEPART_COULOIR = 14, -- du torii au premier biome
+	DEPART_COULOIR = 140, -- du torii au premier biome : la grand-rue du village
 
 	PORTEE_DEPART = 10,
 	DELAI_ENTRAINEMENT = 0.3, -- entre deux coups sur le mannequin

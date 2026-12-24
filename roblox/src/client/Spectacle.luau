@@ -24,6 +24,9 @@ local COULEURS = {
 -- 1 légère, 2 moyenne, 3 spéciale
 local RANGS = { Eclair = 1, Toupie = 2, Dragon = 2, Pluie = 2, Meteore = 3, Seisme = 3, Final = 3 }
 
+-- Ralenti d'anime des coups trop rapides pour être vus
+local RYTHMES = { Eclair = 0.36, Toupie = 0.7, Dragon = 0.62, Pluie = 0.9 }
+
 local Spectacle = {}
 
 type Contexte = { personnage: Model, sol: CFrame, couleur: Color3, trainee: Color3, vivant: () -> boolean }
@@ -95,12 +98,26 @@ local DEROULE: { [string]: { any } } = {
 function Spectacle.jouer(personnage: Model, nom: string, sol: CFrame, trainee: Color3?, vivant: () -> boolean)
 	local c: Contexte = { personnage = personnage, sol = sol, couleur = COULEURS[nom], trainee = trainee or COULEURS[nom], vivant = vivant }
 	for _, etape in DEROULE[nom] do
-		task.delay(etape[1], function()
+		task.delay(etape[1] / Spectacle.rythme(nom), function()
 			if vivant() and personnage.Parent then
 				etape[2](c)
 			end
 		end)
 	end
+end
+
+function Spectacle.rythme(nom: string): number
+	return RYTHMES[nom] or 1
+end
+
+-- Avant le coup : l'énergie se rassemble sur le personnage.
+function Spectacle.concentrer(nom: string, sol: CFrame, duree: number)
+	local couleur = COULEURS[nom]
+	for i = 0, 3 do
+		task.delay(i * duree / 4, Effets.onde, sol * CFrame.new(0, 0.3 + i * 0.9, 0) * PLAT, 11 - i, 0.8, if i % 2 == 0 then couleur else BLANC, duree * 0.55)
+	end
+	Effets.particules("paillettes", 16 + RANGS[nom] * 8, sol * CFrame.new(0, 0.6, 0), couleur)
+	Effets.nuages((sol * CFrame.new(0, 0.3, 0)).Position, Vector3.yAxis * 3, 6 + RANGS[nom] * 2, C.papier, 1)
 end
 
 function Spectacle.couleur(nom: string): Color3

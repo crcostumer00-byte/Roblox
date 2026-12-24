@@ -1,5 +1,7 @@
 -- Ce qui se débloque à la boutique : attaques et gants. Calculs purs (serveur, client et tests).
 -- Le joueur garde ses achats dans des attributs texte : « Eclair,Toupie ».
+local Config = require(script.Parent.Config)
+
 local M = Enum.Material
 local rgb = Color3.fromRGB
 
@@ -51,6 +53,21 @@ function Objets.lire(genre: string, texte: string?): { [string]: boolean }
 		r.Eclair = true -- toujours acquise
 	end
 	return r
+end
+
+-- Attaque vraiment jouée : un beau tir déclenche une attaque plus forte, même pas encore achetée (spectacle seulement).
+-- Même résultat chez tout le monde : le tirage vient de la précision.
+local BONUS = { super = { "Toupie", "Dragon", "Pluie" }, parfait = { "Meteore", "Seisme", "Final" } }
+function Objets.jouee(choisie: string, precision: number): string
+	local liste = if precision >= Config.PARFAIT then BONUS.parfait elseif precision >= Config.SUPER then BONUS.super else nil
+	if not liste then
+		return choisie
+	end
+	local autre = liste[math.floor(precision * 9973) % #liste + 1]
+	local function rang(id: string): number
+		return table.find(Objets.attaques, parId.attaque[id]) or 1
+	end
+	return if rang(choisie) >= rang(autre) then choisie else autre
 end
 
 function Objets.ecrire(genre: string, possedes: { [string]: boolean }): string

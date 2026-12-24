@@ -14,7 +14,7 @@ type Lecture = {
 	articulations: { [string]: any }, clip: any, echelle: number,
 	phase: string, t: number, poids: number, charge: number, gel: number,
 	avant: { [string]: CFrame }, depuis: number, dernieres: { [string]: CFrame },
-	touche: number, auTouche: ((number) -> ())?, auContact: (() -> ())?,
+	vitesse: number, touche: number, auTouche: ((number) -> ())?, auContact: (() -> ())?,
 }
 local lectures: { [Model]: Lecture } = {}
 
@@ -67,6 +67,7 @@ local function commencer(personnage: Model, nom: string, phase: string): Lecture
 		avant = if ancien then ancien.dernieres else {},
 		depuis = 0,
 		dernieres = {},
+		vitesse = 1,
 		touche = 1,
 		auTouche = nil,
 		auContact = nil,
@@ -87,10 +88,11 @@ function Poing.reglerCharge(personnage: Model, charge: number)
 end
 
 -- Lance une attaque. auTouche(i) à chaque coup intermédiaire, auContact au coup décisif.
-function Poing.frapper(personnage: Model, nom: string, auTouche: (number) -> (), auContact: () -> ())
+-- vitesse : ralenti du mouvement jusqu'au contact (1 = vitesse réelle).
+function Poing.frapper(personnage: Model, nom: string, auTouche: (number) -> (), auContact: () -> (), vitesse: number?)
 	local l = commencer(personnage, nom, "frappe")
 	if l then
-		l.auTouche, l.auContact = auTouche, auContact
+		l.auTouche, l.auContact, l.vitesse = auTouche, auContact, vitesse or 1
 	else
 		task.delay(clips[nom].touches[#clips[nom].touches], auContact)
 	end
@@ -137,7 +139,7 @@ local function avancer(l: Lecture, dt: number)
 		l.gel -= dt
 		return
 	end
-	l.t += dt
+	l.t += dt * (if l.phase == "frappe" and l.touche <= #l.clip.touches then l.vitesse else 1)
 	if l.phase ~= "frappe" then
 		return
 	end

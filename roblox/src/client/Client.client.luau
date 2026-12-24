@@ -22,6 +22,7 @@ local Monde = require(script.Parent.Monde)
 local Poing = require(script.Parent.Poing)
 local Sons = require(script.Parent.Sons)
 local Spectacle = require(script.Parent.Spectacle)
+local Ville = require(script.Parent.Ville)
 local Visee = require(script.Parent.Visee)
 local Voyage = require(script.Parent.Voyage)
 
@@ -226,6 +227,31 @@ local function contact(base: CFrame, personnage: Model, nom: string, precision: 
 	return gel
 end
 
+-- Plan d'anime avant le coup : gros plan sur le visage, puis sur le poing qui se charge.
+local function prendreElan(personnage: Model, nom: string, sol: CFrame, suite: () -> ())
+	local tete, main = personnage:FindFirstChild("Head"), Poing.main(personnage, nom)
+	if Effets.calme() or not tete or not main then
+		return suite()
+	end
+	local duree = 0.7 + 0.12 * Spectacle.rang(nom)
+	local depart, tour = os.clock(), sol.Rotation
+	Spectacle.concentrer(nom, sol, duree)
+	Sons.jouer("charge", 1.3)
+	Effets.lignes(0.62, duree)
+	Effets.cadrer(function()
+		local u = math.clamp((os.clock() - depart) / duree, 0, 1)
+		if u < 0.55 then
+			local v = u / 0.55
+			local but = tete.Position
+			return CFrame.lookAt(but + tour * Vector3.new(2.3 - v * 0.8, -0.5, -4.4 + v * 0.7), but) * CFrame.Angles(0, 0, -0.12), 46 - 12 * v
+		end
+		local v = (u - 0.55) / 0.45
+		local but = main.Position
+		return CFrame.lookAt(but + tour * Vector3.new(3.4 - v, 0.9, 2.6 - v * 0.8), but) * CFrame.Angles(0, 0, 0.16), 52 - 16 * v
+	end)
+	task.delay(duree, suite)
+end
+
 local function relacher()
 	maintenu = false
 	if etat ~= "visee" then
@@ -244,61 +270,67 @@ local function relacher()
 	Evenements.Frappe:FireServer(precision, e)
 	Voyage.verdict(precision)
 
-	local nom = moi:GetAttribute("Attaque") or "Eclair"
+	local nom = Objets.jouee(moi:GetAttribute("Attaque") or "Eclair", precision)
 	local attaque = Attaques.attaques[nom]
-	local tContact = attaque.touches[#attaque.touches]
+	local rythme = Spectacle.rythme(nom)
+	local tContact = attaque.touches[#attaque.touches] / rythme
 	local sol = base * CFrame.new(0, 0, RECUL * Poing.echelle(personnage))
-	Sons.elan(nom)
-	Spectacle.jouer(personnage, nom, sol, Gants.sillage(moi), function()
-		return coup == numero
-	end)
-	if Spectacle.rang(nom) > 1 then
-		Effets.lignes(0.3, tContact)
-	end
-	if attaque.etoile then
-		task.delay(attaque.etoile, function()
-			local main = Poing.main(personnage, nom)
-			if main and coup == numero then
-				Effets.eclatPoing(main, tContact - attaque.etoile)
-				Sons.jouer("charge", 1.6)
+	prendreElan(personnage, nom, sol, function()
+		if coup ~= numero then
+			return
+		end
+		Sons.elan(nom)
+		Spectacle.jouer(personnage, nom, sol, Gants.sillage(moi), function()
+			return coup == numero
+		end)
+		if Spectacle.rang(nom) > 1 then
+			Effets.lignes(0.3, tContact)
+		end
+		if attaque.etoile then
+			task.delay(attaque.etoile / rythme, function()
+				local main = Poing.main(personnage, nom)
+				if main and coup == numero then
+					Effets.eclatPoing(main, tContact - attaque.etoile / rythme)
+					Sons.jouer("charge", 1.6)
+				end
+			end)
+		end
+		Effets.finPrise(true)
+		Poing.frapper(personnage, nom, function()
+			if coup == numero then
+				toucheLegere(base, personnage, true)
 			end
+		end, function()
+			-- connexion lente : le poing reste figé jusqu'à la réponse du serveur
+			local limite = os.clock() + 1.5
+			while not recu and os.clock() < limite and coup == numero do
+				Poing.figer(personnage, 0.1)
+				task.wait()
+			end
+			if coup ~= numero then
+				return
+			end
+			local d = recu
+			if not d then -- coup refusé par le serveur
+				Effets.finPrise(true)
+				Poing.arreter(personnage)
+				return liberer()
+			end
+			local gel = contact(base, personnage, nom, precision, true)
+			task.wait(gel + 0.16)
+			if coup ~= numero then
+				return
+			end
+			changer("voyage")
+			Voyage.jouer(d, base, Gants.sillage(moi) or Spectacle.couleur(nom), function()
+				Effets.finPrise(true)
+				Poing.arreter(personnage)
+				liberer()
+			end)
+		end, rythme)
+		Effets.filmer(sol, Poing.echelle(personnage), attaque.camera, function()
+			return Poing.temps(personnage)
 		end)
-	end
-	Effets.finPrise(true)
-	Poing.frapper(personnage, nom, function()
-		if coup == numero then
-			toucheLegere(base, personnage, true)
-		end
-	end, function()
-		-- connexion lente : le poing reste figé jusqu'à la réponse du serveur
-		local limite = os.clock() + 1.5
-		while not recu and os.clock() < limite and coup == numero do
-			Poing.figer(personnage, 0.1)
-			task.wait()
-		end
-		if coup ~= numero then
-			return
-		end
-		local d = recu
-		if not d then -- coup refusé par le serveur
-			Effets.finPrise(true)
-			Poing.arreter(personnage)
-			return liberer()
-		end
-		local gel = contact(base, personnage, nom, precision, true)
-		task.wait(gel + 0.16)
-		if coup ~= numero then
-			return
-		end
-		changer("voyage")
-		Voyage.jouer(d, base, Gants.sillage(moi) or Spectacle.couleur(nom), function()
-			Effets.finPrise(true)
-			Poing.arreter(personnage)
-			liberer()
-		end)
-	end)
-	Effets.filmer(sol, Poing.echelle(personnage), attaque.camera, function()
-		return Poing.temps(personnage)
 	end)
 end
 
@@ -322,7 +354,7 @@ Evenements.Onde.OnClientEvent:Connect(function(d)
 	end, function()
 		contact(base, personnage, d.attaque, d.precision, false)
 		Voyage.depart(base, Gants.sillage(joueur) or Spectacle.couleur(d.attaque))
-	end)
+	end, Spectacle.rythme(d.attaque))
 end)
 
 ---------------------------------------------------------------- 3. s'entraîner sur le mannequin
@@ -568,7 +600,6 @@ majStats()
 changer("libre")
 Interface.chezSoi(false)
 Gants.demarrer()
-Decor.demarrer()
 if (carte:GetAttribute("Manquants") or 0) > 0 and RunService:IsStudio() then
 	Interface.alerte(`VILLAGE INCOMPLET : {carte:GetAttribute("Manquants")} MORCEAUX MANQUENT. ARRÊTE LE TEST ET ROUVRE LE FICHIER D'ORIGINE.`)
 end
@@ -582,3 +613,5 @@ while not maBase() do -- le serveur donne un torii à chaque joueur
 	moi:GetAttributeChangedSignal("Emplacement"):Wait()
 end
 Monde.construire(maBase() :: CFrame)
+Ville.construire(maBase() :: CFrame, Monde.surCiel)
+Decor.demarrer(Ville.modeles)

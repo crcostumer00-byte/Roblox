@@ -22,9 +22,13 @@ local Monde = {}
 local PLANTES = {}
 type Pinceau = { parent: Instance, origine: CFrame, pieces: { BasePart } }
 
+local feuillage = Enum.Material.SmoothPlastic -- celui du biome en cours de dessin
 local function boules(p: Pinceau, cf: CFrame, e: number, liste, a: Color3, b: Color3, neon: boolean?)
 	for i, q in liste do
-		piece(p, V(q[4], q[5] or q[4] * 0.8, q[4]) * e, cf * CF(V(q[1], q[2], q[3]) * e), if i % 2 == 0 then b else a, nil, neon)
+		local o = piece(p, V(q[4], q[5] or q[4] * 0.8, q[4]) * e, cf * CF(V(q[1], q[2], q[3]) * e), if i % 2 == 0 then b else a, nil, neon)
+		if not neon and o.Size.X > 2 then
+			o.Material = feuillage
+		end
 	end
 end
 local FEUILLAGE = { { 0, 9.6, 0, 8.4, 5.4 }, { 3, 8.2, 0.8, 5.6, 4 }, { -3.2, 8.4, 0.6, 5.8, 4.2 }, { 0.6, 8, 3, 5.2, 3.8 }, { 0.2, 8.2, -3, 5.4, 3.8 }, { 1.2, 11.6, 0.4, 5, 3.4 } }
@@ -197,6 +201,7 @@ end
 function Monde.biome(n: number, entree: CFrame): Folder
 	local b = Biomes.liste[n]
 	local a = hasard(n * 97)
+	feuillage = b.matieres[4]
 	local dossier = Instance.new("Folder")
 	dossier.Name = "Biome" .. n
 	local relief = Instance.new("Model") -- tout ce qui porte un contour noir
@@ -211,7 +216,7 @@ function Monde.biome(n: number, entree: CFrame): Folder
 	local long = L / rangees
 	for i = 0, 3 do
 		for k = 0, rangees - 1 do
-			piece(sol, V(pas, 2, long), CF(-BORD + (i + 0.5) * pas, SOL - 1, -(k + 0.5) * long), if (i + k) % 2 == 0 then b.sol else b.sol2, "bloc")
+			piece(sol, V(pas, 2, long), CF(-BORD + (i + 0.5) * pas, SOL - 1, -(k + 0.5) * long), if (i + k) % 2 == 0 then b.sol else b.sol2, "bloc").Material = b.matieres[1]
 		end
 	end
 	-- falaises : blocs de hauteurs différentes, coiffés, avec deux grottes
@@ -225,12 +230,13 @@ function Monde.biome(n: number, entree: CFrame): Folder
 			end
 			local h = 20 + a() * 12
 			local x = s * (BORD + 7 + a() * 2.5)
-			piece(p, V(17, h, l), CF(x, h / 2 - 1, -(z + l / 2)), b.roche:Lerp(NOIR, a() * 0.14), "bloc")
-			piece(p, V(18.4, 2.6, l + 0.8), CF(x, h - 0.4, -(z + l / 2)), b.mousse, "bloc")
+			piece(p, V(17, h, l), CF(x, h / 2 - 1, -(z + l / 2)), b.roche:Lerp(NOIR, a() * 0.14), "bloc").Material = b.matieres[2]
+			piece(p, V(17.8, h * 0.34, l * 0.7), CF(x - s * 1.6, h * 0.17 - 1, -(z + l * 0.42)), b.roche:Lerp(BLANC, 0.1), "bloc").Material = b.matieres[2] -- pied de falaise
+			piece(p, V(18.4, 2.6, l + 0.8), CF(x, h - 0.4, -(z + l / 2)), b.mousse, "bloc").Material = b.matieres[3]
 			for k = 0, 2 do -- mousse qui coule sur la paroi
-				piece(p, V(2.2, 3 + a() * 5, l * 0.24), CF(x - s * 8.5, h - 2.4, -(z + l * (0.2 + k * 0.3))), b.mousse)
+				piece(p, V(2.2, 3 + a() * 5, l * 0.24), CF(x - s * 8.5, h - 2.4, -(z + l * (0.2 + k * 0.3))), b.mousse).Material = b.matieres[3]
 			end
-			piece(p, V(6, 5 + a() * 5, 9), CF(x - s * 8, 1, -(z + l * a())), b.roche:Lerp(BLANC, 0.08))
+			piece(p, V(6, 5 + a() * 5, 9), CF(x - s * 8, 1, -(z + l * a())), b.roche:Lerp(BLANC, 0.08)).Material = b.matieres[2]
 			if i % 3 == 1 and l > 16 then -- grotte d'où sortent les créatures
 				local g = CF(x - s * 8.6, 0, -(z + l / 2))
 				piece(p, V(1.4, 15, 11), g * CF(0, 1.6, 0), NOIR)
@@ -276,6 +282,9 @@ end
 
 -- Fuji, montagnes, arbres et rochers du village qui se trouvent sur le passage. (Chez ce joueur seulement.)
 local ciel: Model? = nil
+function Monde.surCiel(m: Model)
+	ciel = m
+end
 local function degager(base: CFrame)
 	local decor = workspace.Carte:FindFirstChild("Decor")
 	for _, m in if decor then decor:GetChildren() else {} do
@@ -303,20 +312,20 @@ function Monde.construire(base: CFrame)
 	dossier.Name = "Couloir"
 	dossier.Parent = workspace
 	couloir = { base = base, biomes = {}, dossier = dossier }
-	-- seuil de bois entre le torii et le premier biome
+	-- seuil de bois sous le torii
 	local p = { parent = dossier, origine = base, pieces = {} }
 	for i = 0, 5 do
-		piece(p, V(LARG, 0.7, 1.9), CF(0, SOL - 0.3, -Config.DEPART_COULOIR + 11 - i * 2), if i % 2 == 0 then rgb(150, 92, 60) else rgb(132, 78, 52), "bloc")
+		piece(p, V(LARG, 0.7, 1.9), CF(0, SOL - 0.3, 1.6 - i * 2), if i % 2 == 0 then rgb(150, 92, 60) else rgb(132, 78, 52), "bloc")
 	end
 	-- entrée : les deux falaises vues du village finissent en rochers et en mousse, pas en mur plat
 	local b, a = Biomes.liste[1], hasard(11)
 	for _, s in { -1, 1 } do
 		for i = 0, 9 do
 			local h = 3 + (i % 5) * 5 + a() * 3
-			piece(p, V(9 + a() * 5, 8 + a() * 4, 5), CF(s * (BORD + 1 + (i // 5) * 9 + a() * 3), h - 2, -Config.DEPART_COULOIR - 0.6), b.roche:Lerp(BLANC, a() * 0.12))
+			piece(p, V(9 + a() * 5, 8 + a() * 4, 5), CF(s * (BORD + 1 + (i // 5) * 9 + a() * 3), h - 2, -Config.DEPART_COULOIR - 0.6), b.roche:Lerp(BLANC, a() * 0.12)).Material = b.matieres[2]
 		end
 		for i = 0, 5 do
-			piece(p, V(4, 5 + a() * 7, 2.4), CF(s * (BORD + i * 3.2), 19 - a() * 2, -Config.DEPART_COULOIR + 1), b.mousse:Lerp(BLANC, i % 2 * 0.15))
+			piece(p, V(4, 5 + a() * 7, 2.4), CF(s * (BORD + i * 3.2), 19 - a() * 2, -Config.DEPART_COULOIR + 1), b.mousse:Lerp(BLANC, i % 2 * 0.15)).Material = b.matieres[3]
 		end
 		PLANTES.cerisiers(p, CF(s * (BORD + 7), SOL, -Config.DEPART_COULOIR + 7), 1.1, b, a)
 	end
@@ -347,6 +356,7 @@ function Monde.toutMontrer(oui: boolean)
 end
 
 local visibles, dernierTri = {}, 0
+local cielPose: CFrame? = nil
 local function trier(camera: Vector3)
 	local change = false
 	for n, v in (couloir :: any).biomes do
@@ -389,7 +399,11 @@ RunService.Heartbeat:Connect(function(dt)
 	-- le ciel peint suit la caméra : on ne sort jamais du décor
 	if ciel then
 		local loin = couloir.base:PointToObjectSpace(camera).Z < -20
-		ciel:PivotTo(if entier or loin then CF(couloir.base.X, 0, camera.Z - 520) else CFrame.identity)
+		local voulu = if entier or loin then CF(couloir.base.X, 0, math.floor((camera.Z - 520) / 12) * 12) else CFrame.identity
+		if voulu ~= cielPose then
+			cielPose = voulu
+			ciel:PivotTo(voulu)
+		end
 	end
 	for _, v in couloir.biomes do
 		if not v.proche then

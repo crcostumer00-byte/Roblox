@@ -17,6 +17,7 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
   `Biomes`, `Creatures`, `Objets` (attaques et gants), `Attaques` (poses et caméras, écrit par `outils/attaques/attaques.py`).
 - `src/serveur` : `Serveur` décide de tout, `Sauvegarde`, `Carte` (pose le village selon `Plan` et `Catalogue`).
 - `src/client` : `Client` (déroulé), `Visee` (lunette), `Voyage` (onde, dés, révélation), `Monde` (couloir des biomes),
+  `Ville` (village, grand-rue, montagnes, cascades et ciel dessinés en pièces simples ; reprend seul les modèles importés de `Carte` s'ils se chargent),
   `Bestiaire` (créatures), `Enclos`, `Interface`, `Boutique`, `Index`, `MesCreatures`, `Poing`, `Spectacle`, `Effets`, `Sons`.
 - `modeles/` : scripts Blender du village. `outils/attaques/apercu/ecran.cjs` : image de l'écran hors Roblox.
 
