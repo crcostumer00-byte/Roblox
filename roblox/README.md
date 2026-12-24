@@ -21,6 +21,9 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
   `Bestiaire` (créatures), `Enclos`, `Interface` (dont `penche`, le bouton penché du menu et de la boutique), `Boutique`, `Index`, `MesCreatures`, `MesQuetes`, `Palmares` (classement), `Poing`, `Spectacle`, `Effets`, `Sons`.
 - `modeles/` : scripts Blender du village. `outils/attaques/apercu/ecran.cjs` : image de l'écran hors Roblox.
 
+- `outils/sculpture/` : sculptures Blender (combattant, gants, créatures, plantes, falaises). `lune run outils/sculpture/exporter`, puis `python3 modeles.py [nom…]` dans ce dossier (`pip install bpy numpy scikit-image`) ; image : `python3 montrer.py sortie.png nom…`.
+- `src/modeles/` : les sculptures en texte. `client/Maillages` en fait des maillages au démarrage (aucun import), `client/Combattant` habille les joueurs. Si Roblox refuse, le jeu garde ses formes simples et affiche l'erreur dans Studio. Jeu publié : activer « Allow Mesh / Image APIs ».
+
 Reconstruire : `python3 outils/generer_carte.py && rojo build -o dist/PoingFinal.rbxl`
 Tester hors Studio : `sh tests/lancer.sh`
 Les modèles du village déjà importés sont dans `carte/village/`. Après un nouvel import : enregistrer la place, puis `lune run outils/extraire_village place.rbxl`.

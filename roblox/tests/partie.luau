@@ -16,13 +16,17 @@ for i = 1, Config.NB_EMPLACEMENTS do
 end
 F.cache["src/serveur/Carte"] = { construire = function() end, position = function() return CF.new(0, 0, 50) end }
 local corps = I("Model"); corps.Name = "Perso"
-for n, y in { HumanoidRootPart = 0, Head = 1.6, UpperTorso = 0.2, RightHand = -0.4, LeftHand = -0.4, RightLowerArm = 0, LeftLowerArm = 0, RightFoot = -2.8, LeftFoot = -2.8 } do
-	local p = I("Part"); p.Name = n; p.Size = V3.new(1, 1, 1); p.CFrame = CF.new(if n:find("Right") then 1.2 elseif n:find("Left") then -1.2 else 0, 3 + y, if n:find("Hand") then -1 else 0); p.Parent = corps
+local membres = { HumanoidRootPart = { 0, 0, 2, 2, 1 }, LowerTorso = { 0, -0.8, 2, 0.4, 1 }, UpperTorso = { 0, 0.2, 2, 1.6, 1 }, Head = { 0, 1.6, 1.2, 1.2, 1.2 } }
+for cote, s in { Right = 1, Left = -1 } do -- corps R15 debout : x, y, tailles
+	membres[cote .. "UpperArm"], membres[cote .. "LowerArm"], membres[cote .. "Hand"] = { 1.5 * s, 0.369, 1, 1.169, 1 }, { 1.5 * s, -0.224, 1, 1.052, 1 }, { 1.5 * s, -0.9, 1, 0.3, 1 }
+	membres[cote .. "UpperLeg"], membres[cote .. "LowerLeg"], membres[cote .. "Foot"] = { 0.5 * s, -1.421, 1, 1.217, 1 }, { 0.5 * s, -2.201, 1, 1.193, 1 }, { 0.5 * s, -2.899, 1, 0.3, 1 }
+end
+for n, d in membres do
+	local p = I("Part"); p.Name = n; p.Size = V3.new(d[3], d[4], d[5]); p.CFrame = CF.new(d[1], 3 + d[2], 0); p.Parent = corps
 end
 local h = I("Humanoid"); h.HipHeight = 2; h.Health = 100; h.Sit = false; h.WalkSpeed = Config.VITESSE; h.Parent = corps
 corps.Parent = F.monde
 moi.Character = corps
-corps:FindFirstChild("HumanoidRootPart").Size = V3.new(2, 2, 1)
 
 F.lancer("src/serveur/Serveur.server.luau")
 F.avancer(0.2)
@@ -49,6 +53,15 @@ local function photo(nom)
 	apercus[nom].scene.pieces = F.scene(F.monde)
 end
 local function ecrirePhotos()
+	local m = {}
+	for i, q in F.maillages do
+		local v, c, t = {}, {}, {}
+		for _, p in q.v do table.insert(v, p.X) table.insert(v, p.Y) table.insert(v, p.Z) end
+		for _, k in q.c do table.insert(c, k.R) table.insert(c, k.G) table.insert(c, k.B) end
+		for _, f in q.t do for _, k in f do table.insert(t, k - 1) end end
+		m[i] = { v = v, c = c, t = t }
+	end
+	fs.writeFile("/tmp/apercu-maillages.json", serde.encode("json", m))
 	for nom, a in apercus do fs.writeFile(`/tmp/apercu-{nom}.json`, serde.encode("json", a)) end
 end
 

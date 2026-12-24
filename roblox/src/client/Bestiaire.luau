@@ -1,10 +1,12 @@
--- Les 50 créatures, sculptées par le code (rondeurs et blocs). Aucun modèle à importer.
+-- Les 50 créatures. Dessinées ici en formes simples, elles servent de base aux sculptures Blender (outils/sculpture),
+-- que le jeu montre à la place dès qu'elles sont prêtes.
 -- Une créature regarde vers -z, ses pattes touchent y = 0, elle mesure environ 4 studs.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Partage = ReplicatedStorage:WaitForChild("Partage")
 local Biomes = require(Partage.Biomes)
 local Creatures = require(Partage.Creatures)
+local Maillages = require(script.Parent.Maillages)
 
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local rgb = Color3.fromRGB
@@ -694,8 +696,14 @@ end
 function Bestiaire.construire(c: Creatures.Creature, cf: CFrame, parent: Instance): ({ BasePart }, { CFrame })
 	local d = FICHES[c.id]
 	local p: Pinceau = { parent = parent, origine = cf, pieces = {} }
-	FAMILLES[d[1]](p, d)
+	local sculptee = Maillages.poser(p, c.id, CFrame.identity, V(1, 1, 1))
+	if not sculptee then
+		FAMILLES[d[1]](p, d)
+	end
 	teinter(p.pieces, cf, c.teinte)
+	if sculptee and c.teinte == 4 then
+		Maillages.arcEnCiel(c.id, p.pieces)
+	end
 	local e = Creatures.tailles[c.taille].echelle
 	local places = {}
 	for i, o in p.pieces do
@@ -714,8 +722,9 @@ end
 function Bestiaire.mesure(places: { CFrame }, pieces: { BasePart }): (number, number)
 	local haut, large = 0, 0
 	for i, l in places do
-		haut = math.max(haut, l.Position.Y + pieces[i].Size.Y * 0.4)
-		large = math.max(large, math.abs(l.Position.X) + pieces[i].Size.X * 0.4, math.abs(l.Position.Z) + pieces[i].Size.Z * 0.4)
+		local k = if pieces[i]:IsA("MeshPart") then 0.5 else 0.4 -- une boule penchée tient moins de place que sa boîte
+		haut = math.max(haut, l.Position.Y + pieces[i].Size.Y * k)
+		large = math.max(large, math.abs(l.Position.X) + pieces[i].Size.X * k, math.abs(l.Position.Z) + pieces[i].Size.Z * k)
 	end
 	return haut, large
 end

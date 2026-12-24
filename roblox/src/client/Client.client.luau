@@ -11,13 +11,22 @@ local Config = require(Partage.Config)
 local Economie = require(Partage.Economie)
 local Objets = require(Partage.Objets)
 local Quetes = require(Partage.Quetes)
+
+local carte = workspace:WaitForChild("Carte")
+while not carte:GetAttribute("Prete") do -- le serveur pose le village
+	carte:GetAttributeChangedSignal("Prete"):Wait()
+end
+require(script.Parent.Chargement)() -- avant les autres modules : ils se servent des modèles
+
 local Boutique = require(script.Parent.Boutique)
+local Combattant = require(script.Parent.Combattant)
 local Decor = require(script.Parent.Decor)
 local Effets = require(script.Parent.Effets)
 local Enclos = require(script.Parent.Enclos)
 local Gants = require(script.Parent.Gants)
 local Index = require(script.Parent.Index)
 local Interface = require(script.Parent.Interface)
+local Maillages = require(script.Parent.Maillages)
 local MesCreatures = require(script.Parent.MesCreatures)
 local MesQuetes = require(script.Parent.MesQuetes)
 local Monde = require(script.Parent.Monde)
@@ -30,10 +39,6 @@ local Visee = require(script.Parent.Visee)
 local Voyage = require(script.Parent.Voyage)
 
 local Evenements = ReplicatedStorage:WaitForChild("Evenements")
-local carte = workspace:WaitForChild("Carte")
-while not carte:GetAttribute("Prete") do -- le serveur pose le village
-	carte:GetAttributeChangedSignal("Prete"):Wait()
-end
 local emplacements = carte:WaitForChild("Emplacements")
 local moi = Players.LocalPlayer
 local C = Config.COULEURS
@@ -631,7 +636,14 @@ changer("libre")
 retrouvailles()
 Palmares.construire()
 Interface.chezSoi(false)
+Combattant.demarrer()
 Gants.demarrer()
+if Maillages.erreur then
+	warn("Modèles sculptés :", Maillages.erreur)
+	if RunService:IsStudio() then
+		Interface.alerte(`MODÈLES BLENDER REFUSÉS PAR ROBLOX : {Maillages.erreur}`)
+	end
+end
 if (carte:GetAttribute("Manquants") or 0) > 0 and RunService:IsStudio() then
 	Interface.alerte(`VILLAGE INCOMPLET : {carte:GetAttribute("Manquants")} MORCEAUX MANQUENT. ARRÊTE LE TEST ET ROUVRE LE FICHIER D'ORIGINE.`)
 end

@@ -1,0 +1,26 @@
+-- Écran montré pendant que le jeu fabrique les modèles sculptés (quelques secondes, une seule fois).
+local Players = game:GetService("Players")
+
+local Interface = require(script.Parent.Interface)
+local Maillages = require(script.Parent.Maillages)
+local creer = Interface.creer
+
+return function()
+	local fini = false
+	local ecran = creer("ScreenGui", { Name = "Chargement", IgnoreGuiInset = true, DisplayOrder = 100, ResetOnSpawn = false }, Players.LocalPlayer:WaitForChild("PlayerGui"))
+	local fond = creer("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(38, 24, 48), BorderSizePixel = 0 }, ecran)
+	creer("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.7, 0.09), BackgroundTransparency = 1, Font = Enum.Font.FredokaOne, TextScaled = true, TextColor3 = Color3.fromRGB(255, 226, 170), Text = "SCULPTURE DU MONDE" }, fond)
+	local rail = creer("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.56), Size = UDim2.fromScale(0.36, 0.022), BackgroundColor3 = Color3.fromRGB(74, 50, 86), BorderSizePixel = 0 }, fond)
+	creer("UICorner", { CornerRadius = UDim.new(1, 0) }, rail)
+	local barre = creer("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(255, 122, 82), BorderSizePixel = 0 }, rail)
+	creer("UICorner", { CornerRadius = UDim.new(1, 0) }, barre)
+	task.spawn(function()
+		while not fini do
+			barre.Size = UDim2.fromScale(Maillages.avancee, 1)
+			task.wait()
+		end
+	end)
+	Maillages.preparerTout(25)
+	fini = true
+	ecran:Destroy()
+end

@@ -3,6 +3,9 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
+      "Modeles": {
+        "$path": "src/modeles"
+      },
       "Partage": {
         "$path": "src/partage"
       },

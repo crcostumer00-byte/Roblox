@@ -1,8 +1,9 @@
--- Gants dessinés par le code : mêmes pièces sur les poings des joueurs et dans les vitrines de la boutique.
+-- Gants, sculptés dans Blender (outils/sculpture/gants.py) ou à défaut dessinés par le code : mêmes pièces sur les poings des joueurs et dans les vitrines de la boutique.
 -- Repère d'une main R15 : bras pendant, les phalanges sont vers -y et le pouce vers -z.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Maillages = require(script.Parent.Maillages)
 local Objets = require(ReplicatedStorage:WaitForChild("Partage").Objets)
 
 local Gants = {}
@@ -143,6 +144,23 @@ end
 -- Construit un gant autour d'une main et d'un avant-bras déjà placés. pose(piece, membre, decalage) règle la position.
 function Gants.construire(g, main: BasePart, bras: BasePart, parent: Instance, pose: (BasePart, BasePart, CFrame) -> ())
 	local premiere = nil
+	local modele = Maillages.modele("gant-" .. g.id)
+	for _, m in modele or {} do -- gant sculpté : le côté gauche a ses propres pièces
+		local membre = if m.nom:sub(1, 4) == "bras" then bras else main
+		if (m.nom:sub(-1) == "G") == (main.Name:sub(1, 4) == "Left") then
+			local e = membre.Size.X
+			local p = m.piece:Clone()
+			p.Name = "PieceGant"
+			p.Size = m.piece.Size * e
+			p.Massless, p.Anchored = true, false
+			pose(p, membre, CFrame.new(m.cadre.Position * e))
+			p.Parent = parent
+			premiere = premiere or p
+		end
+	end
+	if modele then
+		return premiere
+	end
 	for _, d in FORMES[g.forme]() do
 		local membre = if d.bras then bras else main
 		local e = membre.Size.X -- les autres morphologies ont des bras plus fins

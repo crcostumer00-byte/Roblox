@@ -70,7 +70,7 @@ local function de(o, nom)
 end
 F.signalDe = de
 for classe, noms in {
-	Instance = { "Destroying", "Changed", "DescendantAdded" }, GuiObject = { "InputBegan", "InputEnded", "MouseEnter", "MouseLeave" }, GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up" }, BasePart = { "Touched" },
+	Instance = { "Destroying", "Changed", "DescendantAdded", "ChildAdded" }, GuiObject = { "InputBegan", "InputEnded", "MouseEnter", "MouseLeave" }, GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up" }, BasePart = { "Touched" },
 } do
 	for _, n in noms do
 		roblox.implementProperty(classe, n, function(o) return de(o, n) end, function() end)
@@ -106,6 +106,7 @@ roblox.implementMethod("Model", "GetBoundingBox", function(m)
 	for _, p in pieces(m) do a, b = a:Min(p.CFrame.Position - p.Size / 2), b:Max(p.CFrame.Position + p.Size / 2) end
 	return CF.new((a + b) / 2), b - a
 end)
+roblox.implementMethod("MeshPart", "ApplyMesh", function(o, p) o:SetAttribute("Maillage", p:GetAttribute("Maillage")) end)
 roblox.implementMethod("Sound", "Play", function() end)
 roblox.implementProperty("BasePart", "AssemblyLinearVelocity", function() return roblox.Vector3.zero end, function() end)
 roblox.implementProperty("Attachment", "WorldPosition", function() return roblox.Vector3.zero end, function() end)
@@ -172,6 +173,28 @@ F.services = {
 			planifier(info[1] or 0, function() if o.Parent then for k, v in props do o[k] = v end end end)
 		end }
 	end },
+	AssetService = {
+		CreateEditableMesh = function()
+			local m = { v = {}, c = {}, t = {}, tc = {} }
+			function m:AddVertex(v) assert(#m.v < 60000, "trop de sommets") table.insert(m.v, v) return #m.v end
+			function m:AddColor(c, a) assert(a == 1) table.insert(m.c, c) return #m.c end
+			function m:AddTriangle(a, b, c)
+				assert(m.v[a] and m.v[b] and m.v[c] and a ~= b and b ~= c and a ~= c, "triangle faux")
+				assert(#m.t < 20000, "trop de triangles")
+				table.insert(m.t, { a, b, c })
+				return #m.t
+			end
+			function m:SetFaceColors(f, l) assert(m.t[f] and #l == 3 and m.c[l[1]] and m.c[l[2]] and m.c[l[3]], "couleurs fausses") m.tc[f] = l end
+			return m
+		end,
+		CreateMeshPartAsync = function(_, contenu)
+			if F.maillagesRefuses then error("interdit") end
+			table.insert(F.maillages, contenu.objet)
+			local p = roblox.Instance.new("MeshPart")
+			p:SetAttribute("Maillage", #F.maillages)
+			return p
+		end,
+	},
 	RunService = { studio = true, IsStudio = function(s) return s.studio end, rendu = {}, BindToRenderStep = function(s, _, _, f) table.insert(s.rendu, f) end, PreSimulation = signal(), Heartbeat = signal(), RenderStepped = signal() },
 }
 
@@ -189,7 +212,7 @@ end
 F.dossier = dossier
 F.evenements = {}
 F.services.ReplicatedStorage = setmetatable({}, { __index = function(_, k)
-	if k == "WaitForChild" then return function(_, n) return if n == "Evenements" then F.evenements else dossier("RS/" .. n) end end
+	if k == "WaitForChild" then return function(_, n) return if n == "Evenements" then F.evenements elseif n == "Modeles" then F.modeles else dossier("RS/" .. n) end end
 	return function(_, ...) return reserve[k](reserve, ...) end
 end })
 -- serveur <-> joueur : les vrais appels passent par ici
@@ -201,6 +224,15 @@ for nom in require("@lune/serde").decode("json", fs.readFile("default.project.js
 			FireServer = function(_, ...) tache.delay(0.05, function(...) serveur:Fire(F.moi, ...) end, ...) end,
 			FireAllClients = function(_, ...) tache.delay(0.05, function(...) client:Fire(...) end, ...) end,
 		}
+	end
+end
+
+-- les données des modèles sculptés
+F.maillages = {}
+F.modeles = roblox.Instance.new("Folder"); F.modeles.Name = "Modeles"; F.modeles.Parent = reserve
+if fs.isDir("src/modeles") then
+	for _, f in fs.readDir("src/modeles") do
+		local v = roblox.Instance.new("StringValue"); v.Name = f:gsub("%.txt$", ""); v.Value = fs.readFile("src/modeles/" .. f); v.Parent = F.modeles
 	end
 end
 
@@ -234,6 +266,7 @@ env = {
 	end },
 	TweenInfo = { new = function(...) return { ... } end },
 	Instance = roblox.Instance, Enum = roblox.Enum, RESERVE = reserve, TERRAIN = terrain, CAMERA = camera,
+	Content = { fromObject = function(o) return { objet = o } end }, buffer = buffer,
 	TAILLE_ECRAN = roblox.Vector2.new(1280, 720), -- propriété calculée par le moteur, absente ici
 }
 for _, n in { "CFrame", "Color3", "Vector2", "Vector3", "UDim", "UDim2", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "ColorSequence", "ColorSequenceKeypoint", "PhysicalProperties" } do
@@ -279,7 +312,7 @@ function F.scene(racine, liste)
 	for _, p in racine:GetDescendants() do
 		if p:IsA("BasePart") and p ~= terrain then
 			local m = p:FindFirstChildOfClass("SpecialMesh")
-			table.insert(liste, { cf = { p.CFrame:GetComponents() }, s = { p.Size.X, p.Size.Y, p.Size.Z }, c = c3(p.Color), t = p.Transparency, f = if m then m.MeshType.Name elseif p:IsA("Part") then p.Shape.Name else "Block", n = p.Material.Name == "Neon" })
+			table.insert(liste, { cf = { p.CFrame:GetComponents() }, s = { p.Size.X, p.Size.Y, p.Size.Z }, c = c3(p.Color), t = p.Transparency, f = if m then m.MeshType.Name elseif p:IsA("Part") then p.Shape.Name else "Block", n = p.Material.Name == "Neon", k = p:GetAttribute("Maillage") })
 		end
 	end
 	return liste

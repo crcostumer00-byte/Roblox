@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Partage = ReplicatedStorage:WaitForChild("Partage")
 local Creatures = require(Partage.Creatures)
 local Bestiaire = require(script.Parent.Bestiaire)
+local Combattant = require(script.Parent.Combattant)
 local Gants = require(script.Parent.Gants)
 local creer = require(script.Parent.Interface).creer
 
@@ -45,6 +46,11 @@ function Portrait.gant(g, props, parent: Instance): ViewportFrame
 	local main, bras = peau(Vector3.new(1, 0.3, 1)), peau(Vector3.new(1, 1.052, 1))
 	main.CFrame = CFrame.Angles(math.pi, 0, 0) -- le poing vers le haut
 	bras.CFrame = main.CFrame * CFrame.new(0, 0.676, 0)
+	if Combattant.construire({ RightHand = main, RightLowerArm = bras }, v, function(p, membre, decalage)
+		p.CFrame = membre.CFrame * decalage
+	end) then
+		main.Transparency, bras.Transparency = 1, 1
+	end
 	if g then
 		Gants.construire(g, main, bras, v, function(p, membre, decalage)
 			p.Anchored = true

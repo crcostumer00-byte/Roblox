@@ -392,9 +392,10 @@ end
 -- Silhouettes de couleur laissées derrière le personnage pendant un mouvement rapide.
 function Effets.remanence(personnage: Model, couleur: Color3, duree: number, images: number)
 	task.spawn(function()
+		local habille = personnage:FindFirstChild("Combattant") ~= nil -- les membres sont cachés sous les sculptures
 		for i = 1, images do
 			for _, p in personnage:GetChildren() do
-				if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" and p.Transparency < 1 then
+				if p:IsA("BasePart") and p.Name ~= "HumanoidRootPart" and (habille or p.Transparency < 1) then
 					local f = bloc(p.Size * 0.9, p.CFrame, couleur, true)
 					f.Transparency = 0.45
 					TweenService:Create(f, TweenInfo.new(0.22), { Transparency = 1 }):Play()

@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Partage = ReplicatedStorage:WaitForChild("Partage")
 local Attaques = require(Partage.Attaques)
 local C = require(Partage.Config).COULEURS
+local Combattant = require(script.Parent.Combattant)
 local Gants = require(script.Parent.Gants)
 
 local V = Vector3.new
@@ -49,7 +50,16 @@ function Figurine.nouvelle(vitrine: ViewportFrame)
 		corps[nom].Name = nom
 	end
 	local bandeau, cheveux = piece(V(1.26, 0.2, 1.26), C.rouge, vitrine), piece(V(1.3, 0.5, 1.3), C.encre, vitrine)
-	local f = { vitrine = vitrine, gants = {}, corps = corps, bandeau = bandeau, cheveux = cheveux }
+	local habits = {}
+	if Combattant.construire(corps, vitrine, function(p, membre, decalage)
+		table.insert(habits, { piece = p, membre = membre.Name, decalage = decalage })
+	end) then
+		bandeau.Transparency, cheveux.Transparency = 1, 1
+		for _, p in corps do
+			p.Transparency = 1
+		end
+	end
+	local f = { vitrine = vitrine, gants = {}, habits = habits, corps = corps, bandeau = bandeau, cheveux = cheveux }
 	return setmetatable(f, { __index = Figurine })
 end
 
@@ -90,6 +100,9 @@ function Figurine.poser(self, nom: string, t: number): Vector3
 	end
 	self.bandeau.CFrame = cadres.Head * CFrame.new(0, 0.26, 0)
 	self.cheveux.CFrame = cadres.Head * CFrame.new(0, 0.56, 0.04)
+	for _, h in self.habits do
+		h.piece.CFrame = cadres[h.membre] * h.decalage
+	end
 	for _, g in self.gants do
 		g.piece.CFrame = cadres[g.membre] * g.decalage
 	end
