@@ -1,4 +1,5 @@
--- Index : toutes les créatures, biome par biome. Un biome complet donne +10 % de portée.
+-- Index : une rangée par monde avec ses cinq créatures, et à droite la fiche de celle qu'on regarde.
+-- Un monde complet donne +10 % de portée.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -6,79 +7,149 @@ local Partage = ReplicatedStorage:WaitForChild("Partage")
 local Biomes = require(Partage.Biomes)
 local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
+local Repliques = require(Partage.Repliques)
 local Interface = require(script.Parent.Interface)
 local Portrait = require(script.Parent.Portrait)
 local K = Interface.COULEURS
 local creer, cadre, texte = Interface.creer, Interface.cadre, Interface.texte
 local px, part = UDim2.fromOffset, UDim2.fromScale
 local moi = Players.LocalPlayer
+local GAUCHE, DROITE = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
 
 local Index = {}
-local fenetre = Interface.fenetre("Index", "Index", K.bleu, 820, 480)
+local fenetre = Interface.fenetre("Index", "Index", K.bleu, 900, 540, { icone = "index" })
 local corps = fenetre.corps
-local choisi = 1
+local TOTAL = #Biomes.liste * 5
+local HAUT, VUE = 158, 396 -- hauteur d'une rangée, hauteur visible
 
-local liste = creer("ScrollingFrame", { Name = "Biomes", BackgroundTransparency = 1, BorderSizePixel = 0, Size = px(236, 402), CanvasSize = px(0, 10 * 52), ScrollBarThickness = 8, ScrollBarImageColor3 = K.gris }, corps)
-local lignes = {}
+local tBonus = texte({ Name = "Bonus", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -74, 0, 19), Size = px(330, 24), Text = "", TextXAlignment = DROITE, ZIndex = 5 }, fenetre.tete, 2.6)
+
+---------------------------------------------------------------- fiche de droite
+local fiche = cadre({ Name = "Fiche", Position = px(642, 2), Size = px(228, 456), BackgroundColor3 = K.fond2 }, corps, 10, 3.5)
+local fImage = cadre({ Position = px(10, 10), Size = px(208, 178), BackgroundColor3 = K.violet }, fiche, 9, 3)
+Interface.degrade(fImage, 150)
+Interface.plots(fImage, 208, 178, 34, 0.7)
+local tNom = texte({ Position = px(8, 198), Size = px(212, 50), Text = "", TextWrapped = true }, fiche, 2.8)
+local tRarete = texte({ Position = px(8, 252), Size = px(212, 26), Text = "" }, fiche, 2.6)
+Interface.icone("argent", { Position = px(18, 286), Size = px(32, 32) }, fiche)
+local tRevenu = texte({ Position = px(58, 290), Size = px(156, 26), Text = "", TextColor3 = K.argent, TextXAlignment = GAUCHE }, fiche, 2.6)
+local bulle = cadre({ Position = px(12, 330), Size = px(204, 72), BackgroundColor3 = K.blanc }, fiche, 14, 3)
+local tReplique = texte({ Position = px(10, 9), Size = px(184, 54), Text = "", TextWrapped = true, TextColor3 = K.noir }, bulle, 0)
+local tMonde = texte({ Position = px(8, 416), Size = px(212, 24), Text = "" }, fiche, 2.4)
+
+---------------------------------------------------------------- rangées
+local liste = creer("ScrollingFrame", { Name = "Biomes", BackgroundTransparency = 1, BorderSizePixel = 0, Position = px(0, 0), Size = px(630, VUE), CanvasSize = px(0, #Biomes.liste * HAUT), ScrollBarThickness = 8, ScrollBarImageColor3 = K.gris }, corps)
+local cartes = {} -- id -> carte
+local rangees = {}
+local choisie = nil
 for i, b in Biomes.liste do
-	local f = cadre({ Classe = "TextButton", Name = "Biome" .. i, Text = "", AutoButtonColor = true, Position = px(3, (i - 1) * 52 + 3), Size = px(218, 44), BackgroundColor3 = b.sol:Lerp(K.noir, 0.3) }, liste, 9, 2.5)
-	texte({ Position = px(9, 9), Size = px(144, 26), Text = b.nom, TextXAlignment = Enum.TextXAlignment.Left }, f, 2)
-	local pct = texte({ Position = px(156, 9), Size = px(54, 26), Text = "0%", TextXAlignment = Enum.TextXAlignment.Right }, f, 2)
-	lignes[i] = { cadre = f, pct = pct, trait = f:FindFirstChildOfClass("UIStroke") }
-	f.Activated:Connect(function()
-		choisi = i
-		Index.maj()
-	end)
+	local y = (i - 1) * HAUT + 4
+	local c = b.sol:Lerp(K.noir, 0.12)
+	local plaque = cadre({ Name = "Biome" .. i, Position = px(4, y), Size = px(108, 146), BackgroundColor3 = c }, liste, 10, 3)
+	Interface.degrade(plaque, 160)
+	Interface.plots(plaque, 108, 146, 36, 0.7)
+	texte({ Position = px(6, 10), Size = px(96, 44), Text = b.nom, TextWrapped = true }, plaque, 2.6)
+	texte({ Position = px(6, 62), Size = px(96, 34), Text = tostring(i) }, plaque, 3)
+	local pct = texte({ Position = px(6, 106), Size = px(96, 28), Text = "0 %" }, plaque, 2.8)
+	for k, q in b.creatures do
+		local r = Creatures.raretes[q.rarete]
+		local f = cadre({ Classe = "TextButton", Name = "Carte" .. q.id, Text = "", AutoButtonColor = true, Position = px(120 + (k - 1) * 100, y), Size = px(92, 108), BackgroundColor3 = r.couleur }, liste, 9, 3)
+		Interface.degrade(f, 150)
+		cartes[q.id] = {
+			cadre = f, fiche = q, monde = i, rarete = r, peint = nil,
+			trait = f:FindFirstChildOfClass("UIStroke"),
+			nom = texte({ Position = px(4, 4), Size = px(84, 28), Text = "???", TextWrapped = true, ZIndex = 4 }, f, 2),
+		}
+		texte({ Position = px(3, 86), Size = px(86, 17), Text = r.nom, ZIndex = 4 }, f, 2)
+		f.Activated:Connect(function()
+			choisie = q.id
+			Index.maj()
+		end)
+	end
+	local rail = cadre({ Position = px(120, y + 116), Size = px(492, 28), BackgroundColor3 = K.noir, BackgroundTransparency = 0.35 }, liste, 7, 2.5)
+	rangees[i] = {
+		pct = pct,
+		compte = texte({ Position = px(12, 4), Size = px(120, 20), Text = "", TextXAlignment = GAUCHE }, rail, 2),
+		bonus = texte({ AnchorPoint = Vector2.new(1, 0), Position = px(482, 4), Size = px(340, 20), Text = "", TextXAlignment = DROITE }, rail, 2),
+	}
 end
 
-local droite = creer("Frame", { Name = "Creatures", BackgroundTransparency = 1, Position = px(250, 0), Size = px(540, 402) }, corps)
-local titre = texte({ Size = px(540, 34), Text = "" }, droite, 3)
-local tube = cadre({ Position = px(0, 322), Size = px(540, 28), BackgroundColor3 = K.noir }, droite, 9, 3)
-local plein = cadre({ Size = part(0, 1), BackgroundColor3 = K.vert }, tube, 9)
-local avancement = texte({ Size = part(1, 0.84), Position = part(0, 0.08), Text = "", ZIndex = 3 }, tube, 2)
-local recompense = texte({ Position = px(0, 362), Size = px(540, 32), Text = "" }, droite, 3)
-local grille = creer("Frame", { BackgroundTransparency = 1, Position = px(0, 44), Size = px(540, 270) }, droite)
+local pied = cadre({ Position = px(2, 410), Size = px(626, 48), BackgroundColor3 = K.fond2 }, corps, 9, 3.5)
+Interface.icone("index", { Position = px(10, -4), Size = px(54, 54), Rotation = -8 }, pied)
+local tTotal = texte({ Name = "Total", Position = px(76, 11), Size = px(530, 26), Text = "" }, pied, 3)
 
-local fait = "" -- ce qui est déjà affiché
+---------------------------------------------------------------- mise à jour
+local vus = {}
+-- Les vignettes 3D ne sont fabriquées qu'en arrivant à l'écran.
+local function peindre()
+	if not fenetre.cadre.Visible then
+		return
+	end
+	local haut = liste.CanvasPosition.Y / Interface.echelle()
+	for id, c in cartes do
+		local y = (c.monde - 1) * HAUT
+		local vu = vus[id] == true
+		if c.peint ~= vu and y + HAUT > haut and y < haut + VUE then
+			c.peint = vu
+			local ancien = c.cadre:FindFirstChildOfClass("ViewportFrame")
+			if ancien then
+				ancien:Destroy()
+			end
+			Portrait.creature({ id = id, taille = 1, teinte = 1 }, { Position = px(4, 24), Size = px(84, 66), ZIndex = 2 }, c.cadre, not vu)
+			c.nom.Text = if vu then c.fiche.nom else "???"
+		end
+	end
+end
+liste:GetPropertyChangedSignal("CanvasPosition"):Connect(peindre)
+
+local dansFiche = ""
 function Index.maj()
-	local vus = Economie.lireIndex(moi:GetAttribute("Index"))
-	for i, l in lignes do
+	vus = Economie.lireIndex(moi:GetAttribute("Index"))
+	if not fenetre.cadre.Visible then
+		return
+	end
+	local total, complets = 0, 0
+	for i, r in rangees do
 		local n = 0
 		for _, c in Biomes.liste[i].creatures do
 			n += if vus[c.id] then 1 else 0
+			choisie = choisie or (if vus[c.id] then c.id else nil)
 		end
-		l.pct.Text = `{n * 20}%`
-		l.pct.TextColor3 = if n == 5 then K.vert else K.blanc
-		l.trait.Color, l.trait.Thickness = if i == choisi then K.blanc else K.noir, if i == choisi then 4 else 2.5
+		total += n
+		complets += if n == 5 then 1 else 0
+		r.pct.Text = `{n * 20} %`
+		r.pct.TextColor3 = if n == 5 then K.vert else K.blanc
+		r.compte.Text = `{n} / 5`
+		r.bonus.Text = if n == 5 then "+10 % DE PORTÉE OBTENU" else "LES 5 : +10 % DE PORTÉE"
+		r.bonus.TextColor3 = if n == 5 then K.vert else K.jaune
 	end
-	local b = Biomes.liste[choisi]
-	local cle, n = tostring(choisi), 0
-	for _, c in b.creatures do
-		cle ..= if vus[c.id] then "1" else "0"
-		n += if vus[c.id] then 1 else 0
+	tBonus.Text = `BONUS PORTÉE +{math.floor((Economie.bonusIndex(moi:GetAttribute("Index")) - 1) * 100 + 0.5)} %`
+	tTotal.Text = `DÉCOUVERTES : {total} / {TOTAL}`
+	peindre()
+
+	local id = choisie or Biomes.liste[1].creatures[1].id
+	for k, c in cartes do
+		c.trait.Color, c.trait.Thickness = if k == id then K.blanc else K.noir, if k == id then 4 else 3
 	end
-	if cle == fait or not fenetre.cadre.Visible then
+	local c, vu = cartes[id], vus[id] == true
+	local cle = id .. tostring(vu)
+	if cle == dansFiche then
 		return
 	end
-	fait = cle
-	titre.Text = Economie.majuscules(b.nom)
-	titre.TextColor3 = b.sol:Lerp(K.blanc, 0.45)
-	plein.Size = part(n / 5, 1)
-	plein.Visible = n > 0
-	avancement.Text = `{n} / 5`
-	recompense.Text = if n == 5 then "BONUS OBTENU : +10 % DE PORTÉE" else "LES 5 CRÉATURES : +10 % DE PORTÉE"
-	recompense.TextColor3 = if n == 5 then K.vert else K.jaune
-	grille:ClearAllChildren()
-	for i, c in b.creatures do
-		local r = Creatures.raretes[c.rarete]
-		local vu = vus[c.id]
-		local f = cadre({ Position = px((i - 1) * 109, 4), Size = px(101, 258), BackgroundColor3 = if vu then r.couleur:Lerp(K.noir, 0.25) else K.fond2 }, grille, 10, 3)
-		creer("UIGradient", { Rotation = 80, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(130, 120, 150)) }, f)
-		Portrait.creature({ id = c.id, taille = 1, teinte = 1 }, { Position = px(2, 38), Size = px(97, 116) }, f, not vu)
-		texte({ Position = px(4, 6), Size = px(93, 24), Text = r.nom, TextColor3 = r.couleur:Lerp(K.blanc, 0.4) }, f, 2)
-		texte({ Position = px(4, 162), Size = px(93, 46), Text = if vu then c.nom else "???", TextWrapped = true }, f, 2)
-		texte({ Position = px(4, 218), Size = px(93, 28), Text = if vu then `+${Economie.format(Creatures.revenu({ id = c.id, taille = 1, teinte = 1 }))}/s` else Economie.pourcent(r.taux / 100), TextColor3 = if vu then K.argent else K.blanc }, f, 2)
+	dansFiche = cle
+	local ancien = fImage:FindFirstChildOfClass("ViewportFrame")
+	if ancien then
+		ancien:Destroy()
 	end
+	Portrait.creature({ id = id, taille = 1, teinte = 1 }, { Size = part(1, 1), ZIndex = 2 }, fImage, not vu)
+	fImage.BackgroundColor3 = c.rarete.couleur
+	tNom.Text = if vu then c.fiche.nom else "???"
+	tRarete.Text = `{c.rarete.nom}  {Economie.pourcent(c.rarete.taux / 100)}`
+	tRarete.TextColor3 = c.rarete.couleur:Lerp(K.blanc, 0.25)
+	tRevenu.Text = if vu then `${Economie.format(Creatures.revenu({ id = id, taille = 1, teinte = 1 }))}/s` else "???"
+	tReplique.Text = if vu then Repliques[id] else "Attrape-moi si tu peux !"
+	tMonde.Text = `MONDE {c.monde}`
+	tMonde.TextColor3 = Biomes.liste[c.monde].sol:Lerp(K.blanc, 0.4)
 end
 fenetre.maj = Index.maj
 

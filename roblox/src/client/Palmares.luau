@@ -53,9 +53,7 @@ local function colonne(parent, x: number, y: number, l: number, h: number, t)
 end
 
 ---------------------------------------------------------------- fenêtre
-local fenetre = Interface.fenetre("Classement", "Classement", K.jaune, 720, 512)
-Interface.icone("coupe", { Position = px(12, -12), Size = px(64, 64), Rotation = -6, ZIndex = 5 }, fenetre.tete)
-fenetre.titre.Position = px(86, 9)
+local fenetre = Interface.fenetre("Classement", "Classement", K.orange, 720, 514, { icone = "coupe" })
 local remplir = {}
 for i, t in TABLEAUX do
 	local x = 4 + (i - 1) * 348

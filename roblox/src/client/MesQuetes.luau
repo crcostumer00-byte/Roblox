@@ -16,12 +16,10 @@ local GAUCHE, DROITE = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
 local MesQuetes = { surReclamer = nil } -- (rang de la quête, 4 pour le coffre)
 
 local LARGEUR, LIGNE = 660, 84
-local fenetre = Interface.fenetre("Quetes", "Quêtes du jour", K.violet, LARGEUR, 456)
+local fenetre = Interface.fenetre("Quetes", "Quêtes du jour", K.orange, LARGEUR, 458, { icone = "quete" })
 local corps = fenetre.corps
-Interface.icone("quete", { Position = px(12, -12), Size = px(64, 64), Rotation = -6, ZIndex = 5 }, fenetre.tete)
-fenetre.titre.Position = px(86, 9)
-fenetre.titre.Size = px(260, 34)
-local tReste = texte({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -60, 0, 15), Size = px(240, 22), Text = "", TextXAlignment = DROITE }, fenetre.tete, 2)
+fenetre.titre.Size = px(270, 38)
+local tReste = texte({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -72, 0, 20), Size = px(220, 22), Text = "", TextXAlignment = DROITE, ZIndex = 5 }, fenetre.tete, 2)
 
 local function prime(parent, x: number, couleur: Color3, icone: string): TextLabel
 	Interface.icone(icone, { Position = px(x, 47), Size = px(28, 28) }, parent)
@@ -42,7 +40,7 @@ for i = 1, 4 do
 	if not coffre then
 		argent = prime(f, 330, K.argent, "argent")
 	end
-	local b, legende = Interface.penche({ Name = "Reclamer" .. i, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = px(166, 54) }, f, K.vert, "")
+	local b, legende = Interface.bouton({ Name = "Reclamer" .. i, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = px(152, 58) }, f, K.vert, "")
 	b.Activated:Connect(function()
 		if MesQuetes.surReclamer then
 			MesQuetes.surReclamer(i)
@@ -111,11 +109,11 @@ function MesQuetes.annoncer()
 end
 
 ---------------------------------------------------------------- retour après une absence
-local retour = Interface.fenetre("Absence", "Bon retour !", K.orange, 460, 300)
+local retour = Interface.fenetre("Absence", "Bon retour !", K.vert, 460, 304, { icone = "argent" })
 texte({ Position = px(16, 2), Size = px(400, 26), Text = "Pendant ton absence, ton enclos a gagné :" }, retour.corps, 2)
 local tGain = texte({ Name = "Gain", Position = px(16, 36), Size = px(400, 66), Text = "", TextColor3 = K.argent }, retour.corps, 4)
 local tDuree = texte({ Position = px(16, 108), Size = px(400, 22), Text = "" }, retour.corps, 2)
-local bSuper = Interface.penche({ Name = "Super", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 148), Size = px(230, 60) }, retour.corps, K.vert, "SUPER !")
+local bSuper = Interface.bouton({ Name = "Super", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 148), Size = px(230, 60) }, retour.corps, K.vert, "SUPER !")
 bSuper.Activated:Connect(function()
 	Interface.ouvrir(nil)
 end)

@@ -13,6 +13,7 @@ local Economie = require(Partage.Economie)
 local Repliques = require(Partage.Repliques)
 local Bestiaire = require(script.Parent.Bestiaire)
 local Effets = require(script.Parent.Effets)
+local Frise = require(script.Parent.Frise)
 local Interface = require(script.Parent.Interface)
 local Monde = require(script.Parent.Monde)
 local Sons = require(script.Parent.Sons)
@@ -45,38 +46,62 @@ local fVerdict = bloc("Verdict", 0.3, 0.5, 700, 120)
 local tVerdict = texte({ Size = part(1, 1), Text = "" }, fVerdict, 6)
 local arc = creer("UIGradient", { Color = ARC, Enabled = false }, tVerdict)
 
-local fBiome = bloc("Biome", 0.13, 0, 900, 66)
-local tBiome = texte({ Size = part(1, 1), Text = "" }, fBiome, 4.5)
+-- haut : nom du monde traversé, frise des dix mondes, distance parcourue
+local fBiome = bloc("Biome", 0.115, 0, 900, 142)
+local tBiome = texte({ AnchorPoint = Vector2.new(0.5, 0.5), Position = px(450, 28), Size = px(900, 56), Text = "" }, fBiome, 5)
+local _, poserFrise = Frise.nouvelle({ Name = "Frise", Position = px(190, 66), Size = px(520, 22) }, fBiome)
+local tDistance = texte({ Position = px(250, 102), Size = px(400, 36), Text = "" }, fBiome, 4)
 
-local fDes = bloc("Des", 0.885, 1, 900, 144)
-local rangee = creer("Frame", { Position = px(100, 0), Size = px(700, 52), BackgroundTransparency = 1 }, fDes)
-local tChance = texte({ Position = px(100, 62), Size = px(700, 48), Text = "", TextColor3 = K.jaune }, fDes, 4)
+-- coin haut droit : l'œuf en jeu et la chance
+local fChance = creer("Frame", { Name = "PanneauChance", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0.1, 16), Size = px(290, 126), Visible = false }, ecran)
+Interface.redimensionnable(fChance)
+local fondChance = Interface.cadre({ Size = part(1, 1), BackgroundColor3 = K.fond, BackgroundTransparency = 0.12 }, fChance, 9, 4)
+local carreOeuf = Interface.cadre({ Position = px(10, 10), Size = px(62, 62), BackgroundColor3 = K.vert }, fondChance, 9, 3)
+Interface.degrade(carreOeuf, 160)
+Interface.icone("oeuf", { AnchorPoint = Vector2.new(0.5, 0.5), Position = part(0.5, 0.5), Size = part(0.86, 0.86) }, carreOeuf, Color3.fromRGB(255, 238, 206))
+texte({ Position = px(84, 9), Size = px(196, 30), Text = "Œuf en jeu", TextXAlignment = Enum.TextXAlignment.Left }, fondChance, 3)
+local puce = Interface.cadre({ Position = px(84, 46), Size = px(180, 25), BackgroundColor3 = K.vert }, fondChance, 6, 2.5)
+local tPuce = texte({ Position = px(7, 4), Size = px(166, 17), Text = "" }, puce, 2)
+Interface.icone("trefle", { Position = px(14, 78), Size = px(42, 42) }, fondChance)
+local tChance = texte({ Position = px(64, 80), Size = px(216, 36), Text = "", TextColor3 = K.argent, TextXAlignment = Enum.TextXAlignment.Left }, fondChance, 3.6)
+
+local fDes = bloc("Des", 0.985, 1, 1000, 138)
+local rangee = creer("Frame", { Position = px(150, 34), Size = px(700, 52), BackgroundTransparency = 1 }, fDes)
+local tCause = texte({ Position = px(150, 0), Size = px(700, 28), Text = "", TextColor3 = K.jaune }, fDes, 3.4)
 local tTaux = {} -- taux de chaque rareté pour la chance de ce coup : ils bougent à chaque dé
 local gauche = 0
 for i, r in Creatures.raretes do
-	local large = ({ 182, 160, 142, 220, 192 })[i]
+	local large = ({ 206, 186, 170, 238, 200 })[i]
 	gauche += large
-	tTaux[i] = texte({ Name = "Taux" .. i, Position = px(gauche - large + 4, 118), Size = px(large - 8, 21), Text = "", TextColor3 = r.couleur:Lerp(BLANC, 0.25) }, fDes, 2.5)
+	local f = Interface.cadre({ Position = px(gauche - large + 4, 98), Size = px(large - 8, 32), BackgroundColor3 = r.couleur }, fDes, 7, 3)
+	Interface.degrade(f, 160)
+	tTaux[i] = texte({ Name = "Taux" .. i, Position = px(6, 7), Size = px(large - 20, 18), Text = "" }, f, 2.2)
 end
 local function montrerChance(chance: number, cause: string?)
-	tChance.Text = `CHANCE x{Economie.format(chance)}` .. (if cause then "  •  " .. cause else "")
+	tChance.Text = `x{Economie.format(chance)} CHANCE`
+	tCause.Text = cause or "CLIQUE POUR PASSER"
+	tCause.TextColor3 = if cause then K.jaune else BLANC
 	for i, p in Creatures.taux(Creatures.raretes, chance) do
 		tTaux[i].Text = `{Creatures.raretes[i].nom} {Economie.pourcent(p)}`
 	end
 end
 
-local fOeuf = bloc("Oeuf", 0.2, 0.5, 700, 90)
-local tOeuf = texte({ Size = part(1, 1), Text = "" }, fOeuf, 5)
+local fOeuf = bloc("Oeuf", 0.22, 0.5, 700, 118)
+local tOeuf = texte({ AnchorPoint = Vector2.new(0.5, 0.5), Position = px(350, 34), Size = px(700, 68), Text = "" }, fOeuf, 6)
+local tSur = texte({ Position = px(0, 76), Size = px(700, 40), Text = "" }, fOeuf, 4)
 
-local fCarte = bloc("Revelation", 0.885, 1, 900, 214)
-local tNouvelle = texte({ Size = px(900, 34), Text = "NUOVO BESTIOLINO !", TextColor3 = K.jaune }, fCarte, 3)
-local tNom = texte({ Position = px(0, 34), Size = px(900, 74), Text = "" }, fCarte, 5)
-local tRarete = texte({ Position = px(0, 110), Size = px(900, 40), Text = "" }, fCarte, 3.5)
-local tRevenu = texte({ Position = px(0, 154), Size = px(900, 44), Text = "", TextColor3 = K.argent }, fCarte, 4)
+-- révélation : rareté, nom et « 1 sur N » en haut ; ce qu'elle rapporte en bas
+local fCarte = bloc("Revelation", 0.12, 0, 1000, 190)
+local tRarete = texte({ Position = px(0, 0), Size = px(1000, 40), Text = "" }, fCarte, 4)
+local tNom = texte({ AnchorPoint = Vector2.new(0.5, 0.5), Position = px(500, 78), Size = px(1000, 72), Text = "" }, fCarte, 6)
+local tOdds = texte({ Position = px(0, 122), Size = px(486, 42), Text = "", TextXAlignment = Enum.TextXAlignment.Right }, fCarte, 4.2)
+local tRevenu = texte({ Name = "Gain", Position = px(516, 122), Size = px(484, 42), Text = "", TextColor3 = K.argent, TextXAlignment = Enum.TextXAlignment.Left }, fCarte, 4.2)
+local fNouvelle, _ = Interface.etiquette({ Name = "Nouvelle", AnchorPoint = Vector2.new(0.5, 0.5), Position = part(0.2, 0.42), Size = px(190, 54), Rotation = -9, Visible = false }, ecran, K.rouge, "NOUVEAU !")
+Interface.redimensionnable(fNouvelle)
 local arcNom = creer("UIGradient", { Color = ARC, Enabled = false }, tNom)
-local fReplique = bloc("Replique", 0.11, 0.5, 780, 78) -- bulle de BD : ce que dit la créature
-local bulle = Interface.cadre({ Size = part(1, 1), BackgroundColor3 = BLANC }, fReplique, 26, 5)
-local tReplique = creer("TextLabel", { BackgroundTransparency = 1, Position = px(22, 14), Size = px(736, 50), Font = Enum.Font.FredokaOne, TextScaled = true, TextColor3 = K.noir, Text = "" }, bulle)
+local fReplique = bloc("Replique", 0.825, 0.5, 720, 74) -- bulle de BD : ce que dit la créature
+local bulle = Interface.cadre({ Size = part(1, 1), BackgroundColor3 = BLANC }, fReplique, 26, 4.5)
+local tReplique = creer("TextLabel", { BackgroundTransparency = 1, Position = px(22, 15), Size = px(676, 44), Font = Interface.POLICE, TextScaled = true, TextColor3 = K.noir, Text = "" }, bulle)
 local fSuite = bloc("Suite", 0.95, 0.5, 700, 34)
 local tSuite = texte({ Size = part(1, 1), Text = "" }, fSuite, 3)
 
@@ -295,10 +320,13 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 	local avancerOnde = construireOnde(scene, couleur, 1 + d.biome * 0.04)
 	local sillon = -2
 
-	bandes.Visible, fBiome.Visible, fDes.Visible = true, true, true
+	bandes.Visible, fBiome.Visible, fDes.Visible, fChance.Visible = true, true, true, true
+	local taux = {}
+	poserFrise(taux, 0)
 	tBiome.Text = ""
-	fSuite.Visible = true
-	tSuite.Text = "CLIQUE POUR PASSER"
+	tDistance.Text, tPuce.Text = "", "VILLAGGIO DEL PUGNO"
+	puce.BackgroundColor3, carreOeuf.BackgroundColor3 = K.orange, K.orange
+	fSuite.Visible = false -- les dés occupent le bas pendant le vol
 
 	-- dés du gant, puis bonus du coup parfait et de la pluie d'étoiles
 	rangee:ClearAllChildren()
@@ -324,6 +352,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 	local passer, clics = false, nil
 	local poserOeuf, etape = nil, 0
 	local rayons, bete, coups, parle = nil, nil, 0, false
+	local silhouette: Highlight? = nil
 	local arrivee = Monde.point(0, 0, fin)
 	local tOuvert = 0
 
@@ -336,7 +365,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 			clics:Disconnect()
 			scene:Destroy()
 			Monde.passage(nil)
-			for _, f in { bandes, fBiome, fDes, fOeuf, fCarte, fReplique, fSuite } do
+			for _, f in { bandes, fBiome, fDes, fOeuf, fCarte, fNouvelle, fChance, fReplique, fSuite } do
 				f.Visible = false
 			end
 		end,
@@ -361,10 +390,11 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 	local function eclore()
 		phase, tOuvert = "carte", t
 		scene:ClearAllChildren()
-		fOeuf.Visible, fDes.Visible, fBiome.Visible = false, false, false
+		fOeuf.Visible, fBiome.Visible, fChance.Visible = false, false, false
 		local m = creer("Model", { Name = "Creature" }, scene)
 		local pieces, places = Bestiaire.construire(d.creature, arrivee, m)
-		creer("Highlight", { FillTransparency = 1, OutlineColor = K.noir, DepthMode = Enum.HighlightDepthMode.Occluded }, m)
+		-- d'abord une ombre noire cernée de blanc : on devine la créature une demi-seconde
+		silhouette = creer("Highlight", { FillTransparency = 0, FillColor = Color3.new(0, 0, 0), OutlineColor = BLANC, DepthMode = Enum.HighlightDepthMode.Occluded }, m)
 		local haut, large = Bestiaire.mesure(places, pieces)
 		bete = { pieces = pieces, places = places, cadres = {}, haut = haut, rayon = math.max(haut * 0.62, large * 0.9, 2) }
 		rayons = {}
@@ -380,18 +410,20 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 		Effets.secouer(0.5 + fiche.rarete * 0.25)
 		Sons.revelation(fiche.rarete)
 		local taille = Creatures.tailles[d.creature.taille].nom
-		tNouvelle.Visible = d.nouvelle
 		tNom.Text = Economie.majuscules(Creatures.nom(d.creature))
 		tNom.TextColor3 = rarete.couleur
-		tRarete.Text = rarete.nom .. (if taille ~= "" then "  •  " .. taille else "") .. `  •  1 SUR {Economie.format(Creatures.odds(d.creature))}`
+		tRarete.Text = rarete.nom .. (if taille ~= "" then "  •  " .. taille else "")
+		tRarete.TextColor3 = rarete.couleur:Lerp(BLANC, 0.35)
+		local odds = Creatures.odds(d.creature)
+		tOdds.Text = if odds > 1.05 then `1 SUR {Economie.format(odds)}` else "TRÈS COURANT"
 		tRevenu.Text = `+${Economie.format(Creatures.revenu(d.creature))}/s`
-		fCarte.Visible = true
+		fCarte.Visible, tRevenu.Visible, fSuite.Visible = true, false, true
 		arcNom.Enabled = fiche.rarete == 5 or d.creature.teinte == 4
 		tNom.MaxVisibleGraphemes = 0 -- le nom s'écrit pendant que la créature le dit
 		surgir(tNom)
 		Sons.parler(tNom.Text, 1.9 - haut * 0.09)
 		tSuite.Text = "CLIQUE POUR CONTINUER"
-		Interface.envoler("+$" .. Economie.format(d.prime), K.argent, 0.5, 0.4, "argent")
+		Interface.envoler("+$" .. Economie.format(d.prime), K.argent, 0.5, 0.7, "argent")
 	end
 
 	local function vol(): (CFrame, number)
@@ -403,10 +435,20 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 			vu = ici
 			tBiome.Text = if ici == 0 then "VILLAGGIO DEL PUGNO" else Economie.majuscules(sol.nom)
 			tBiome.TextColor3 = if ici == 0 then K.jaune else sol.sol:Lerp(BLANC, 0.5)
+			tPuce.Text = tBiome.Text
+			puce.BackgroundColor3 = if ici == 0 then K.orange else Frise.vive(sol.sol)
+			carreOeuf.BackgroundColor3 = puce.BackgroundColor3
 			surgir(tBiome)
 			Sons.jouer("souffle", 0.8 + ici * 0.06, 0.7)
 			Effets.secouer(0.35)
 		end
+		-- frise et distance : la rue compte comme le départ du premier monde
+		local place = math.clamp((z - Config.DEPART_COULOIR) / (Monde.profondeur(2, 0) - Monde.profondeur(1, 0)), 0, #Biomes.liste)
+		for i = 1, #Biomes.liste do
+			taux[i] = math.clamp(place - i + 1, 0, 1)
+		end
+		poserFrise(taux, place)
+		tDistance.Text = `{math.floor(math.max(0, z + 4))} m`
 		local cf = Monde.point(0, 5.4, z)
 		avancerOnde(cf, t)
 		while sillon < z - 6 do
@@ -468,7 +510,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 				Sons.jouer("explosion", 1.2, 0.6)
 				poserOeuf = construireOeuf(scene, biome)
 				creer("Highlight", { FillTransparency = 1, OutlineColor = K.noir, DepthMode = Enum.HighlightDepthMode.Occluded }, scene)
-				fBiome.Visible, fOeuf.Visible = false, true
+				fBiome.Visible, fDes.Visible, fOeuf.Visible = false, false, true
 				return cf, champ
 			end
 			return vol()
@@ -478,7 +520,8 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 			local voulu = math.min(nb, 1 + math.floor(math.max(0, t - 0.45) / 0.5))
 			if voulu ~= etape then
 				etape = voulu
-				tOeuf.Text = if etape == 1 then `{rarete.nom} : {Economie.pourcent(Creatures.taux(Creatures.raretes, d.chance)[fiche.rarete])}` else Creatures.tailles[etape].nom .. " !"
+				tOeuf.Text = if etape == 1 then rarete.nom else Creatures.tailles[etape].nom .. " !"
+				tSur.Text = Economie.pourcent(Creatures.taux(Creatures.raretes, d.chance)[fiche.rarete])
 				tOeuf.TextColor3 = if etape == 1 then rarete.couleur else K.jaune
 				surgir(tOeuf)
 				Sons.jouer("tic", 0.8 + etape * 0.25)
@@ -499,8 +542,8 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 		-- révélation : la créature bondit et tourne, rayons derrière elle
 		local s = t - tOuvert
 		local angle = -0.45 + s * 0.12
-		local r = bete.rayon * 4.3
-		local milieu = arrivee * CF(0, bete.haut * 0.3, 0)
+		local r = bete.rayon * 4.7
+		local milieu = arrivee * CF(0, bete.haut * 0.62, 0)
 		local vue = CFrame.lookAt((milieu * CF(math.sin(angle) * r, bete.haut * 0.35, math.cos(angle) * r)).Position, milieu.Position)
 		-- zooms secs sur la tête, un de plus par rareté, puis la caméra recule
 		local nb = math.min(4, fiche.rarete)
@@ -513,6 +556,12 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 		local retour = math.clamp((s - 0.55 - nb * 0.17) / 0.35, 0, 1)
 		local serre = cran * (1 - retour * retour * (3 - 2 * retour))
 		vue *= A(serre * 0.022, 0, if cran % 2 == 0 then serre * 0.02 else serre * -0.02)
+		if silhouette and s > 0.5 then
+			silhouette.FillTransparency, silhouette.OutlineColor = 1, K.noir
+			silhouette = nil
+			tRevenu.Visible, fNouvelle.Visible = true, d.nouvelle
+			Effets.lignes(0.5, 0.25)
+		end
 		tNom.MaxVisibleGraphemes = if s > 1 then -1 else math.floor(s * 26)
 		arcNom.Rotation = s * 90 % 360
 		if not parle and s > 1.25 + nb * 0.1 then

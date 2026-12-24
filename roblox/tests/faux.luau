@@ -287,7 +287,7 @@ env = {
 	TweenInfo = { new = function(...) return { ... } end },
 	Instance = roblox.Instance, Enum = roblox.Enum, RESERVE = reserve, TERRAIN = terrain, CAMERA = camera,
 	Content = { fromObject = function(o) return { objet = o } end }, buffer = buffer,
-	TAILLE_ECRAN = roblox.Vector2.new(1280, 720), -- propriété calculée par le moteur, absente ici
+	TAILLE_ECRAN = roblox.Vector2.new(tonumber(require("@lune/process").env.LARGEUR) or 1280, tonumber(require("@lune/process").env.HAUTEUR) or 720), -- propriété calculée par le moteur, absente ici
 }
 for _, n in { "CFrame", "Color3", "Vector2", "Vector3", "UDim", "UDim2", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "ColorSequence", "ColorSequenceKeypoint", "PhysicalProperties" } do
 	env[n] = roblox[n]

@@ -26,7 +26,7 @@ local FICHIERS = {
 	tic = { nil, "rbxasset://sounds/clickfast.wav", 0.3 },
 }
 
-local Sons = {}
+local Sons = { actifs = true }
 
 -- Au lancement, on vérifie chaque numéro : ceux qui ne se chargent pas passent au son de secours.
 local bons: { [string]: boolean } = {}
@@ -44,6 +44,9 @@ task.spawn(function()
 end)
 
 function Sons.jouer(nom: string, vitesse: number?, volume: number?)
+	if not Sons.actifs then
+		return
+	end
 	local f = FICHIERS[nom]
 	local s = Instance.new("Sound")
 	s.SoundId = if bons[nom] then "rbxassetid://" .. f[1] else f[2]

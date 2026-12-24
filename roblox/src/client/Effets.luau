@@ -94,7 +94,7 @@ local retour = 1 -- 0 -> 1 : retour en douceur vers la caméra normale
 local DUREE_RETOUR = 0.3
 
 function Effets.secouer(force: number)
-	if not calme() then
+	if not calme() and Effets.secousses ~= false then
 		secousse = math.max(secousse, force)
 	end
 end

@@ -10,6 +10,7 @@ local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
 local Objets = require(Partage.Objets)
 local Paliers = require(Partage.Paliers)
+local Frise = require(script.Parent.Frise)
 local Interface = require(script.Parent.Interface)
 local Sons = require(script.Parent.Sons)
 local K = Interface.COULEURS
@@ -51,16 +52,22 @@ local function couleurDe(m: number): Color3 -- lisible sur fond noir, sous un te
 end
 
 ---------------------------------------------------------------- barre du haut
-local bBarre = creer("TextButton", { Name = "BarreMonde", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = px(560, 34) }, Interface.jeu)
+local bBarre = creer("TextButton", { Name = "BarreMonde", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = px(560, 68) }, Interface.jeu)
 Interface.redimensionnable(bBarre)
-local _, poserBarre = jauge({ Size = px(560, 34) }, bBarre, 10)
-local tMonde = texte({ Name = "Monde", Position = px(14, 5), Size = px(420, 24), Text = "", TextXAlignment = GAUCHE, ZIndex = 5 }, bBarre, 2.5)
-local tPct = texte({ Name = "Pourcent", AnchorPoint = Vector2.new(1, 0), Position = px(548, 4), Size = px(100, 26), Text = "", TextXAlignment = DROITE, ZIndex = 5 }, bBarre, 2.5)
+local _, poserBarre = jauge({ Size = px(560, 38) }, bBarre, 9)
+local _, poserFrise = Frise.nouvelle({ Name = "Frise", Position = px(10, 47), Size = px(540, 18) }, bBarre)
+local tMonde = texte({ Name = "Monde", Position = px(16, 7), Size = px(424, 24), Text = "", TextXAlignment = GAUCHE, ZIndex = 5 }, bBarre, 2.5)
+local tPct = texte({ Name = "Pourcent", AnchorPoint = Vector2.new(1, 0), Position = px(546, 5), Size = px(100, 28), Text = "", TextXAlignment = DROITE, ZIndex = 5 }, bBarre, 3)
 bBarre.Activated:Connect(function()
 	Interface.ouvrir("Mondes")
 end)
 
 local function ecrireBarre(m: number?, v: number, duree: number?)
+	local taux = {}
+	for i = 1, #Biomes.liste do
+		taux[i] = if not m or i < m then 1 elseif i == m then v / 100 else 0
+	end
+	poserFrise(taux, if m then m - 1 + v / 100 else #taux)
 	if m then
 		tMonde.Text = `MONDE {m}  •  {Economie.majuscules(Biomes.liste[m].nom)}`
 		tPct.Text = v .. " %"
@@ -72,17 +79,17 @@ local function ecrireBarre(m: number?, v: number, duree: number?)
 end
 
 ---------------------------------------------------------------- fenêtre
-local fenetre = Interface.fenetre("Mondes", "Mondes et taux de drop", K.vert, 880, 540)
+local fenetre = Interface.fenetre("Mondes", "Mondes et taux de drop", K.vert, 880, 542, { icone = "globe" })
 local corps = fenetre.corps
-local tTotal = texte({ Name = "Total", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -60, 0, 14), Size = px(300, 24), Text = "", TextXAlignment = DROITE }, fenetre.tete, 2)
+local tTotal = texte({ Name = "Total", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -72, 0, 19), Size = px(220, 24), Text = "", TextXAlignment = DROITE, ZIndex = 5 }, fenetre.tete, 2)
 local choisi, suivi = 1, true -- suivi : la fenêtre montre le monde en cours
 
 local liste = creer("ScrollingFrame", { Name = "ListeMondes", BackgroundTransparency = 1, BorderSizePixel = 0, Size = px(246, 462), CanvasSize = px(0, #Biomes.liste * 46), ScrollBarThickness = 8, ScrollBarImageColor3 = K.gris }, corps)
 local lignes = {}
 for i, b in Biomes.liste do
 	local f = cadre({ Classe = "TextButton", Name = "Monde" .. i, Text = "", AutoButtonColor = true, Position = px(3, (i - 1) * 46 + 3), Size = px(228, 39), BackgroundColor3 = b.sol:Lerp(K.noir, 0.35) }, liste, 9, 2.5)
-	texte({ Position = px(9, 8), Size = px(154, 23), Text = `{i}. {b.nom}`, TextXAlignment = GAUCHE }, f, 2)
-	lignes[i] = { pct = texte({ Position = px(164, 8), Size = px(56, 23), Text = "", TextXAlignment = DROITE }, f, 2), trait = f:FindFirstChildOfClass("UIStroke") }
+	texte({ Position = px(9, 9), Size = px(148, 21), Text = `{i}. {b.nom}`, TextXAlignment = GAUCHE }, f, 2)
+	lignes[i] = { pct = texte({ Position = px(166, 9), Size = px(54, 21), Text = "", TextXAlignment = DROITE }, f, 2), trait = f:FindFirstChildOfClass("UIStroke") }
 	f.Activated:Connect(function()
 		choisi, suivi = i, false
 		Mondes.fenetre()
@@ -220,7 +227,7 @@ function Mondes.maj(libre: boolean)
 		end)
 	end
 	local gain = (Paliers.total(apres) - Paliers.total(avant)) * #apres
-	Interface.envoler(`+{math.floor(gain + 0.5)} %`, K.jaune, 0.6, 0.17)
+	Interface.envoler(`+{math.floor(gain + 0.5)} %`, K.jaune, 0.6, 0.2)
 
 	local franchis = Paliers.franchis(avant, apres)
 	if #franchis == 0 then

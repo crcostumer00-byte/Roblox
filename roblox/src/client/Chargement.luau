@@ -11,22 +11,37 @@ local MOTS = { "RÉVEIL DES BESTIOLINI", "ON LACE 200 BASKETS", "CUISSON DES SPA
 return function(): () -> ()
 	local fini = false
 	local ecran = creer("ScreenGui", { Name = "Chargement", IgnoreGuiInset = true, DisplayOrder = 100, ResetOnSpawn = false }, Players.LocalPlayer:WaitForChild("PlayerGui"))
-	local fond = creer("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(38, 24, 48), BorderSizePixel = 0 }, ecran)
-	local titre = creer("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.7, 0.09), BackgroundTransparency = 1, Font = Enum.Font.FredokaOne, TextScaled = true, TextColor3 = Color3.fromRGB(255, 226, 170), Text = MOTS[1] }, fond)
-	local rail = creer("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.56), Size = UDim2.fromScale(0.36, 0.022), BackgroundColor3 = Color3.fromRGB(74, 50, 86), BorderSizePixel = 0 }, fond)
-	creer("UICorner", { CornerRadius = UDim.new(1, 0) }, rail)
-	local barre = creer("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(255, 122, 82), BorderSizePixel = 0 }, rail)
-	creer("UICorner", { CornerRadius = UDim.new(1, 0) }, barre)
+	local K, cadre, texte = Interface.COULEURS, Interface.cadre, Interface.texte
+	local px, part = UDim2.fromOffset, UDim2.fromScale
+	local fond = creer("Frame", { Size = part(1, 1), BackgroundColor3 = Color3.fromRGB(255, 150, 44), BorderSizePixel = 0 }, ecran)
+	creer("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(190, 90, 150)) }, fond)
+	-- plots géants, décalés une rangée sur deux
+	for i = 0, 11 do
+		for j = 0, 6 do
+			cadre({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new((i + 0.5) / 12, 0, (j + 0.5) / 7, 0), Size = px(46, 46), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.9 }, fond, 11)
+		end
+	end
+	local milieu = creer("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = part(0.5, 0.5), Size = px(760, 380), BackgroundTransparency = 1 }, fond)
+	Interface.redimensionnable(milieu)
+	local gant = Interface.icone("gant", { AnchorPoint = Vector2.new(0.5, 0.5), Position = px(380, 90), Size = px(190, 190) }, milieu)
+	texte({ Position = px(0, 180), Size = px(760, 74), Text = "POING FINAL" }, milieu, 7)
+	local titre = texte({ Position = px(80, 268), Size = px(600, 30), Text = MOTS[1], TextColor3 = K.jaune }, milieu, 3.4)
+	local rail = cadre({ Position = px(120, 316), Size = px(520, 40), BackgroundColor3 = K.fond }, milieu, 9, 4.5)
+	local barre = cadre({ Size = part(0, 1), BackgroundColor3 = K.vert }, rail, 9)
+	Interface.degrade(barre, 180)
+	local pct = texte({ Position = px(160, 8), Size = px(200, 24), Text = "0 %", ZIndex = 3 }, rail, 3)
 	task.spawn(function()
 		while not fini do
-			barre.Size = UDim2.fromScale(Maillages.avancee, 1)
+			barre.Size = part(math.max(0.03, Maillages.avancee), 1)
+			pct.Text = `{math.floor(Maillages.avancee * 100)} %`
+			gant.Rotation = math.sin(os.clock() * 5) * 12
 			titre.Text = MOTS[math.min(#MOTS, 1 + math.floor(Maillages.avancee * #MOTS))]
 			task.wait()
 		end
 	end)
 	Maillages.preparerTout(45)
 	fini = true
-	barre.Size = UDim2.fromScale(1, 1)
+	barre.Size, pct.Text = part(1, 1), "100 %"
 	titre.Text = "ON POSE LE VILLAGE"
 	local function finir()
 		ecran:Destroy()

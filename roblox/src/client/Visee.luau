@@ -1,6 +1,6 @@
 -- La lunette de sniper : corps en métal, réticule gradué qui suit le curseur, cible holographique qui se déplace.
--- L'éventail de gauche montre en direct jusqu'où l'onde irait : du coup raté (en bas) au coup parfait (en haut),
--- avec la couleur du biome atteint. Celui de droite montre la précision.
+-- Le tube de gauche montre en direct jusqu'où l'onde irait, avec la couleur du monde atteint. Celui de droite montre la
+-- précision : tout en haut, le bout arc-en-ciel est le coup parfait.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -151,33 +151,50 @@ for i = 0, 3 do
 	branches[i + 1] = { a = i * TAU / 4, f = creer("Frame", { BorderSizePixel = 0, AnchorPoint = CENTRE, Size = UDim2.new(0.026, 0, 0, 3), Rotation = i * 90, BackgroundColor3 = K.rouge, ZIndex = 4 }, zone) }
 end
 
----------------------------------------------------------------- les éventails : portée à gauche (une couleur par biome), précision à droite
+---------------------------------------------------------------- les tubes : portée à gauche (une couleur par monde), précision à droite
+-- Hauts tubes noirs avec un curseur blanc qui monte. Tout en haut du tube de droite, le bout arc-en-ciel : le coup parfait.
 local PORTEES = 32
-local eventails = creer("Frame", { Name = "Eventails", BackgroundTransparency = 1, Size = part(1, 1), ZIndex = 6 }, zone)
-local ETEINT = rgb(54, 56, 72)
-local function eventail(n: number, cote: number, ouverture: number, couleur: (number) -> Color3, groupe: number)
-	local l = {}
-	for i = 1, n do
-		local u = (i - 0.5) / n
-		-- un petit vide entre les groupes
-		local dans = ((i - 1) % groupe + 0.5) / groupe - 0.5
-		local a = (0.5 - u) * ouverture + dans * ouverture / n * 0.5 * (if groupe > 1 then 1 else 0)
-		local long = 0.05 + 0.055 * u
-		local r = 0.605 + long / 2
-		local f = cadre({ AnchorPoint = CENTRE, Position = part(0.5 + cote * r * math.cos(a), 0.5 + r * math.sin(a)), Size = part(long, ouverture * 0.605 / n * 0.66), Rotation = math.deg(a) * cote, BackgroundColor3 = ETEINT, ZIndex = 1 }, eventails, 0.28, 1.5)
-		creer("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), rgb(176, 176, 190)) }, f)
-		l[i] = { f = f, c = couleur(i), a = a, long = long, x = f.Position, s = f.Size, allume = false }
-	end
-	return l
+local TX, TL, TH, TY = 0.7, 0.082, 0.8, 0.46 -- distance au centre, largeur, hauteur et milieu, en part du diamètre
+local jauges = creer("Frame", { Name = "Jauges", BackgroundTransparency = 1, Size = part(1, 1), ZIndex = 6 }, zone)
+local ETEINT = rgb(40, 40, 54)
+local ARC = {}
+for i = 0, 6 do
+	ARC[i + 1] = ColorSequenceKeypoint.new(i / 6, Color3.fromHSV((i / 6 + 0.93) % 1, 0.72, 1))
+end
+local function tube(nom: string, cote: number): (Frame, Frame, Frame)
+	local f = cadre({ Name = nom, AnchorPoint = CENTRE, Position = part(0.5 + cote * TX, TY), Size = part(TL, TH), BackgroundColor3 = rgb(16, 15, 22) }, jauges, 9, 5)
+	local dedans = creer("Frame", { Name = "Dedans", BackgroundTransparency = 1, Size = part(1, 1) }, f)
+	-- reflet de verre et bouchon du haut
+	cadre({ Position = part(0.14, 0.02), Size = part(0.14, 0.96), BackgroundColor3 = BLANC, BackgroundTransparency = 0.62, ZIndex = 3 }, f, 0.5)
+	cadre({ AnchorPoint = CENTRE, Position = part(0.5, 0), Size = part(1.26, 0.032), BackgroundColor3 = if cote > 0 then BLANC else rgb(210, 216, 232), ZIndex = 4 }, f, 5, 4)
+	local curseur = cadre({ Name = "Curseur", AnchorPoint = CENTRE, Position = part(0.5, 1), Size = part(1.42, 0.03), BackgroundColor3 = BLANC, ZIndex = 5 }, f, 5, 4)
+	return f, dedans, curseur
 end
 local function vive(c: Color3): Color3
 	local t, s, v = c:ToHSV()
 	return Color3.fromHSV(t, math.min(1, s * 1.2), math.max(v, 0.88))
 end
-local OUVERTURE = 1.5
-local portees = eventail(PORTEES, -1, OUVERTURE, function() -- les couleurs dépendent du joueur : voir Visee.ouvrir
-	return K.vert
-end, 4)
+
+local _, dansPortee, curseurPortee = tube("TubePortee", -1)
+local portees = {}
+for i = 1, PORTEES do -- les couleurs dépendent du joueur : voir Visee.ouvrir
+	local f = cadre({ AnchorPoint = V2(0, 1), Position = part(0, 1 - (i - 1) / PORTEES), Size = part(1, 1 / PORTEES + 0.002), BackgroundColor3 = ETEINT }, dansPortee, if i == 1 or i == PORTEES then 7 else nil)
+	portees[i] = { f = f, c = K.vert, allume = false }
+end
+
+local tubePrecision, dansPrecision, curseurPrecision = tube("TubePrecision", 1)
+local fondPrecision = cadre({ Size = part(1, 1), BackgroundColor3 = BLANC }, dansPrecision, 8)
+local COULEURS_PRECISION = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, rgb(74, 226, 110)), ColorSequenceKeypoint.new(1 - Config.SUPER, rgb(176, 236, 70)), ColorSequenceKeypoint.new(1 - Config.BIEN, rgb(255, 196, 56)),
+	ColorSequenceKeypoint.new(1, rgb(240, 52, 48)),
+})
+local degradePrecision = creer("UIGradient", { Rotation = 90, Color = COULEURS_PRECISION }, fondPrecision)
+for _, v in { Config.BIEN, Config.SUPER } do
+	creer("Frame", { BorderSizePixel = 0, BackgroundColor3 = K.noir, BackgroundTransparency = 0.35, AnchorPoint = CENTRE, Position = part(0.5, 1 - v), Size = UDim2.new(1, 0, 0, 3), ZIndex = 2 }, dansPrecision)
+end
+local bout = cadre({ Name = "Bout", Size = part(1, math.max(0.1, 1 - Config.PARFAIT)), BackgroundColor3 = BLANC, ZIndex = 2 }, dansPrecision, 8, 3)
+local arcBout = creer("UIGradient", { Color = ColorSequence.new(ARC) }, bout)
+
 local function niveauDe(p: number): (string, Color3)
 	if p >= Config.PARFAIT then
 		return "PARFAIT", K.jaune
@@ -188,34 +205,30 @@ local function niveauDe(p: number): (string, Color3)
 	end
 	return "", K.rouge
 end
-local PRECISIONS = 24
-local precisions = eventail(PRECISIONS, 1, 1.0, function(i)
-	local _, c = niveauDe((i - 0.5) / PRECISIONS)
-	return c
-end, 1)
 local function allumer(l, niveau: number)
 	for i, x in l do
 		local plein = i - 0.5 <= niveau * #l
 		if plein ~= x.allume then
 			x.allume = plein
-			x.f.BackgroundColor3 = if plein then x.c else ETEINT
+			x.f.BackgroundColor3 = if plein then x.c else x.c:Lerp(ETEINT, 0.82)
 		end
 	end
 end
+-- mots sous les tubes
+texte({ AnchorPoint = V2(0.5, 0), Position = part(0.5 - TX, TY + TH / 2 + 0.02), Size = part(0.3, 0.062), Text = "PORTÉE" }, jauges, 4)
+local tMot = texte({ Name = "Mot", AnchorPoint = V2(0.5, 0), Position = part(0.5 + TX, TY + TH / 2 + 0.02), Size = part(0.36, 0.07), Text = "VISE !" }, jauges, 4.5)
+local arcMot = creer("UIGradient", { Color = ColorSequence.new(ARC), Enabled = false }, tMot)
+local tPrecision = texte({ Name = "Precision", AnchorPoint = V2(0.5, 1), Position = part(0.5 + TX, TY - TH / 2 - 0.035), Size = part(0.3, 0.05), Text = "" }, jauges, 3.5)
 
--- étiquette de portée : suit le bout allumé de l'éventail
-local repere = creer("Frame", { Name = "Portee", BackgroundTransparency = 1, AnchorPoint = V2(1, 0.5), Size = px(196, 62), ZIndex = 8 }, ecran)
+-- étiquette de portée : suit le curseur du tube de gauche
+local repere = creer("Frame", { Name = "Portee", BackgroundTransparency = 1, AnchorPoint = V2(1, 0.5), Size = px(172, 88), ZIndex = 8 }, ecran)
 Interface.redimensionnable(repere)
-local plaque = cadre({ Size = part(1, 1), BackgroundColor3 = rgb(24, 24, 32), BackgroundTransparency = 0.1 }, repere, 9, 2.5)
-local filet = cadre({ AnchorPoint = V2(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.new(0, 6, 1, -14), BackgroundColor3 = K.rouge }, plaque, 3)
-local fleche = cadre({ AnchorPoint = CENTRE, Position = UDim2.new(1, 3, 0.5, 0), Size = px(15, 15), Rotation = 45, BackgroundColor3 = BLANC, ZIndex = 0 }, repere, 3, 2.5)
-local tPortee = texte({ Position = px(8, 5), Size = UDim2.new(1, -28, 0, 32), Text = "", TextXAlignment = Enum.TextXAlignment.Right }, plaque, 2.5)
-local tBiome = texte({ Position = px(8, 38), Size = UDim2.new(1, -28, 0, 17), Text = "", TextXAlignment = Enum.TextXAlignment.Right }, plaque, 2)
-
-local lecture = creer("Frame", { Name = "Precision", BackgroundTransparency = 1, AnchorPoint = V2(0, 0.5), Size = px(120, 62), ZIndex = 8 }, ecran)
-Interface.redimensionnable(lecture)
-local tPrecision = texte({ Position = px(0, 0), Size = px(120, 40), Text = "", TextXAlignment = Enum.TextXAlignment.Left }, lecture, 3)
-texte({ Position = px(2, 41), Size = px(110, 15), Text = "PRÉCISION", TextColor3 = K.gris, TextXAlignment = Enum.TextXAlignment.Left }, lecture, 2)
+local plaque = cadre({ Size = part(1, 1), BackgroundColor3 = K.rouge }, repere, 9, 4)
+Interface.degrade(plaque, 170)
+Interface.plots(plaque, 172, 88, 34, 0.7)
+local fleche = cadre({ AnchorPoint = CENTRE, Position = UDim2.new(1, 3, 0.5, 0), Size = px(18, 18), Rotation = 45, BackgroundColor3 = BLANC, ZIndex = 0 }, repere, 3, 4)
+local tPortee = texte({ Position = px(8, 7), Size = px(156, 32), Text = "", ZIndex = 3 }, plaque, 3.4)
+local tBiome = texte({ Position = px(8, 44), Size = px(156, 36), Text = "", TextWrapped = true, ZIndex = 3 }, plaque, 2)
 
 local consigne = texte({ Name = "Consigne", AnchorPoint = CENTRE, Position = part(0.5, 0.9), Size = part(0.46, 0.036), Text = "", ZIndex = 5 }, zone, 2)
 local fZoom = cadre({ Name = "Zoom", AnchorPoint = CENTRE, Position = part(0.5, 0.075), Size = part(0.11, 0.042), BackgroundColor3 = rgb(16, 16, 22), BackgroundTransparency = 0.25, ZIndex = 5 }, zone, 0.3, 1)
@@ -244,7 +257,7 @@ local mini, maxi = 1, 2 -- portée d'un coup raté et d'un coup parfait, bras ar
 
 local function dessiner()
 	local taille = ecran.AbsoluteSize
-	-- sur un écran étroit, tout rapetisse pour garder les deux éventails visibles
+	-- sur un écran étroit, tout rapetisse pour garder les deux tubes visibles
 	local place = (taille.X / 2 - 130 * Interface.echelle()) / (1.42 * RAYON)
 	h = math.min(taille.Y, math.max(place, taille.X * 0.95))
 	local r = RAYON * h
@@ -261,7 +274,6 @@ local function dessiner()
 		b[1].Position, b[1].Size = px(0, y0), px(cote, y1 - y0)
 		b[2].Position, b[2].Size = px(taille.X - cote, y0), px(cote, y1 - y0)
 	end
-	lecture.Position = px(math.min(taille.X / 2 + 2 * r * 0.72, taille.X - 120 * Interface.echelle() - 8), taille.Y / 2)
 end
 
 -- Chemin de la cible : une boucle qui ne se répète jamais tout à fait.
@@ -348,25 +360,30 @@ local function avancer(dt: number)
 	if bord then
 		bord.Transparency = consigne.TextTransparency
 	end
-	-- éventails
-	allumer(precisions, p)
-	tPrecision.Text, tPrecision.TextColor3 = `{math.round(p * 100)} %`, couleur
+	-- tubes
+	local parfait = p >= Config.PARFAIT
+	curseurPrecision.Position = part(0.5, 1 - p)
+	arcBout.Offset = V2((t * 0.6) % 1 * 0.4 - 0.2, 0)
+	degradePrecision.Color = if parfait then ColorSequence.new(ARC) else COULEURS_PRECISION
+	tubePrecision.Rotation = if parfait then math.sin(t * 40) * 1.2 else 0 -- il tremble de joie
+	tMot.Text, tMot.TextColor3 = if mot == "" then "VISE !" else mot .. " !", if parfait then BLANC else couleur:Lerp(BLANC, if mot == "" then 1 else 0.2)
+	arcMot.Enabled = parfait
+	tPrecision.Text = `{math.round(p * 100)} %`
 	if calculer then
 		local portee = calculer(p)
 		local biome = Biomes.position(portee)
 		local niveau = math.clamp(math.log(portee / mini) / math.log(maxi / mini), 0.02, 1)
 		allumer(portees, niveau)
 		local c = vive(Biomes.liste[biome].sol)
-		tBiome.Text, tBiome.TextColor3 = Economie.majuscules(Biomes.liste[biome].nom), c:Lerp(BLANC, 0.35)
+		tBiome.Text = `{biome}. {Economie.majuscules(Biomes.liste[biome].nom)}`
 		tPortee.Text = Economie.format(portee)
-		filet.BackgroundColor3 = c
-		-- l'étiquette glisse le long de l'éventail ; sur un écran étroit, elle reste dans le coin
-		local a = (0.5 - niveau) * OUVERTURE
-		local r = 2 * RAYON * h * (0.605 + 0.05 + 0.055 * niveau + 0.02)
-		local gx = ecran.AbsoluteSize.X / 2 - r * math.cos(a)
-		local large = 196 * Interface.echelle()
-		fleche.Visible = gx > large + 14
-		repere.Position = if fleche.Visible then px(gx - 10, ecran.AbsoluteSize.Y / 2 + r * math.sin(a)) else px(large + 12, ecran.AbsoluteSize.Y * 0.08 + 20)
+		plaque.BackgroundColor3 = c
+		curseurPortee.Position = part(0.5, 1 - niveau)
+		-- l'étiquette glisse le long du tube ; sur un écran étroit, elle reste dans le coin
+		local d = 2 * RAYON * h
+		local gx, large = ecran.AbsoluteSize.X / 2 - d * (TX + TL * 0.71) - 14, 172 * Interface.echelle()
+		fleche.Visible = gx > large + 6
+		repere.Position = if fleche.Visible then px(gx, ecran.AbsoluteSize.Y / 2 + d * (TY - 0.5 + TH * (0.5 - niveau))) else px(large + 12, ecran.AbsoluteSize.Y * 0.08 + 20)
 	end
 end
 Visee.avancer = avancer
@@ -377,14 +394,14 @@ function Visee.camera(): (CFrame, number)
 end
 
 local suivi: RBXScriptConnection? = nil
--- calcul : (précision, élan) -> portée du coup, pour l'éventail de gauche. Sans élan : celui du moment.
+-- calcul : (précision, élan) -> portée du coup, pour le tube de gauche. Sans élan : celui du moment.
 function Visee.ouvrir(repereTorii: CFrame, touche: InputObject?, calcul: (number, number?) -> number)
 	base, calculer = repereTorii, calcul
 	mini, maxi = calcul(0, 0.5), calcul(1, 1)
 	for i, x in portees do
 		x.c = vive(Biomes.liste[(Biomes.position(mini * (maxi / mini) ^ ((i - 0.5) / PORTEES)))].sol)
 		x.allume = false
-		x.f.BackgroundColor3 = ETEINT
+		x.f.BackgroundColor3 = x.c:Lerp(ETEINT, 0.82)
 	end
 	t, graine = 0, math.random() * 6
 	baton = Vector2.zero
@@ -399,6 +416,15 @@ function Visee.ouvrir(repereTorii: CFrame, touche: InputObject?, calcul: (number
 	ecran.Enabled = true
 	UserInputService.MouseIconEnabled = false
 	suivi = RunService.RenderStepped:Connect(avancer)
+end
+
+function Visee.consigner(t: string)
+	consigne.Text = t
+end
+-- Un nouveau doigt prend la main (la lunette était ouverte sans lui).
+function Visee.suivre(touche: InputObject)
+	doigt = touche
+	dernierDoigt = Vector2.new(touche.Position.X, touche.Position.Y)
 end
 
 function Visee.fermer(): number

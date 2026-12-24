@@ -7,9 +7,12 @@ local UserInputService = game:GetService("UserInputService")
 
 local Partage = ReplicatedStorage:WaitForChild("Partage")
 local Attaques = require(Partage.Attaques)
+local Biomes = require(Partage.Biomes)
 local Config = require(Partage.Config)
+local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
 local Objets = require(Partage.Objets)
+local Paliers = require(Partage.Paliers)
 local Quetes = require(Partage.Quetes)
 
 local carte = workspace:WaitForChild("Carte")
@@ -35,6 +38,7 @@ local Monde = require(script.Parent.Monde)
 local Mondes = require(script.Parent.Mondes)
 local Palmares = require(script.Parent.Palmares)
 local Poing = require(script.Parent.Poing)
+local Reglages = require(script.Parent.Reglages)
 local Sons = require(script.Parent.Sons)
 local Spectacle = require(script.Parent.Spectacle)
 local Ville = require(script.Parent.Ville)
@@ -50,11 +54,14 @@ local DISTANCE_EFFETS = 180
 local CHEZ_SOI = 58 -- jusqu'au bout de l'enclos
 local RECUL = 3.4 -- le joueur frappe à cette distance du torii
 local TAP = 0.12 -- un appui plus court n'est pas une visée
+local BREF = 0.4 -- sur le gros bouton : relâché avant, la lunette reste ouverte et le clic suivant frappe
 
 local etat = "libre" -- libre | visee | frappe | voyage | entrainement
 local numero = 0 -- change à chaque coup ou interruption
 local debut = 0
 local maintenu = false
+local arme = false -- la lunette a été ouverte d'une touche brève : le prochain appui frappe
+local appuiBref, heureAppui = false, 0 -- appui sur le gros bouton ou sur F, et quand il a commencé
 local appui = 0 -- numéro de l'appui en cours
 local doigt: InputObject? = nil -- doigt qui vise, sur écran tactile
 local recu = nil -- réponse du serveur au coup en cours
@@ -125,8 +132,10 @@ local function consigne()
 	local portee, index = moi:GetAttribute("Portee") or 0, moi:GetAttribute("Index") or ""
 	Interface.objectif(if not chezSoi then ""
 		elseif index ~= "" and portee < Config.PORTEE_DEPART + 15 then "FRAPPE LE MANNEQUIN POUR GAGNER DE LA PORTÉE"
-		elseif UserInputService.TouchEnabled then "MAINTIENS LE POING POUR VISER"
+		elseif index == "" then ""
+		elseif UserInputService.TouchEnabled then "TOUCHE LE BOUTON POUR VISER"
 		else "MAINTIENS LE CLIC POUR VISER")
+	Interface.guider(chezSoi and index == "")
 end
 
 local function changer(nouvel: string)
@@ -176,6 +185,7 @@ local function viser(touche: InputObject?)
 	placer(personnage, racine, h, base * CFrame.new(0, 0, RECUL * Poing.echelle(personnage)))
 	debut = os.clock()
 	Poing.charger(personnage)
+	arme = false
 	Evenements.Viser:FireServer()
 	Sons.jouer("charge", 0.8)
 	Monde.toutMontrer(true)
@@ -247,7 +257,7 @@ end
 -- Plan d'anime avant le coup : gros plan sur le visage, puis sur le poing qui se charge.
 local function prendreElan(personnage: Model, nom: string, sol: CFrame, suite: () -> ())
 	local tete, main = personnage:FindFirstChild("Head"), Poing.main(personnage, nom)
-	if Effets.calme() or not tete or not main then
+	if Effets.calme() or not Reglages.gros or not tete or not main then
 		return suite()
 	end
 	local duree = 0.7 + 0.12 * Spectacle.rang(nom)
@@ -270,7 +280,7 @@ local function prendreElan(personnage: Model, nom: string, sol: CFrame, suite: (
 end
 
 local function relacher()
-	maintenu = false
+	maintenu, arme = false, false
 	if etat ~= "visee" then
 		return
 	end
@@ -376,6 +386,13 @@ Evenements.Onde.OnClientEvent:Connect(function(d)
 end)
 
 ---------------------------------------------------------------- 3. s'entraîner sur le mannequin
+-- Barre du bas : le monde où irait un coup parfait, et le chemin déjà fait vers le suivant.
+local function majEntrainement()
+	local portee = porteePour(1, 1)
+	local n, avancee = Biomes.position(portee)
+	local suivant = Biomes.liste[n + 1]
+	Interface.entrainement(if suivant then `VERS LE MONDE {n + 1}` else "DERNIER MONDE", avancee, if suivant then `{Economie.format(portee)} / {Economie.format(suivant.seuil)}` else Economie.format(portee))
+end
 local dernierCoup = 0
 local function coupEntrainement()
 	local personnage = valide()
@@ -405,9 +422,10 @@ end
 local function entrainer()
 	local base = maBase()
 	local personnage, racine, h = valide()
-	if etat ~= "libre" or not base or not personnage or not racine or not h then
+	if etat ~= "libre" or not base or not personnage or not racine or not h or (racine.Position - base.Position).Magnitude > CHEZ_SOI then
 		return
 	end
+	majEntrainement()
 	local ici = base * Enclos.MANNEQUIN
 	placer(personnage, racine, h, ici * CFrame.new(-0.6, 0, 3.6 * Poing.echelle(personnage)))
 	changer("entrainement")
@@ -428,22 +446,44 @@ local function quitter()
 	end
 end
 Interface.surQuitter = quitter
+Interface.surEntrainer = entrainer
 
 ---------------------------------------------------------------- entrées
-local function appuyer(touche: InputObject?)
-	if Interface.ouverte() then
+local function armer()
+	arme = etat == "visee"
+	if arme then
+		Visee.consigner(if UserInputService.TouchEnabled then "GLISSE LE DOIGT, RELÂCHE AU CENTRE" else "CLIQUE QUAND LA CROIX EST AU CENTRE")
+	end
+end
+-- bref : même un appui court ouvre la lunette (gros bouton, touche F) ; il faut alors un second appui pour frapper.
+local function appuyer(touche: InputObject?, bref: boolean?)
+	if Interface.ouverte() and Interface.ouverte() ~= "MesCreatures" then
 		return
 	end
 	maintenu = true
 	doigt = touche
 	appui += 1
+	appuiBref, heureAppui = bref == true, os.clock()
+	if etat == "visee" then
+		if not arme then
+			return
+		elseif touche then -- le doigt glisse pour viser, on frappe quand il se lève
+			arme = false
+			Visee.suivre(touche)
+			return
+		end
+		return relacher()
+	end
 	local ici = appui
 	if etat == "entrainement" then
 		coupEntrainement()
 	elseif etat == "libre" then
 		task.delay(TAP, function()
-			if maintenu and appui == ici then
+			if appui == ici and (maintenu or bref) and etat == "libre" then
 				viser(touche)
+				if not maintenu then
+					armer()
+				end
 			end
 		end)
 	end
@@ -527,6 +567,7 @@ ProximityPromptService.PromptTriggered:Connect(function(invite)
 	end
 end)
 
+local ecranJeu = Interface.ecran
 local function estFrappe(i: InputObject): boolean
 	return i.UserInputType == Enum.UserInputType.MouseButton1 or i.KeyCode == Enum.KeyCode.F or i.KeyCode == Enum.KeyCode.ButtonR2
 end
@@ -535,11 +576,15 @@ UserInputService.InputBegan:Connect(function(i, traite)
 	if etat == "visee" and (i.KeyCode == Enum.KeyCode.S or i.KeyCode == Enum.KeyCode.ButtonB or i.UserInputType == Enum.UserInputType.MouseButton2) then
 		return annuler() -- S sert aussi à reculer : à traiter même si le jeu l'a déjà vue
 	end
+	-- la manette tactile de Roblox garde pour elle les doigts de gauche : la visée passe avant (sauf sur « Annuler », à droite)
+	if arme and i.UserInputType == Enum.UserInputType.Touch and not (traite and i.Position.X > ecranJeu.AbsoluteSize.X * 0.78) then
+		return appuyer(i)
+	end
 	if traite then
 		return
 	end
 	if estFrappe(i) then
-		return appuyer(nil)
+		return appuyer(nil, i.KeyCode == Enum.KeyCode.F)
 	end
 	if etat ~= "libre" then
 		return
@@ -556,7 +601,14 @@ end)
 UserInputService.InputEnded:Connect(function(i)
 	if estFrappe(i) and not doigt or doigt and i == doigt then
 		doigt = nil
-		relacher()
+		if arme then
+			maintenu = false
+		elseif appuiBref and etat == "visee" and os.clock() - heureAppui < BREF then
+			maintenu = false -- fin de l'appui bref qui a ouvert la lunette
+			armer()
+		else
+			relacher()
+		end
 	end
 end)
 UserInputService.WindowFocusReleased:Connect(function()
@@ -568,6 +620,7 @@ end)
 local dernierEvenement = 0
 RunService.RenderStepped:Connect(function(dt)
 	Interface.defiler(dt)
+	Interface.animer(os.clock())
 	if etat == "visee" and moi.Character then
 		Poing.reglerCharge(moi.Character, elan())
 	elseif etat == "entrainement" and maintenu then
@@ -606,10 +659,18 @@ local function majStats()
 	local attaques, gant = moi:GetAttribute("Attaques"), moi:GetAttribute("Gant")
 	local index = moi:GetAttribute("Index") or ""
 	local bonus = Objets.bonus(attaques, gant) * Economie.bonusIndex(index)
-	Interface.stats(moi:GetAttribute("Pieces") or 0, (moi:GetAttribute("Portee") or 0) * bonus, moi:GetAttribute("Cristaux") or 0, bonus)
+	Interface.stats(moi:GetAttribute("Pieces") or 0, (moi:GetAttribute("Portee") or 0) * bonus, moi:GetAttribute("Cristaux") or 0, bonus, Creatures.total(Creatures.lire(moi:GetAttribute("Enclos"))))
+	if etat == "entrainement" then
+		majEntrainement()
+	end
 	Interface.attaques(Objets.lire("attaque", attaques), moi:GetAttribute("Attaque") or "Eclair")
 	indexVu = if Interface.ouverte() == "Index" or indexVu == nil then index else indexVu
-	Interface.pastilles(Boutique.maj(), index ~= indexVu, MesQuetes.maj() > 0)
+	local nouvelles = 0
+	local vus = Economie.lireIndex(indexVu)
+	for id in Economie.lireIndex(index) do
+		nouvelles += if vus[id] then 0 else 1
+	end
+	Interface.pastilles(Boutique.maj(), nouvelles, MesQuetes.maj(), #Creatures.lire(moi:GetAttribute("Sac")), Paliers.chance(moi:GetAttribute("Mondes")) - 1)
 	if etat == "libre" then
 		MesQuetes.annoncer()
 	end
@@ -619,7 +680,7 @@ local function majStats()
 	consigne()
 end
 local prevu = false
-for _, a in { "Pieces", "Portee", "Cristaux", "Des", "Attaques", "Attaque", "Gants", "Gant", "Index", "Mannequin", "Places", "Quetes", "Mondes" } do
+for _, a in { "Pieces", "Portee", "Cristaux", "Des", "Attaques", "Attaque", "Gants", "Gant", "Index", "Mannequin", "Places", "Quetes", "Mondes", "Enclos", "Sac" } do
 	moi:GetAttributeChangedSignal(a):Connect(function()
 		if not prevu then -- plusieurs attributs changent ensemble : une seule mise à jour
 			prevu = true

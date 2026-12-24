@@ -19,9 +19,9 @@ local moi = Players.LocalPlayer
 
 local Boutique = { surObjet = nil, surDe = nil, surEssai = nil }
 
-local fenetre = Interface.fenetre("Boutique", "Boutique", K.rouge, 780, 474)
-Interface.icone("boutique", { Position = px(12, -12), Size = px(66, 66), Rotation = -6, ZIndex = 5 }, fenetre.tete)
-fenetre.titre.Position = px(88, 9)
+local fenetre = Interface.fenetre("Boutique", "Boutique", K.orange, 806, 474, { icone = "boutique" })
+fenetre.cadre.Position -= px(54, 0) -- place pour les onglets, collés à droite de la fenêtre
+fenetre.place = fenetre.cadre.Position
 local corps = fenetre.corps
 
 local pages, onglets = {}, {}
@@ -30,22 +30,26 @@ local function montrer(nom: string)
 	active = nom
 	for n, p in pages do
 		p.Visible = n == nom
-		onglets[n].BackgroundColor3 = if n == nom then K.rouge else K.gris
+		onglets[n].texte.TextColor3 = if n == nom then K.jaune else K.blanc
+		onglets[n].fond.Visible = n == nom
 	end
 end
 for i, nom in { "Gants", "Attaques", "Dés" } do
-	onglets[nom] = Interface.penche({ Name = "Onglet" .. nom, Position = px((i - 1) * 252, 2), Size = px(248, 42) }, corps, K.gris, nom)
+	local o = creer("TextButton", { Name = "Onglet" .. nom, Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.new(1, 28, 0, 8 + (i - 1) * 122), Size = px(112, 112) }, corps)
+	local fond = cadre({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = K.fond, BackgroundTransparency = 0.25 }, o, 14)
+	Interface.icone(({ "gant", "eclair", "de" })[i], { AnchorPoint = Vector2.new(0.5, 0), Position = px(56, 6), Size = px(70, 70), Rotation = -6, ZIndex = 2 }, o)
+	onglets[nom] = { texte = texte({ Position = px(0, 80), Size = px(112, 24), Text = nom, ZIndex = 3 }, o, 3), fond = fond }
 	pages[nom] = creer("ScrollingFrame", {
-		Name = nom, BackgroundTransparency = 1, BorderSizePixel = 0, Position = px(0, 56), Size = px(752, 340), Visible = false,
+		Name = nom, BackgroundTransparency = 1, BorderSizePixel = 0, Position = px(0, 6), Size = px(778, 384), Visible = false,
 		CanvasSize = px(0, 0), ScrollingDirection = Enum.ScrollingDirection.X, ScrollBarThickness = 10, ScrollBarImageColor3 = K.gris,
 	}, corps)
-	onglets[nom].Activated:Connect(function()
+	o.Activated:Connect(function()
 		montrer(nom)
 	end)
 end
 
 ---------------------------------------------------------------- cartes
-local LARGEUR, HAUTEUR = 184, 314
+local LARGEUR, HAUTEUR = 184, 358
 type Carte = { objet: any, genre: string, bouton: TextButton, legende: TextLabel, animer: ((number) -> ())? }
 local cartes: { Carte } = {}
 local arcs: { UIGradient } = {} -- dégradés qui tournent sans arrêt
@@ -53,6 +57,9 @@ local arcs: { UIGradient } = {} -- dégradés qui tournent sans arrêt
 local function carte(genre: string, objet, i: number, page): (Carte, Frame)
 	local r = if genre == "gant" then Objets.raretes[objet.rarete] else Creatures.raretes[objet.rarete]
 	local f = cadre({ Name = objet.id, Position = px(4 + (i - 1) * (LARGEUR + 12), 4), Size = px(LARGEUR, HAUTEUR), BackgroundColor3 = r.couleur:Lerp(Color3.new(0, 0, 0), 0.12) }, page, 12, 3.5)
+	if not r.arc then
+		Interface.plots(f, LARGEUR, HAUTEUR, 46, 0.6)
+	end
 	local degrade = creer("UIGradient", { Rotation = 70, Color = if r.arc then EffetsGants.ARC else ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(130, 120, 150)) }, f)
 	if r.arc then
 		table.insert(arcs, degrade)
@@ -62,7 +69,7 @@ local function carte(genre: string, objet, i: number, page): (Carte, Frame)
 		table.insert(arcs, creer("UIGradient", { Color = EffetsGants.ARC }, titre))
 	end
 	texte({ Size = px(LARGEUR - 14, 18), Position = px(7, 37), Text = r.nom, TextColor3 = r.couleur:Lerp(Color3.new(1, 1, 1), 0.55) }, f, 2)
-	local b, legende = Interface.penche({ Name = "Acheter", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = px(LARGEUR - 20, 42) }, f, K.vert, "")
+	local b, legende = Interface.bouton({ Name = "Acheter", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = px(LARGEUR - 18, 54) }, f, K.vert, "")
 	b.Activated:Connect(function()
 		if Boutique.surObjet then
 			Boutique.surObjet(genre, objet.id)
@@ -75,18 +82,18 @@ local function carte(genre: string, objet, i: number, page): (Carte, Frame)
 end
 
 local function bandeau(f: Frame): Frame
-	return cadre({ Position = px(10, 206), Size = px(LARGEUR - 20, 48), BackgroundColor3 = K.noir, BackgroundTransparency = 0.45 }, f, 9)
+	return cadre({ Position = px(10, 236), Size = px(LARGEUR - 20, 48), BackgroundColor3 = K.noir, BackgroundTransparency = 0.45 }, f, 9)
 end
 
 local facesDes = {} -- dés dessinés, repeints quand on achète un dé doré
 for i, g in Objets.gants do
 	local _, f = carte("gant", g, i, pages.Gants)
-	Portrait.gant(g, { Position = px(4, 52), Size = px(LARGEUR - 8, 158) }, f, function()
+	Portrait.gant(g, { Position = px(4, 56), Size = px(LARGEUR - 8, 178) }, f, function()
 		if not fenetre.cadre.Visible or active ~= "Gants" then
 			return false
 		end
 		local x = f.Position.X.Offset - pages.Gants.CanvasPosition.X / Interface.echelle()
-		return x > -LARGEUR and x < 752
+		return x > -LARGEUR and x < 778
 	end)
 	local b = bandeau(f)
 	for k = 1, g.des do
@@ -99,7 +106,7 @@ end
 
 for i, a in Objets.attaques do
 	local c, f = carte("attaque", a, i, pages.Attaques)
-	local v = creer("ViewportFrame", { Position = px(8, 56), Size = px(168, 148), BackgroundTransparency = 1, Ambient = Color3.fromRGB(180, 160, 180), LightColor = Color3.fromRGB(255, 240, 224), LightDirection = Vector3.new(-1, -1.4, 0.7) }, f)
+	local v = creer("ViewportFrame", { Position = px(6, 58), Size = px(172, 176), BackgroundTransparency = 1, Ambient = Color3.fromRGB(180, 160, 180), LightColor = Color3.fromRGB(255, 240, 224), LightDirection = Vector3.new(-1, -1.4, 0.7) }, f)
 	local camera = creer("Camera", { FieldOfView = 34 }, v)
 	v.CurrentCamera = camera
 	local figurine = Figurine.nouvelle(v)
@@ -125,7 +132,7 @@ end
 
 ---------------------------------------------------------------- dés dorés (payés en cristaux)
 local page = pages["Dés"]
-local rangDes = creer("Frame", { BackgroundTransparency = 1, Position = px(26, 26), Size = px(700, 70) }, page)
+local rangDes = creer("Frame", { BackgroundTransparency = 1, Position = px(38, 34), Size = px(700, 70) }, page)
 local grands = {}
 for i = 1, Economie.DES_MAX do
 	for _, dore in { false, true } do
@@ -134,16 +141,16 @@ for i = 1, Economie.DES_MAX do
 		grands[i][if dore then 2 else 1] = d
 	end
 end
-texte({ Position = px(26, 112), Size = px(700, 32), Text = "Un dé doré multiplie beaucoup plus ta chance." }, page)
-texte({ Position = px(26, 148), Size = px(700, 26), Text = "Chaque coup PARFAIT te donne 1 cristal.", TextColor3 = K.cristal }, page)
-local bDe, tDe = Interface.penche({ Name = "AcheterDe", Position = px(216, 196), Size = px(320, 62) }, page, K.vert, "")
+texte({ Position = px(38, 124), Size = px(700, 30), Text = "Un dé doré multiplie beaucoup plus ta chance." }, page)
+texte({ Position = px(38, 162), Size = px(700, 24), Text = "Chaque coup PARFAIT te donne 1 cristal.", TextColor3 = K.cristal }, page)
+local bDe, tDe = Interface.bouton({ Name = "AcheterDe", Position = px(199, 212), Size = px(380, 72) }, page, K.vert, "")
 bDe.Activated:Connect(function()
 	if Boutique.surDe then
 		Boutique.surDe()
 	end
 end)
 if RunService:IsStudio() then -- pour tout essayer sans jouer des heures ; le serveur refuse hors de Studio
-	local b = Interface.penche({ Name = "Essai", Position = px(216, 276), Size = px(320, 42) }, page, K.violet, "TEST STUDIO : ARGENT, PORTÉE, QUÊTES")
+	local b = Interface.bouton({ Name = "Essai", Position = px(199, 312), Size = px(380, 46) }, page, K.violet, "TEST STUDIO : ARGENT, PORTÉE, QUÊTES")
 	b.Activated:Connect(function()
 		if Boutique.surEssai then
 			Boutique.surEssai()

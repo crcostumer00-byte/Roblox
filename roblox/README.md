@@ -19,7 +19,7 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
 - `src/serveur` : `Serveur` décide de tout, `Sauvegarde`, `Classement` (scores de tous les joueurs), `Carte` (sol, limites et collisions du village selon `Plan`).
 - `src/client` : `Client` (déroulé), `Visee` (lunette), `Voyage` (onde, dés, révélation), `Monde` (couloir des biomes),
   `Ville` (village, grand-rue, montagnes, cascades et ciel ; modèles sculptés `v-*`, pièces simples si Roblox les refuse),
-  `Bestiaire` (créatures), `Enclos`, `Interface` (dont `penche`, le bouton penché du menu et de la boutique), `Boutique`, `Index`, `MesCreatures`, `MesQuetes`, `Mondes` (barre du haut, paliers, taux de drop), `Palmares` (classement), `Poing`, `Spectacle`, `Effets`, `Sons`.
+  `Bestiaire` (créatures), `Enclos`, `Interface` (boîte à outils à plots et écran de jeu), `Frise` (les dix mondes), `Reglages`, `Boutique`, `Index`, `MesCreatures`, `MesQuetes`, `Mondes` (barre du haut, paliers, taux de drop), `Palmares` (classement), `Poing`, `Spectacle`, `Effets`, `Sons`.
 - `modeles/` : scripts Blender du village en haute définition (textures peintes, 2,9 millions de triangles). `outils/sculpture/ville.py` les allège, copie leurs couleurs sur les triangles et écrit `src/modeles/v-*.txt` : `python3 ville.py [nom…]`. `outils/attaques/apercu/ecran.cjs` : image de l'écran hors Roblox.
 
 - `outils/sculpture/` : sculptures Blender (gants, plantes, falaises). `lune run outils/sculpture/exporter`, puis `python3 modeles.py [nom…]` dans ce dossier (`pip install bpy numpy scikit-image`) ; image : `python3 montrer.py sortie.png nom…`.
@@ -30,7 +30,7 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
 - `modeles/scripts_abris/` : abris des créatures (étable, portail, murets, socles), allégés par `ville.py`. `python3 outils/plan.py` réécrit les objets de `src/partage/Plan.luau` d'après `modeles/plan.py`.
 - `outils/sculpture/cubes.py` : style du jeu, « faces plates, cubique mais réaliste ». Toutes les sculptures y passent : boîtes aux arêtes vives (`cubiser`, `batir`), petits cubes (`cailler`), dessins à la main (`caisses`, par exemple `lion`, `chat`, `lanterne_rue` dans `ville.py`).
 - `client/Corps` : corps en blocs et marche de secours, seulement si Roblox refuse les modèles 3D de l'avatar (erreur 403).
-- `lune run tests/partie visee` : images de la lunette, d'un coup et du corps de secours (environ 15 s).
+- `lune run tests/partie visee` : images de la lunette, d'un coup, des fenêtres et du corps de secours (environ 15 s).
 - `lune run tests/vues` : images rapides du village, des abris et des géants (environ 5 s).
 - `client/EffetsGants` : arc-en-ciel, ronde, particules, lumière et traînée des 25 gants (`effets` dans `Objets`). Pour un gant neuf : une ligne dans `Objets.gants`, un dessin dans `outils/sculpture/gants.py`.
 - Jeu publié : activer « Allow Mesh / Image APIs ».

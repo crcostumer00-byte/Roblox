@@ -41,7 +41,7 @@ local function trouver(nom, racine) for _, o in (racine or F.gui):GetDescendants
 local clic = { UserInputType = roblox.Enum.UserInputType.MouseButton1 }
 local function touche(nom) UIS.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode[nom] }, false) end
 local function objectif() return trouver("Objectif").Text end
-assert(objectif():find("VISER"), objectif())
+assert(objectif() == "" and trouver("Guide").Visible, "pas de flèche au premier coup")
 
 -- aperçus : l'écran et le monde à cet instant
 local apercus = {}
@@ -81,7 +81,8 @@ F.evenements.Onde.OnClientEvent:Connect(function(d) dernier = d end)
 local function croix(ecart)
 	for _ = 1, 4 do -- la souris suit la cible comme un joueur
 		local c = trouver("Cible").Position
-		F.souris.position = roblox.Vector2.new(640 + ((c.X.Scale - 0.5) * 0.84 + ecart) * 720, 360 + (c.Y.Scale - 0.5) * 0.84 * 720)
+		local t = F.env.TAILLE_ECRAN
+		F.souris.position = roblox.Vector2.new(t.X / 2 + ((c.X.Scale - 0.5) * 0.84 + ecart) * t.Y, t.Y / 2 + (c.Y.Scale - 0.5) * 0.84 * t.Y)
 		F.avancer(1 / 60)
 	end
 end
@@ -144,7 +145,11 @@ do -- corps de secours : bras et jambes vont au bout de leur geste, même si Rob
 	hm.FloorMaterial = roblox.Enum.Material.Air; a = maximum(epaule); assert(a > 130, "bras levés " .. a)
 	m.Parent = nil; F.avancer(0.1)
 end
-if require("@lune/process").args[1] == "visee" then -- images de la lunette, d'un coup et du corps de secours (environ 15 s) : lune run tests/partie visee
+if require("@lune/process").args[1] == "visee" then -- images de la lunette, d'un coup, des fenêtres et du corps de secours (environ 15 s) : lune run tests/partie visee ; LARGEUR=812 HAUTEUR=375 devant pour un petit écran
+	photo("h_depart")
+	moi:SetAttribute("Index", "1a,1b,1c,1d,1e,2a,2b,2d"); moi:SetAttribute("Enclos", "2a:1:1,1e:2:1"); moi:SetAttribute("Sac", "1a:1:1,2b:1:1"); F.avancer(0.2)
+	for _, n in { "Boutique", "Index", "MesCreatures", "Mondes", "Quetes", "Classement", "Reglages" } do UI.ouvrir(n); F.avancer(0.4); photo("h_" .. n); UI.ouvrir(nil) end
+	F.avancer(0.1); photo("h_libre")
 	UIS.InputBegan:Fire(clic, false)
 	F.avancer(1)
 	croix(0.075); photo("l_debut")
@@ -170,6 +175,14 @@ do
 	UIS.InputBegan:Fire(clic, false); F.avancer(0.6); assert(trouver("Lunette").Enabled)
 	touche("S"); F.avancer(0.2); assert(not trouver("Lunette").Enabled and h.WalkSpeed == Config.VITESSE)
 	UIS.InputEnded:Fire(clic, false); F.avancer(3)
+	-- le gros bouton, touché une fois : la lunette reste ouverte ; le clic suivant frappe (ici on annule avant)
+	F.signalDe(trouver("Frapper"), "InputBegan"):Fire(clic); F.avancer(0.05); UIS.InputEnded:Fire(clic, true); F.avancer(1); assert(trouver("Lunette").Enabled, "le bouton n'ouvre pas la lunette")
+	touche("S"); F.avancer(0.2); assert(not trouver("Lunette").Enabled)
+	touche("F"); F.avancer(0.05); UIS.InputEnded:Fire({ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode.F }, false); F.avancer(1); assert(trouver("Lunette").Enabled)
+	touche("S"); F.avancer(0.2); assert(not trouver("Lunette").Enabled)
+	F.signalDe(trouver("BoutonReglages"), "Activated"):Fire(); F.avancer(0.3); assert(UI.ouverte() == "Reglages" and not trouver("Jeu").Visible); photo("reglages")
+	F.signalDe(trouver("Regler1"), "Activated"):Fire(); assert(charger("src/client/Sons").actifs == false); F.signalDe(trouver("Regler1"), "Activated"):Fire()
+	UI.ouvrir(nil); F.avancer(3); assert(trouver("Jeu").Visible)
 	assert(moi:GetAttribute("Enclos") == "")
 
 	local d = tirer(0)
@@ -184,6 +197,7 @@ do
 	local avant = moi:GetAttribute("Portee")
 	F.services.ProximityPromptService.PromptTriggered:Fire({ Name = "Mannequin" }); F.avancer(0.3)
 	assert(trouver("Quitter").Visible)
+	F.signalDe(trouver("Quitter"), "Activated"):Fire(); F.avancer(0.3); F.signalDe(trouver("Entrainer"), "Activated"):Fire(); F.avancer(0.3); assert(trouver("Quitter").Visible, "le bouton PORTÉE + n'entraîne pas")
 	UIS.InputBegan:Fire(clic, false); F.avancer(3); photo("entrainement"); UIS.InputEnded:Fire(clic, false)
 	local gagne = moi:GetAttribute("Portee") - avant
 	assert(gagne >= 7 and gagne <= 11, "portée gagnée " .. gagne)
@@ -316,6 +330,14 @@ do
 	corps:PivotTo(CF.new(0, 4, 40)); F.avancer(0.5); assert(trouver("Retour").Visible)
 	UIS.InputBegan:Fire(clic, false); F.avancer(0.6); UIS.InputEnded:Fire(clic, false); assert(not trouver("Lunette").Enabled)
 	F.signalDe(trouver("Retour"), "Activated"):Fire(); F.avancer(0.5); assert(not trouver("Retour").Visible)
+	F.avancer(3)
+	do -- au doigt : bouton touché une fois, puis un doigt qui glisse et se lève
+		local d1, d2 = { UserInputType = roblox.Enum.UserInputType.Touch, Position = V3.new(640, 600, 0) }, { UserInputType = roblox.Enum.UserInputType.Touch, Position = V3.new(300, 400, 0) }
+		F.signalDe(trouver("Frapper"), "InputBegan"):Fire(d1); UIS.InputBegan:Fire(d1, true); F.avancer(0.05); UIS.InputEnded:Fire(d1, true); F.avancer(1); assert(trouver("Lunette").Enabled)
+		UIS.InputBegan:Fire(d2, true); F.avancer(0.5); assert(trouver("Lunette").Enabled, "le doigt ferme la lunette trop tôt")
+		UIS.InputEnded:Fire(d2, true); F.avancer(0.1); assert(not trouver("Lunette").Enabled, "le doigt levé ne frappe pas")
+		assert(F.avancer(4, function() return trouver("Bandes").Visible end)); finir(); F.avancer(4)
+	end
 	ecrirePhotos()
 	print("PARTIE COMPLÈTE : bonne")
 end
