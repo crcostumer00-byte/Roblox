@@ -16,7 +16,7 @@ local LIGNES = {
 	{ "Secousses", "La caméra tremble aux gros chocs", function(oui)
 		Effets.secousses = oui
 	end },
-	{ "Gros plans", "Plan d'anime avant chaque coup", function(oui)
+	{ "Gros plans", "La caméra tourne avant chaque coup", function(oui)
 		Reglages.gros = oui
 	end },
 }

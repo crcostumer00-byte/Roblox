@@ -10,6 +10,7 @@ local Plan = require(Partage.Plan)
 local Bestiaire = require(script.Parent.Bestiaire)
 local Fluidite = require(script.Parent.Fluidite)
 local Maillages = require(script.Parent.Maillages)
+local Plaques = require(script.Parent.Plaques)
 
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local rgb = Color3.fromRGB
@@ -20,7 +21,7 @@ local LAQUE, LAQUE2, OR = rgb(206, 50, 40), rgb(140, 34, 40), rgb(240, 176, 62)
 local BOIS, BOIS2, BOIS3 = rgb(150, 92, 58), rgb(104, 62, 46), rgb(66, 40, 44)
 local PLATRE, TUILE, TUILE2 = rgb(238, 200, 152), rgb(74, 62, 122), rgb(178, 62, 48)
 local LUEUR, PIERRE, PIERRE2 = rgb(255, 200, 104), rgb(176, 140, 136), rgb(132, 104, 116)
-local TERRE, HERBE, HERBE2 = rgb(214, 188, 150), rgb(126, 170, 88), rgb(98, 146, 78)
+local TERRE, HERBE, HERBE2 = rgb(214, 190, 152), rgb(122, 172, 98), rgb(96, 148, 86)
 local ROSES = { rgb(248, 156, 196), rgb(255, 190, 214), rgb(226, 122, 178), rgb(206, 124, 204) }
 
 local Ville = {}
@@ -41,7 +42,7 @@ local function poser(q: Pinceau, taille: Vector3, cf: CFrame, couleur: Color3, m
 	if forme == "coin" then
 		o.Shape = Enum.PartType.Wedge
 	end
-	o.Material = mat or M.SmoothPlastic
+	o.Material = if mat == M.Neon then M.Neon else M.SmoothPlastic -- tout est en briques lisses ; mat ne sert plus qu'à dire ce qui brille
 	if mat == M.Neon then
 		o.CastShadow = false
 	end
@@ -725,15 +726,15 @@ local BANDES = { -- hauteur, rayon
 	{ 321.693, 901.615 }, { 412.487, 867.13 }, { 511.337, 816.91 }, { 617.97, 744.86 }, { 732.149, 640.11 }, { 853.666, 476.817 }, { 917.07, 347.315 },
 }
 -- Couchant peint : jaune à l'horizon, orange, rouge, puis violet. { hauteur, face au soleil, dos au soleil }
--- Le néon clair devient blanc dans Roblox : ces couleurs restent saturées et plutôt sombres.
+-- Le néon clair devient blanc dans Roblox : ces couleurs restent moyennes, sans être criardes.
 local COUCHANT = {
-	{ 60, rgb(240, 178, 40), rgb(234, 138, 40) },
-	{ 170, rgb(238, 156, 30), rgb(224, 104, 42) },
-	{ 270, rgb(230, 104, 26), rgb(196, 62, 56) },
-	{ 390, rgb(204, 54, 40), rgb(152, 40, 86) },
-	{ 520, rgb(152, 36, 84), rgb(108, 34, 110) },
-	{ 680, rgb(100, 32, 112), rgb(76, 30, 108) },
-	{ 940, rgb(54, 24, 92), rgb(54, 24, 92) },
+	{ 60, rgb(232, 186, 112), rgb(222, 158, 110) },
+	{ 170, rgb(228, 164, 98), rgb(214, 136, 106) },
+	{ 270, rgb(218, 136, 94), rgb(192, 112, 112) },
+	{ 390, rgb(194, 108, 104), rgb(158, 96, 128) },
+	{ 520, rgb(158, 94, 126), rgb(124, 88, 140) },
+	{ 680, rgb(118, 84, 138), rgb(98, 80, 138) },
+	{ 940, rgb(84, 72, 128), rgb(84, 72, 128) },
 }
 local function teinteCiel(y: number, dos: number): Color3
 	for i = 1, #COUCHANT - 1 do
@@ -918,7 +919,7 @@ end
 local dossier = Instance.new("Folder")
 dossier.Name = "Ville"
 local compte = 0
-local function objet(nom: string, cf: CFrame, e: number, parent: Instance?)
+local function objet(nom: string, cf: CFrame, e: number, parent: Instance?, loin: boolean?) -- loin : sans ses plots, trop petits pour être vus
 	local f = OBJETS[nom]
 	local sculpte = Maillages.modele("v-" .. nom)
 	if not f and not sculpte then
@@ -933,6 +934,13 @@ local function objet(nom: string, cf: CFrame, e: number, parent: Instance?)
 	else
 		f(q, hasard(compte * 7 + 3), compte)
 	end
+	if loin then
+		for _, o in q.pieces do
+			if o.Name == "plots" then
+				o:Destroy()
+			end
+		end
+	end
 	m.Parent = parent or dossier
 	if compte % 6 == 0 then
 		souffler()
@@ -940,15 +948,6 @@ local function objet(nom: string, cf: CFrame, e: number, parent: Instance?)
 	return m
 end
 Ville.objet = objet
-
-local function encre(parent: Instance)
-	local h = Instance.new("Highlight")
-	h.Name = "Encre"
-	h.FillTransparency = 1
-	h.OutlineColor = NOIR
-	h.DepthMode = Enum.HighlightDepthMode.Occluded
-	h.Parent = parent
-end
 
 -- Rue pavée : carrés de pierres raccordés et bordures. r : { x1, z1, x2, z2 } dans le repère base ; passages : rues qui coupent les bordures.
 function Ville.paver(parent: Instance, base: CFrame, r: { number }, passages: { { number } }, carreau: number?)
@@ -1017,7 +1016,9 @@ local function sols(parent: Instance)
 	for _, z in { -1700, 0, 1000 } do
 		poser(q, V(2000, 2, if z == 0 then 1000 else if z < 0 then 2400 else 1000), CF(0, -0.75, z), HERBE, M.Grass)
 	end
+	Plaques.fond(0.25, HERBE)
 	local function rue(x: number, z: number, l: number, p: number, couleur: Color3?, mat: Enum.Material?, y: number?)
+		Plaques.zone(x - l / 2, z - p / 2, x + l / 2, z + p / 2, y or 0.5, couleur or TERRE)
 		poser(q, V(l, 0.5, p), CF(x, (y or 0.5) - 0.25, z), couleur or TERRE, mat or M.Ground)
 	end
 	rue(0, 146, 46, 220)
@@ -1026,6 +1027,8 @@ local function sols(parent: Instance)
 	rue(0, -103, 700, 26, nil, nil, 0.47)
 	rue(0, 4, 160, 26, nil, nil, 0.49)
 	poser(q, V(112, 0.5, 112), CF(0, 0.25, 0), TERRE, M.Ground, "tube")
+	Plaques.zone(-56, -56, 56, 56, 0.5, TERRE, true)
+	Plaques.zone(-45, -45, 45, 45, 0.5, nil, true)
 	-- place ronde à trois marches
 	local creux = if Maillages.modele("v-PlaceRonde") then 0.22 else 0 -- sous les dalles sculptées
 	for i, m in { { 44.6, 0.61 }, { 38, 1.28 }, { 31, 1.95 } } do
@@ -1048,7 +1051,12 @@ local function sols(parent: Instance)
 		table.insert(passages, { x - 9, -202, x + 9, -113 })
 		table.insert(passages, { x - 26, -220, x + 26, -200 })
 	end
+	for _, x in TX do -- sous les tatamis et les toriis : rien
+		Plaques.zone(x - 25, -254, x + 25, -204, 0.5, nil)
+		Plaques.zone(x - 29, -268, x + 29, -253, 0.5, nil)
+	end
 	for _, r in rues do
+		Plaques.zone(r[1] - 0.5, r[2] - 0.5, r[3] + 0.5, r[4] + 0.5, 0.5, nil)
 		Ville.paver(parent, CF(0, 0.5, 0), r, passages, if r[2] < -90 then 16 else 12)
 	end
 end
@@ -1073,6 +1081,11 @@ local function zoneDeLancer(base: CFrame, parent: Instance)
 		end
 	end
 	poser(q, V(LARGE * 2 + 5, 1, L), CF(0, y - 0.4, -L / 2 - 2), TERRE, M.Ground)
+	local function lisse(x: number, l: number, z1: number, z2: number, haut: number?, couleur: Color3?)
+		Plaques.zone(base.X + x - l / 2, base.Z + z1, base.X + x + l / 2, base.Z + z2, base.Y + (haut or 0), couleur)
+	end
+	lisse(0, LARGE * 2 + 5, -L - 2, 0)
+	lisse(0, 62, -28, -2)
 	Ville.paver(parent, base * CF(0, y + 0.1, 0), { -LARGE, -L - 2, LARGE, -14 }, {}, 15)
 	-- esplanade de départ : estrade de pierre, liseré rouge, lions et braseros
 	poser(q, V(62, 0.5, 26), CF(0, y - 0.05, -15), PIERRE2, M.Slate)
@@ -1088,6 +1101,7 @@ local function zoneDeLancer(base: CFrame, parent: Instance)
 	for _, s in { -1, 1 } do
 		-- canal : berges de pierre, eau, roseaux, nénuphars
 		local canal, l = s * 41, 11
+		lisse(canal, l + 3, -L + 3, -31)
 		poser(q, V(l, 0.5, L - 34), CF(canal, y - 0.12, -L / 2 - 14), rgb(58, 158, 192), M.Glass).Transparency = 0.06
 		for _, t in { -1, 1 } do
 			poser(q, V(1.7, 1, L - 34), CF(canal + t * (l / 2 + 0.6), y + 0.15, -L / 2 - 14), PIERRE:Lerp(PIERRE2, 0.4), M.Slate)
@@ -1245,7 +1259,7 @@ local function relief(base: CFrame, parent: Instance)
 		local x, z = (a() - 0.5) * 1000, 420 - a() * 1060
 		if libre(x, z, 8) and math.abs(math.abs(x) - 386) > 26 and math.abs(x - bx) > 150 then
 			nb += 1
-			objet(genres[nb % #genres + 1], CF(x, 0.2, z) * A(0, a() * 6, 0), 1.6 + a() * 1.1, parent)
+			objet(genres[nb % #genres + 1], CF(x, 0.2, z) * A(0, a() * 6, 0), 1.6 + a() * 1.1, parent, true)
 		end
 	end
 	-- bosquets dans les prés du village, loin des bâtiments ; leurs troncs arrêtent le joueur
@@ -1303,7 +1317,6 @@ function Ville.construire(base: CFrame, surCiel: (Model) -> ())
 	rue.Name = "ZoneDeLancer"
 	rue.Parent = dossier
 	zoneDeLancer(base, rue)
-	encre(rue)
 	sols(dossier)
 	surCiel(ciel(dossier))
 	local village = Instance.new("Model")
@@ -1321,7 +1334,6 @@ function Ville.construire(base: CFrame, surCiel: (Model) -> ())
 			objet(o[1], cf, o[6], if o[1]:find("^Montagne") or o[1]:find("^Nuage") or o[1] == "Fuji" then dossier else village)
 		end
 	end
-	encre(village)
 	relief(base, dossier)
 	Ville.finie = true
 end

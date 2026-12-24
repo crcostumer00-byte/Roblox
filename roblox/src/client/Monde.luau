@@ -9,6 +9,7 @@ local Config = require(Partage.Config)
 local Bestiaire = require(script.Parent.Bestiaire)
 local Flore = require(script.Parent.Flore)
 local Maillages = require(script.Parent.Maillages)
+local Plaques = require(script.Parent.Plaques)
 local piece = Bestiaire.piece
 
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
@@ -41,19 +42,25 @@ function Monde.biome(n: number, entree: CFrame): Folder
 	local a = hasard(n * 97)
 	local dossier = Instance.new("Folder")
 	dossier.Name = "Biome" .. n
-	local relief = Instance.new("Model") -- tout ce qui porte un contour noir
+	local relief = Instance.new("Model")
 	relief.Name = "Relief"
 	relief.Parent = dossier
 	local sol = { parent = dossier, origine = entree, pieces = {} }
 	local p = { parent = relief, origine = entree, pieces = {} }
 
-	-- sol en damier
-	local pas = LARG / 4
-	local rangees = 7
-	local long = L / rangees
-	for i = 0, 3 do
-		for k = 0, rangees - 1 do
-			piece(sol, V(pas, 2, long), CF(-BORD + (i + 0.5) * pas, SOL - 1, -(k + 0.5) * long), if (i + k) % 2 == 0 then b.sol else b.sol2, "bloc").Material = b.matieres[1]
+	-- sol : une grande plaque de base, et des plaques plus sombres posées dessus, toutes à plots
+	piece(sol, V(LARG, 2, L), CF(0, SOL - 1, -L / 2), b.sol, "bloc")
+	local coin = entree.Position
+	Plaques.zone(coin.X - BORD, coin.Z - L, coin.X + BORD, coin.Z, coin.Y + SOL, b.sol)
+	local CASE = 8
+	for i = 1, 9 do
+		local l, p = (2 + math.floor(a() * 2)) * CASE, (2 + math.floor(a() * 2)) * CASE
+		local x = -BORD + math.floor(a() * ((LARG - l) / CASE + 1)) * CASE
+		local z1 = math.floor((coin.Z - Plaques.origine.Z - (i - 0.1 - a() * 0.3) * (L - 40) / 9) / CASE) * CASE + Plaques.origine.Z -- calé sur la grille des plots
+		local z = z1 - coin.Z
+		if z - p > -L and z < 0 then
+			piece(sol, V(l, 0.5, p), CF(x + l / 2, SOL + 0.05, z - p / 2), b.sol2, "bloc")
+			Plaques.zone(coin.X + x, z1 - p, coin.X + x + l, z1, coin.Y + SOL + 0.3, b.sol2)
 		end
 	end
 	-- falaises : blocs de hauteurs différentes, coiffés, avec deux grottes
@@ -69,14 +76,14 @@ function Monde.biome(n: number, entree: CFrame): Folder
 			local x = s * (BORD + 12 + a() * 4)
 			local grotte = i % 3 == 1
 			local modele = if grotte then "falaise-grotte" else `falaise-{1 + (i + n) % 3}`
-			if not Maillages.poser(p, modele, CF(x, -1, -(z + l / 2)) * A(0, if s == 1 then 0 else math.pi, 0), V(1.7, (h + 1) / 27, (l + 0.6) / 24), { roche = { b.roche:Lerp(NOIR, a() * 0.1), b.matieres[2] }, mousse = { b.mousse, b.matieres[3] } }) then
-				piece(p, V(29, h, l), CF(x, h / 2 - 1, -(z + l / 2)), b.roche:Lerp(NOIR, a() * 0.14), "bloc").Material = b.matieres[2]
-				piece(p, V(30.4, h * 0.34, l * 0.7), CF(x - s * 1.6, h * 0.17 - 1, -(z + l * 0.42)), b.roche:Lerp(BLANC, 0.1), "bloc").Material = b.matieres[2] -- pied de falaise
-				piece(p, V(31.2, 3.4, l + 0.8), CF(x, h - 0.4, -(z + l / 2)), b.mousse, "bloc").Material = b.matieres[3]
+			if not Maillages.poser(p, modele, CF(x, -1, -(z + l / 2)) * A(0, if s == 1 then 0 else math.pi, 0), V(1.7, (h + 1) / 27, (l + 0.6) / 24), { roche = { b.roche:Lerp(NOIR, a() * 0.1) }, mousse = { b.mousse } }) then
+				piece(p, V(29, h, l), CF(x, h / 2 - 1, -(z + l / 2)), b.roche:Lerp(NOIR, a() * 0.14), "bloc")
+				piece(p, V(30.4, h * 0.34, l * 0.7), CF(x - s * 1.6, h * 0.17 - 1, -(z + l * 0.42)), b.roche:Lerp(BLANC, 0.1), "bloc") -- pied de falaise
+				piece(p, V(31.2, 3.4, l + 0.8), CF(x, h - 0.4, -(z + l / 2)), b.mousse, "bloc")
 				for k = 0, 2 do -- mousse qui coule sur la paroi
-					piece(p, V(2.2, 3 + a() * 5, l * 0.24), CF(x - s * 14.5, h - 2.4, -(z + l * (0.2 + k * 0.3))), b.mousse).Material = b.matieres[3]
+					piece(p, V(2.2, 3 + a() * 5, l * 0.24), CF(x - s * 14.5, h - 2.4, -(z + l * (0.2 + k * 0.3))), b.mousse)
 				end
-				piece(p, V(6, 5 + a() * 5, 9), CF(x - s * 13.6, 1, -(z + l * a())), b.roche:Lerp(BLANC, 0.08)).Material = b.matieres[2]
+				piece(p, V(6, 5 + a() * 5, 9), CF(x - s * 13.6, 1, -(z + l * a())), b.roche:Lerp(BLANC, 0.08))
 				if grotte then -- grotte d'où sortent les créatures
 					local g = CF(x - s * 14.7, 0, -(z + l / 2))
 					piece(p, V(1.4, 15, 11), g * CF(0, 1.6, 0), NOIR)
@@ -103,12 +110,6 @@ function Monde.biome(n: number, entree: CFrame): Folder
 	for _ = 1, 30 do
 		piece(sol, g[2] * (0.9 + a() * 1.1), CF((a() * 2 - 1) * (BORD - 4), SOL + 0.05, -a() * L) * A(0, a() * 6, 0), g[1], nil, g[3])
 	end
-	local h = Instance.new("Highlight")
-	h.Name = "Encre"
-	h.FillTransparency = 1
-	h.OutlineColor = NOIR
-	h.DepthMode = Enum.HighlightDepthMode.Occluded
-	h.Parent = relief
 	return dossier
 end
 
@@ -148,10 +149,10 @@ function Monde.construire(base: CFrame)
 	for _, s in { -1, 1 } do
 		for i = 0, 9 do
 			local h = 4 + (i % 5) * 9 + a() * 4
-			piece(p, V(16 + a() * 8, 14 + a() * 6, 8), CF(s * (BORD + 2 + (i // 5) * 15 + a() * 5), h - 2, -Config.DEPART_COULOIR - 0.6), b.roche:Lerp(BLANC, a() * 0.12)).Material = b.matieres[2]
+			piece(p, V(16 + a() * 8, 14 + a() * 6, 8), CF(s * (BORD + 2 + (i // 5) * 15 + a() * 5), h - 2, -Config.DEPART_COULOIR - 0.6), b.roche:Lerp(BLANC, a() * 0.12))
 		end
 		for i = 0, 5 do
-			piece(p, V(7, 8 + a() * 11, 3), CF(s * (BORD + i * 5.4), 35 - a() * 3, -Config.DEPART_COULOIR + 1), b.mousse:Lerp(BLANC, i % 2 * 0.15)).Material = b.matieres[3]
+			piece(p, V(7, 8 + a() * 11, 3), CF(s * (BORD + i * 5.4), 35 - a() * 3, -Config.DEPART_COULOIR + 1), b.mousse:Lerp(BLANC, i % 2 * 0.15))
 		end
 		Flore.planter(p, CF(s * (BORD + 7), SOL, -Config.DEPART_COULOIR + 9), 1.9, b, a)
 	end

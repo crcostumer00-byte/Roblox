@@ -71,17 +71,35 @@ def erable():
     return r
 
 def pavage(graine):
-    """Carré de 12 studs de dalles taillées, posées en rangs décalés. Les bords se raccordent d'un carré à l'autre."""
-    from cubes import boite, eclairer
+    """Carré de 12 studs de tuiles lisses 2 x 4, posées en rangs décalés comme sur une plaque de jeu. Les bords se raccordent d'un carré à l'autre."""
+    from cubes import boite
     g = np.random.default_rng(graine); V, F, C = [], [], []; n = 0
-    for i in range(5):
-        x = np.r_[0, np.cumsum(g.uniform(1.6, 3.4, 5))]; x = x / x[-1] * 12
-        if i % 2: x = np.r_[0, 1.1, 1.1 + (x[1:] * (10.9 / 12))]
+    for i in range(6):
+        x = [0, 4, 8, 12] if i % 2 == 0 else [0, 2, 6, 10, 12]
         for a, b in zip(x, x[1:]):
-            h = g.uniform(.13, .2); P, T, N, _ = boite(np.array([(a + b) / 2 - 6, h / 2, i * 2.4 + 1.2 - 6]), np.eye(3), np.array([(b - a) / 2 - .05, h / 2, 1.15]), 0, [1, 1, 0, 1, 1, 1], (1, .94))
-            base = np.array([(.61, .56, .50), (.55, .52, .49), (.66, .60, .52), (.51, .49, .47), (.59, .53, .45)][g.integers(5)]) * g.uniform(.96, 1.04)
-            c = np.where(N[:, 1:2] > .9, 1, np.where(N[:, 1:2] > .3, 1.07, .62)); V.append(P); F.append(T + n); n += len(P); C.append(np.repeat((base * c[T[:, 0]])[:, None], 3, 1))
+            h = .2; P, T, N, _ = boite(np.array([(a + b) / 2 - 6, h / 2, i * 2 + 1 - 6]), np.eye(3), np.array([(b - a) / 2 - .05, h / 2, .95]), .05, [1, 1, 0, 1, 1, 1])
+            base = np.array([(.72, .68, .62), (.66, .63, .59), (.76, .71, .63), (.62, .60, .58)][g.choice(4, p=(.4, .3, .2, .1))])
+            c = np.where(N[:, 1:2] > .9, 1, np.where(N[:, 1:2] > .3, 1.08, .62)); V.append(P); F.append(T + n); n += len(P); C.append(np.repeat((base * c[T[:, 0]])[:, None], 3, 1))
     return [("pave", "SmoothPlastic", np.vstack(V), np.vstack(F), np.clip(np.vstack(C), 0, 1))]
+
+def place_ronde():
+    """Un huitième de la place ronde : trois marches de briques rayonnantes, deux tons de pierre."""
+    V, T, K = [], [], []; W = np.pi / 4
+    for r0, r1, y in ((8.6, 31, 2.0), (31, 38, 1.33), (38, 44.6, .66)):
+        nr = int(round((r1 - r0) / 3.6))
+        for i in range(nr):
+            a0, a1 = r0 + (r1 - r0) * i / nr, r0 + (r1 - r0) * (i + 1) / nr; m = max(1, int(round((a0 + a1) / 2 * W / 5.2)))
+            for q in range(m):
+                for x0, x1 in ([(q, q + 1)] if i % 2 == 0 else [(q, q + .5), (q + .5, q + 1)] if q == 0 or m == 1 else [(q, q + 1)]):
+                    t0, t1 = (x0 / m - .5) * W, (x1 / m - .5) * W; j = .05; b = len(V); c = np.array([(.74, .68, .62), (.67, .61, .58), (.79, .73, .65)][(i * 2 + q) % 3]) * (1 if y > 1.9 else .95 if y > 1 else .9)
+                    for h, e in ((y - .7, 0), (y - .06, 0), (y, .06)):
+                        for r, t in ((a0 + j + e, t0 + (j + e) / a0), (a1 - j - e, t0 + (j + e) / a1), (a1 - j - e, t1 - (j + e) / a1), (a0 + j + e, t1 - (j + e) / a0)): V.append((r * np.sin(t), h, -r * np.cos(t)))
+                    for s0, l in ((0, .66), (4, 1.07)):
+                        for k in range(4): u = (k + 1) % 4; T += [(b + s0 + k, b + s0 + 4 + k, b + s0 + 4 + u), (b + s0 + k, b + s0 + 4 + u, b + s0 + u)]; K += [c * l] * 2
+                    T += [(b + 8, b + 11, b + 10), (b + 8, b + 10, b + 9)]; K += [c] * 2
+    V, T, K = np.array(V), np.array(T), np.array(K); n = normales(V, T); m = V[T].mean(1)
+    if n[(np.abs(n[:, 1]) > .9)][:, 1].mean() < 0: T = T[:, ::-1]
+    return [("corps", "SmoothPlastic", V, T, np.repeat(np.clip(K, 0, 1)[:, None], 3, 1))]
 
 def lanterne():
     """Lanterne de pierre : assises carrées, foyer allumé, toit en gradins."""
@@ -219,16 +237,9 @@ def tatami():
     return [("tatami", "SmoothPlastic", np.array(V, float), np.array(F), np.clip(np.array(C), 0, 1))]
 
 def bordure():
-    """Bord de rue : 12 studs de longues pierres, posées le long de x."""
-    g = np.random.default_rng(3); c = np.r_[0, np.cumsum(g.uniform(.8, 1.2, 5))]; c = c / c[-1] * 12 - 6; V, F, C = [], [], []
-    for a, d in zip(c, c[1:]):
-        z, base, b = g.uniform(.34, .42), np.array([.52, .48, .49]) * g.uniform(.92, 1.08), len(V)
-        for y, r in ((0, 0), (z - .1, 0), (z, .1)): V += [(a + .04 + r, y, -.45 + r), (d - .04 - r, y, -.45 + r), (d - .04 - r, y, .45 - r), (a + .04 + r, y, .45 - r)]
-        def quad(q, f): F.extend([(q[0], q[1], q[2]), (q[0], q[2], q[3])]); C.extend([[base * x for x in (f[0], f[1], f[2])], [base * x for x in (f[0], f[2], f[3])]])
-        for k in (0, 4):
-            for i in range(4): j = (i + 1) % 4; quad([b + k + i, b + k + 4 + i, b + k + 4 + j, b + k + j], (.6, .9, .9, .6) if k == 0 else (.95, 1.2, 1.2, .95))
-        quad([b + 8, b + 11, b + 10, b + 9], (1.08, 1.12, 1.06, 1.1))
-    return [("bord", "SmoothPlastic", np.array(V, float), np.array(F), np.clip(np.array(C), 0, 1))]
+    """Bord de rue : 12 studs de briques 1 x 3, deux gris en alternance, posées le long de x."""
+    from cubes import caisses
+    return [("bord", "SmoothPlastic", *caisses([(i * 3 - 4.5, 0, 0, 2.94, .5, .95, ((.60, .57, .58), (.70, .67, .66))[i % 2]) for i in range(4)], .06))]
 
 def souder(v, t):
     q, i = np.unique(np.round(v, 3), axis=0, return_inverse=True); t = i.ravel()[t]
@@ -357,9 +368,9 @@ def finir(nom, pieces, d):
     np.savez_compressed(f"{ICI}/sortie/v-{nom}.npz", n=len(pieces), **{f"{k}_{i}": x for i, p in enumerate(pieces) for k, x in zip(("nom", "mat", "v", "t", "k"), p)})
     return nom, "->", *r, round(time.time() - d, 1)
 
-GARDER = ("PlaceRonde", "Socle", "Bassin")  # déjà plats
+GARDER = ("Socle", "Bassin")  # déjà plats
 FAITS = dict(Erable=erable)
-DIRECTS = dict(PaveA=lambda: pavage(1), PaveB=lambda: pavage(2), PaveC=lambda: pavage(5), Bordure=bordure, Tatami=tatami, Pin=pin, LanternePierre=lanterne, LionA=lambda: lion(True), LionB=lambda: lion(False), ChatFortune=chat, LanternePapier=lanterne_rue, PanneauVIP=panneau_vip, Banniere=banniere, TasPiecesA=lambda: tas(1.4, 1.7, [(.3, (.2, .5, .9))], 1), TasPiecesB=lambda: tas(2.4, 3.6, [(.25, (.82, .16, .2)), (.4, (.2, .5, .9))], 2), TasPiecesC=lambda: tas(4.4, 6.9, [(.2, (.2, .5, .9)), (.35, (.82, .16, .2)), (.5, (.2, .7, .45)), (.1, (.62, .32, .82))], 3))
+DIRECTS = dict(PaveA=lambda: pavage(1), PaveB=lambda: pavage(2), PaveC=lambda: pavage(5), Bordure=bordure, PlaceRonde=place_ronde, Tatami=tatami, Pin=pin, LanternePierre=lanterne, LionA=lambda: lion(True), LionB=lambda: lion(False), ChatFortune=chat, LanternePapier=lanterne_rue, PanneauVIP=panneau_vip, Banniere=banniere, TasPiecesA=lambda: tas(1.4, 1.7, [(.3, (.2, .5, .9))], 1), TasPiecesB=lambda: tas(2.4, 3.6, [(.25, (.82, .16, .2)), (.4, (.2, .5, .9))], 2), TasPiecesC=lambda: tas(4.4, 6.9, [(.2, (.2, .5, .9)), (.35, (.82, .16, .2)), (.5, (.2, .7, .45)), (.1, (.62, .32, .82))], 3))
 if __name__ == "__main__":
     os.makedirs(ICI + "/sortie", exist_ok=True)
     with Pool(4, maxtasksperchild=8) as p:

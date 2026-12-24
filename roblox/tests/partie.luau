@@ -110,8 +110,14 @@ local function croix(ecart)
 		F.avancer(1 / 60)
 	end
 end
+local impacts = 0 -- nombre d'explosions de briques
+do
+	local E = charger("src/client/Energie"); local vrai = E.impact
+	E.impact = function(...) impacts += 1; return vrai(...) end
+end
 local function tirer(ecart, nom)
 	dernier = nil
+	local avantImpact = impacts
 	UIS.InputBegan:Fire(clic, false)
 	F.avancer(1)
 	assert(trouver("Lunette").Enabled, "la lunette ne s'ouvre pas")
@@ -122,7 +128,7 @@ local function tirer(ecart, nom)
 	assert(not trouver("Lunette").Enabled)
 	if nom then
 		F.avancer(0.24); photo(nom .. "-elan"); F.avancer(0.38); photo(nom .. "-regard"); F.avancer(0.5); photo(nom .. "-poing"); F.avancer(0.5); photo(nom .. "-coup")
-		assert(F.avancer(4, function() return F.monde:FindFirstChild("Impact") ~= nil end), "pas d'impact")
+		assert(F.avancer(4, function() return impacts > avantImpact end), "pas d'impact")
 		photo(nom .. "-choc"); F.avancer(0.1); photo(nom .. "-choc2"); F.avancer(0.14); photo(nom .. "-choc3")
 	end
 	assert(F.avancer(4, function() return trouver("Bandes").Visible end), "l'onde ne part pas")
@@ -133,8 +139,8 @@ local function finir(nom)
 	local d = dernier
 	if nom then
 		F.avancer(0.25); photo(nom .. "-face"); F.avancer(0.3); photo(nom .. "-naissance")
-		F.avancer((2.3 + 0.42 * d.biome) * 0.2); photo(nom .. "-vol")
-		F.avancer((2.3 + 0.42 * d.biome) * 0.45); photo(nom .. "-vol2")
+		F.avancer((2.8 + 0.42 * d.biome) * 0.2); photo(nom .. "-vol")
+		F.avancer((2.8 + 0.42 * d.biome) * 0.45); photo(nom .. "-vol2")
 	end
 	assert(F.avancer(9, function() return trouver("Oeuf").Visible end), "pas d'œuf")
 	if nom then F.avancer(0.6); photo(nom .. "-oeuf") end
@@ -207,7 +213,7 @@ if require("@lune/process").args[1] == "visee" then -- images de la lunette, d'u
 		for _, n in T.ordre do
 			local a, r = T.attaques[n], S.rythme(n); local tc = a.touches[#a.touches] / r
 			S.jouer(corps, n, sol, nil, function() return true end); P.frapper(corps, n, function() end, function() end, r)
-			Fx.filmer(sol, 1, a.camera, function() return P.temps(corps) end)
+			Fx.cadrer(S.camera(n, corps, sol, 1, function() return P.temps(corps) end))
 			local fait = 0; for i, u in { 0.3, 0.72, 0.98 } do F.avancer(tc * u - fait); fait = tc * u; photo("a_" .. n .. i) end
 			F.avancer(3)
 		end

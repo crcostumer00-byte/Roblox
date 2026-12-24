@@ -230,10 +230,10 @@ function Gants.demarrer()
 	end
 end
 
--- Couleur de la traînée du poing (nil : celle de l'attaque).
+-- Couleur de la traînée du poing (nil : celle de l'attaque, gardée par les premiers gants, bruns).
 function Gants.sillage(joueur: Player?): Color3?
 	local g = joueur and Objets.parId.gant[joueur:GetAttribute("Gant") or ""]
-	return if not g then nil elseif g.arc then EffetsGants.teinte(1) else g.sillage
+	return if not g or g.rarete < 2 then nil elseif g.arc then EffetsGants.teinte(1) else g.sillage
 end
 
 return Gants

@@ -7,16 +7,16 @@ local EffetsGants = {}
 -- arc : décalage dans l'arc-en-ciel ; tourne : la pièce fait la ronde autour du poing.
 export type Piece = { piece: BasePart, membre: BasePart, decalage: CFrame, arc: number?, tourne: boolean }
 
-local TOUR_ARC, TOUR_HALO = 3.2, 4.5 -- secondes pour un tour complet
+local TOUR_ARC, TOUR_HALO = 16, 14 -- secondes pour un tour complet
 
 function EffetsGants.teinte(rang: number, vif: number?): Color3
-	return Color3.fromHSV((os.clock() / TOUR_ARC + rang * 0.13) % 1, vif or 0.75, 1)
+	return Color3.fromHSV((os.clock() / TOUR_ARC + rang * 0.13) % 1, vif or 0.55, 0.95)
 end
 
 function EffetsGants.peindre(pieces: { Piece }, t: number)
 	for _, p in pieces do
 		if p.arc then
-			p.piece.Color = Color3.fromHSV((t / TOUR_ARC + p.arc * 0.13) % 1, if p.piece.Material == Enum.Material.Neon then 0.75 else 0.5, 1)
+			p.piece.Color = Color3.fromHSV((t / TOUR_ARC + p.arc * 0.13) % 1, 0.5, 0.95)
 		end
 	end
 end
@@ -35,7 +35,7 @@ RunService.RenderStepped:Connect(function()
 			EffetsGants.peindre(r.pieces, t)
 			for _, p in r.pieces do
 				if p.tourne then
-					local d = CFrame.new(0, math.sin(t * 2) * 0.05, 0) * CFrame.Angles(0, t / TOUR_HALO * 2 * math.pi, 0) * p.decalage
+					local d = CFrame.new(0, math.sin(t) * 0.05, 0) * CFrame.Angles(0, t / TOUR_HALO * 2 * math.pi, 0) * p.decalage
 					local w = p.piece:FindFirstChildOfClass("Weld")
 					if w then
 						w.C0 = d
@@ -118,13 +118,14 @@ function EffetsGants.emetteur(nom: string, g, parent: Instance, ampleur: number?
 	e.Texture = r.texture
 	e.Color = ColorSequence.new(c1, c2 or c1)
 	e.Size = if k == 1 then r.taille else S(r.taille.Keypoints[1].Value * k, r.taille.Keypoints[#r.taille.Keypoints].Value * k)
-	e.Transparency = fondu(r.clair or 0.1)
-	e.Lifetime, e.Speed, e.Rate = r.vie, r.vitesse, r.debit * k
-	e.LightEmission, e.LightInfluence = r.lumiere, if r.lumiere > 0.4 then 0 else 1
+	e.Transparency = fondu(math.max(r.clair or 0, 0.35))
+	e.Lifetime, e.Rate = r.vie, math.clamp(r.debit * 0.3, 1.5, 6) * k -- quelques grains, pas un nuage
+	e.Speed = N(r.vitesse.Min * 0.4, r.vitesse.Max * 0.4)
+	e.LightEmission, e.LightInfluence = r.lumiere * 0.2, 0.6
 	e.LockedToPart = r.colle == true
 	e.Rotation = NumberRange.new(0, 360)
-	e.RotSpeed = NumberRange.new(-(r.tourne or 30), r.tourne or 30)
-	e.Acceleration = Vector3.new(0, r.monte or 0, 0)
+	e.RotSpeed = NumberRange.new(-20, 20)
+	e.Acceleration = Vector3.new(0, (r.monte or 0) * 0.4, 0)
 	e.SpreadAngle = Vector2.new(r.cone or 180, r.cone or 180)
 	e.EmissionDirection = Enum.NormalId.Top -- vers le coude
 	e.Parent = parent
@@ -157,7 +158,7 @@ function EffetsGants.allumer(g, pieces: { Piece }, main: BasePart, bras: BasePar
 	end
 	if g.rarete >= 3 then -- le gant éclaire autour de lui
 		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness, l.Shadows = g.accent, 5 + g.rarete, 0.5 + g.rarete * 0.18, false
+		l.Color, l.Range, l.Brightness, l.Shadows = g.accent, 4 + g.rarete, 0.2 + g.rarete * 0.06, false
 		l.Parent = surMain
 		if g.arc then
 			table.insert(suite, function()
@@ -172,11 +173,11 @@ function EffetsGants.allumer(g, pieces: { Piece }, main: BasePart, bras: BasePar
 		local t = Instance.new("Trail")
 		t.Attachment0, t.Attachment1 = haut, bas
 		t.Color = if g.arc then ARC else ColorSequence.new(g.accent, g.couleur)
-		t.Transparency = S(0.35, 1)
+		t.Transparency = S(0.6, 1)
 		t.WidthScale = S(1, 0.1)
-		t.Lifetime = 0.18 + g.rarete * 0.03
+		t.Lifetime = 0.12 + g.rarete * 0.02
 		t.MinLength = 0.1
-		t.LightEmission, t.LightInfluence, t.FaceCamera = 0.8, 0, true
+		t.FaceCamera = true
 		t.Parent = surMain
 	end
 	EffetsGants.animer(pieces, nil, suite)

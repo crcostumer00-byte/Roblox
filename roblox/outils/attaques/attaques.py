@@ -196,7 +196,6 @@ if __name__ == "__main__":
     tout = {"Charge": dict(titre="", touches=[], main="Right", duree=.75, cles=ch, camera=[])} | {n: A[n] | {"cles": preparer(A[n]["corps"], A[n]["touches"])} for n in NOMS}
     F = lambda x: ("%.3f" % x).rstrip("0").rstrip(".").replace("-0.", "-.").replace("0.", ".", 1) if abs(x) >= 5e-4 and abs(x) < 1 else ("%.3f" % x).rstrip("0").rstrip(".") if abs(x) >= 5e-4 else "0"
     L = ["-- GENERE par outils/attaques/attaques.py : ne pas modifier a la main.", "-- images : décalage du bassin (3) puis un quaternion (4) par articulation, à la suite.",
-         "-- camera : plans ; clé = { t, position (3), cible (3), roulis, champ, adoucissement } ; repère : sol sous le joueur, mur vers -z.",
          "return {", f"\tips = {FPS},", "\tarticulations = { "+", ".join(f'"{a}"' for a in ORDRE)+" },", "\tordre = { "+", ".join(f'"{n}"' for n in NOMS)+" },", "\tattaques = {"]
     for nom, a in tout.items():
         im = cuire(a["cles"], a["duree"]); pcs = [pieces(d, l) for d, l, _ in im]; a["camera"] = accrocher(a["camera"], pcs)
@@ -205,9 +204,7 @@ if __name__ == "__main__":
         bas = min(min((p+R @ (np.array(s)*np.array(TAILLES[k])/2))[1] for s in [(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]) for P in pcs for k, (p, R) in P.items() if k in TAILLES); print(f"{nom:8s} {len(im)} images, point le plus bas {bas:.2f}")
         sortie["attaques"][nom] = dict(titre=a["titre"], main=a["main"], duree=a["duree"], touches=[round(t*FPS)/FPS for t in a["touches"]], pieces=[{k: [*map(float, p), *map(float, quat(R))] for k, (p, R) in P.items() if k in TAILLES} for P in pcs],
             camera=[camera(a["camera"], i/FPS).tolist() for i in range(len(im))] if a["camera"] else [], coupes=[p[0][0] for p in a["camera"]])
-        L += [f"\t\t{nom} = {{", f'\t\t\ttitre = "{a["titre"]}", main = "{a["main"]}", duree = {a["duree"]}, etoile = {a.get("etoile", "nil")}, touches = {{ {", ".join("%.3f" % t for t in (round(x*FPS)/FPS for x in a["touches"]))} }},', "\t\t\tcamera = {"]
-        for p in a["camera"]: L.append("\t\t\t\t{ "+", ".join("{ "+", ".join(F(x) for x in (c[0], *c[1], *c[2], c[3], c[4]))+f', "{c[5]}" }}' for c in p)+" },")
-        L += ["\t\t\t},", "\t\t\timages = {"]+["\t\t\t\t{ "+", ".join(F(x) for x in (*d, *(v for k in q for v in k)))+" }," for d, _, q in im]+["\t\t\t},", "\t\t},"]
+        L += [f"\t\t{nom} = {{", f'\t\t\ttitre = "{a["titre"]}", main = "{a["main"]}", duree = {a["duree"]}, touches = {{ {", ".join("%.3f" % t for t in (round(x*FPS)/FPS for x in a["touches"]))} }},', "\t\t\timages = {"]+["\t\t\t\t{ "+", ".join(F(x) for x in (*d, *(v for k in q for v in k)))+" }," for d, _, q in im]+["\t\t\t},", "\t\t},"]
     L += ["\t},", "}", ""]
     open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../src/partage/Attaques.luau"), "w").write("\n".join(L))
     if len(sys.argv) > 1: json.dump(sortie, open(sys.argv[1], "w"))

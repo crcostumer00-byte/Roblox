@@ -135,7 +135,7 @@ local function pose(l: Lecture, nom: string): CFrame
 	if nom == "Root" then
 		cf = CFrame.new(a.bassin:Lerp(b.bassin, x - i) * l.echelle) * cf
 	elseif nom == "Waist" and l.phase == "charge" and l.charge > 0.8 then
-		cf *= CFrame.Angles(0, math.sin(os.clock() * 70) * 0.03, 0) -- tremble à pleine charge
+		cf *= CFrame.Angles(0, math.sin(os.clock() * 20) * 0.012, 0) -- tremble à pleine charge
 	end
 	return cf
 end
@@ -195,9 +195,9 @@ RunService.PreSimulation:Connect(function(dt)
 				cf = l.avant[nom]:Lerp(cf, fondu)
 			end
 			l.dernieres[nom] = cf
-			if l.gel > 0 and l.phase == "frappe" and nom == "Root" then -- arrêt sur image : tout le corps vibre sous le choc
-				local h, f = os.clock() * 34, math.min(1, l.gel * 7)
-				cf = CFrame.new(math.noise(h, 1.5) * 0.22 * f, math.noise(h, 8.5) * 0.12 * f, 0) * cf
+			if l.gel > 0 and l.phase == "frappe" and nom == "Root" then -- arrêt sur image : le corps encaisse à peine
+				local h, f = os.clock() * 12, math.min(1, l.gel * 7)
+				cf = CFrame.new(math.noise(h, 1.5) * 0.06 * f, math.noise(h, 8.5) * 0.04 * f, 0) * cf
 			end
 			articulation.Transform = articulation.Transform:Lerp(cf, l.poids)
 		end

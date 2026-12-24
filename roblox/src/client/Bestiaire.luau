@@ -740,9 +740,7 @@ local function doux(u: number): number
 end
 Bestiaire.doux = doux
 
--- Danse sur place, une des quatre par créature : bonds, dandinement, toupie, curieux. e : taille dans le monde.
--- Renvoie la place et l'étirement en hauteur (1 = normal).
-function Bestiaire.danse(id: string, t: number, e: number?): (CFrame, number)
+local function geste(id: string, t: number, e: number?): (CFrame, number)
 	local c = Biomes.parId[id]
 	local g = e or Config.ECHELLE_CREATURES
 	local genre = (c.biome + c.rarete) % 4
@@ -762,13 +760,13 @@ function Bestiaire.danse(id: string, t: number, e: number?): (CFrame, number)
 	elseif genre == 1 then -- d'un pied sur l'autre
 		local s, k = math.sin(t * 4.4), (1 - math.cos(t * 8.8)) / 2
 		return CF(s * 0.26 * g, k * 0.17 * g, 0) * A(0, math.sin(t * 2.2) * 0.38, -s * 0.2), 0.95 + 0.09 * k
-	elseif genre == 2 then -- il prend son élan à l'envers, tourne en sautant, se rétablit
+	elseif genre == 2 then -- il prend son élan à l'envers, saute en se tournant, se rétablit
 		local u = t % 3.6
 		local elan = doux(u / 0.5) - doux((u - 0.5) / 0.16)
 		local v = math.clamp((u - 0.52) / 0.8, 0, 1)
 		local r = math.max(0, u - 1.32)
 		local rebond = if u > 1.32 then math.exp(-r * 5) * math.sin(r * 13) else 0
-		return CF(0, 4 * v * (1 - v) * 1.25 * g, 0) * A(0, -0.55 * elan + doux(v) * math.pi * 2 + rebond * 0.2, math.sin(t * 1.7) * 0.04), souffle - 0.17 * elan + 0.1 * math.sin(v * math.pi) - 0.16 * rebond
+		return CF(0, 4 * v * (1 - v) * 1.25 * g, 0) * A(0, -0.55 * elan + math.sin(v * math.pi) * 0.8 + rebond * 0.2, math.sin(t * 1.7) * 0.04), souffle - 0.17 * elan + 0.1 * math.sin(v * math.pi) - 0.16 * rebond
 	end
 	-- curieux : il regarde à gauche, puis à droite, penche la tête et sursaute
 	local u = t % 5
@@ -778,11 +776,18 @@ function Bestiaire.danse(id: string, t: number, e: number?): (CFrame, number)
 	return CF(0, 4 * s * (1 - s) * 0.45 * g, 0) * A(-0.05 * penche, cap, 0.2 * penche), souffle + 0.1 * math.sin(s * math.pi) - 0.06 * penche
 end
 
+-- Danse sur place, une des quatre par créature : bonds, dandinement, demi-tour, curieux. e : taille dans le monde.
+-- Lente et petite : c'est un décor vivant, pas un spectacle. Renvoie la place et l'étirement en hauteur (1 = normal).
+function Bestiaire.danse(id: string, t: number, e: number?): (CFrame, number)
+	local cf, etire = geste(id, t * 0.6, e)
+	return CFrame.identity:Lerp(cf, 0.55), 1 + (etire - 1) * 0.5
+end
+
 -- Marche ou course : pas = phase (radians, un pas tous les pi), fort = 0 (pas) à 1 (fuite).
 function Bestiaire.marche(pas: number, fort: number, e: number?): (CFrame, number)
 	local g = e or Config.ECHELLE_CREATURES
 	local s, k = math.sin(pas), (1 - math.cos(pas * 2)) / 2
-	return CF(0, k * (0.16 + 0.34 * fort) * g, 0) * A(-0.05 - 0.2 * fort, s * 0.07, s * (0.13 - 0.05 * fort)), 0.95 + (0.08 + 0.1 * fort) * k
+	return CF(0, k * (0.11 + 0.2 * fort) * g, 0) * A(-0.05 - 0.2 * fort, s * 0.07, s * 0.08), 0.97 + (0.05 + 0.06 * fort) * k
 end
 
 -- Place une créature. b : { pieces, places, cadres, tailles } ; etire : étirement en hauteur, elle s'affine quand elle grandit.

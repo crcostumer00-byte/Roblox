@@ -13,6 +13,8 @@ local Economie = require(Partage.Economie)
 local Repliques = require(Partage.Repliques)
 local Bestiaire = require(script.Parent.Bestiaire)
 local Interface = require(script.Parent.Interface)
+local Maillages = require(script.Parent.Maillages)
+local Plaques = require(script.Parent.Plaques)
 local Ville = require(script.Parent.Ville)
 local K = Interface.COULEURS
 local creer, texte = Interface.creer, Interface.texte
@@ -26,6 +28,7 @@ local E = Config.ECHELLE_BASE
 local AVANT, ARRIERE, DEMI = 30, 72, 27 -- limites de l'abri : côté torii, côté village, demi-largeur
 local ETABLE = 19.3 -- milieu des étables
 local TERRE = CF(0, -0.4, 0) -- hors du tatami, le sol est plus bas que le pied du torii
+local HERBE = rgb(134, 182, 106)
 local BOIS, BOIS2, LAQUE = rgb(150, 92, 60), rgb(112, 66, 46), rgb(190, 48, 44)
 
 local Enclos = { MANNEQUIN = CF(-19, 0, 20) }
@@ -71,14 +74,17 @@ local function construireMannequin(p: Parcelle, niveau: number)
 	piece(q, V(0.9, 0.3, 0.9), CF(0, 5.42, 0), BOIS, "bloc")
 	piece(q, V(1.8, 1.8, 1.8), CF(0, 6.4, 0), c[1], "bloc")
 	piece(q, V(1.9, 0.4, 1.9), CF(0, 6.95, 0), c[2], "bloc", c[3])
-	piece(q, V(0.5, 0.3, 0.5), CF(0.3, 7.4, 0), c[1], "bloc")
 	for _, y in { 2.75, 5.05 } do -- bandes, puis cible peinte sur le ventre
 		piece(q, V(2.7, 0.28, 2.1), CF(0, y, 0), c[2], "bloc", c[3])
 	end
 	for i, r in { 1.7, 1.15, 0.55 } do
 		piece(q, V(r, r, 0.1 * i), CF(0, 3.85, 1), if i == 2 then K.blanc else K.rouge, "bloc")
 	end
-	creer("Highlight", { FillTransparency = 1, OutlineColor = K.noir, DepthMode = Enum.HighlightDepthMode.Occluded }, m)
+	for _, b in { { 2, 2, 1.7, 7.32, 0, c[1] }, { 1, 1, 0.95, 5.3, 2.6, c[1] }, { 1, 1, 0.95, 5.3, -2.6, c[1] }, { 4, 4, 4.2, 0.5, 0, BOIS2 } } do -- plaques à plots : tête, poings, pied
+		local o = Maillages.brique(b[1], b[2], V(b[3], 0.42, b[3]), b[6])
+		o.CFrame, o.Parent = CF(b[5], b[4], 0), m
+		table.insert(q.pieces, o)
+	end
 	local places = {}
 	for i, o in q.pieces do
 		places[i] = o.CFrame
@@ -89,7 +95,7 @@ end
 
 local function poserMannequin(p: Parcelle)
 	local m = p.mannequin
-	local cf = p.base * Enclos.MANNEQUIN * A(-m.choc * 0.5 * math.cos(os.clock() * 26), 0, m.choc * 0.12)
+	local cf = p.base * Enclos.MANNEQUIN * A(-m.choc * 0.28 * math.cos(os.clock() * 11), 0, m.choc * 0.05)
 	for i, l in m.places do
 		m.cadres[i] = cf * l
 	end
@@ -194,7 +200,10 @@ local function abri(p: Parcelle)
 		return Ville.objet(nom, sol * grand(cf), (e or 1) * E, decor)
 	end
 	local q = { parent = p.dossier, origine = sol, pieces = {} }
-	piece(q, V(DEMI * 2 * E, 0.12, (ARRIERE - AVANT) * E), CF(0, 0.02, milieu * E), rgb(142, 184, 98), "bloc").Material = Enum.Material.Grass
+	piece(q, V(DEMI * 2 * E, 0.12, (ARRIERE - AVANT) * E), CF(0, 0.02, milieu * E), HERBE, "bloc")
+	local coin = sol.Position
+	Plaques.zone(coin.X - DEMI * E, coin.Z + AVANT * E, coin.X + DEMI * E, coin.Z + ARRIERE * E, coin.Y + 0.08, HERBE)
+	Plaques.zone(coin.X - 4.3 * E, coin.Z + (AVANT - 1) * E, coin.X + 4.3 * E, coin.Z + (ARRIERE + 1) * E, coin.Y, nil)
 	Ville.paver(p.dossier, sol * CF(0, 0.02, 0), { -4 * E, AVANT * E, 4 * E, ARRIERE * E }, {}, 16)
 	-- murets : le voisin de gauche a déjà dessiné le sien
 	local function muret(x1: number, z1: number, x2: number, z2: number)
@@ -237,7 +246,6 @@ local function abri(p: Parcelle)
 	pose("AbriFoin", CF(9.6, 0, ARRIERE - 10.4) * A(0, -0.5, 0))
 	pose("SakuraC", CF(10, 0, ARRIERE - 3.6) * A(0, p.base.X, 0), 0.8)
 	pose("Buisson", CF(-13.4, 0, ARRIERE - 2.6), 0.7)
-	creer("Highlight", { Name = "Encre", FillTransparency = 1, OutlineColor = K.noir, DepthMode = Enum.HighlightDepthMode.Occluded }, decor)
 end
 
 local function proprietaire(p: Parcelle, id: number)
@@ -308,7 +316,7 @@ RunService.Heartbeat:Connect(function(dt)
 	local t = os.clock()
 	for _, p in parcelles do
 		if p.mannequin.choc > 0 then
-			p.mannequin.choc = math.max(0, p.mannequin.choc - dt * 2.6)
+			p.mannequin.choc = math.max(0, p.mannequin.choc - dt * 1.6)
 			poserMannequin(p)
 		end
 		if (p.base.Position - camera).Magnitude > 230 then

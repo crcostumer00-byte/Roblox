@@ -26,6 +26,7 @@ def ecrire(chemin, pieces):
     mot = lambda x: struct.pack("<B", len(x.encode())) + x.encode()
     total = volume = 0
     for nom, mat, c, v, t, teintes in pieces:
+        if isinstance(v, dict): b.append(enregistrer_plots(nom, mat, v, c)); total += len(v["o"]) * 22; continue
         bas, haut = v.min(0), v.max(0); s = np.maximum(haut - bas, .05); m = (bas + haut) / 2
         q = np.round(np.clip((v - m) / s + .5, 0, 1) * 4095).astype(int)
         volume += np.einsum("ij,ij->", v[t[:, 0]], np.cross(v[t[:, 1]], v[t[:, 2]]))
@@ -39,12 +40,23 @@ def ecrire(chemin, pieces):
     open(chemin, "w").write(x)
     return total, len(x)
 
+def enregistrer_plots(nom, mat, P, base=(1, 1, 1)):
+    """Plots de brique : le jeu ne reçoit que leur place, leur sens et leur couleur, il dessine le cylindre lui-même (Maillages.lire).
+    P : dict(o centres au ras de la plaque, w normales, u axes, k couleurs, r rayon, h hauteur)."""
+    from scipy.cluster.vq import kmeans2
+    mot = lambda x: struct.pack("<B", len(x.encode())) + x.encode(); o, r, h = P["o"], P["r"], P["h"]
+    bas, haut = o.min(0) - max(r, h), o.max(0) + max(r, h); s = haut - bas; m = (bas + haut) / 2; q = np.round((o - m) / s * 4095 + 2047.5).clip(0, 4095).astype(int)
+    S, i = np.unique(np.round(np.c_[P["w"], P["u"]], 2), axis=0, return_inverse=True); assert len(S) <= 256 and len(o) < 65000
+    x = np.clip(P["k"], 0, 1); u = np.unique(np.round(x * 255), axis=0); C = u / 255 if len(u) <= 256 else kmeans2(x, 256, 12, minit="++", seed=3)[0]; j = ((x[:, None] - C[None]) ** 2).sum(2).argmin(1)
+    return b"".join([mot(nom), mot(mat), bytes(np.round(np.clip(base, 0, 1) * 255).astype("u1")), struct.pack("<6f", *m, *s), struct.pack("<HHH", 0, 0, len(o)), struct.pack("<ffHH", r, h, len(S), len(C)), S.astype("<f4").tobytes(), np.round(C * 255).astype("u1").tobytes(), nombres(q), i.ravel().astype("u1").tobytes(), j.astype("u1").tobytes()])
+
 def ecrire_coins(chemin, pieces):
     """Modèles du village : une couleur par coin de triangle, prise dans une palette. Le jeu calcule les arêtes vives (Maillages.fabriquer).
     pieces : (nom, matière, sommets, triangles, couleurs [triangle, coin, rvb])."""
     from scipy.cluster.vq import kmeans2
     mot = lambda x: struct.pack("<B", len(x.encode())) + x.encode(); b = [struct.pack("<H", len(pieces))]; total = 0
     for nom, mat, v, t, k in pieces:
+        if isinstance(v, dict): b.append(enregistrer_plots(nom, mat, v)); total += len(v["o"]) * 22; continue
         bas, haut = v.min(0), v.max(0); s = np.maximum(haut - bas, .05); m = (bas + haut) / 2; q = np.round(np.clip((v - m) / s + .5, 0, 1) * 4095).astype(int)
         x = np.clip(k.reshape(-1, 3), 0, 1); u = np.unique(np.round(x * 255), axis=0)
         P = u / 255 if len(u) <= 256 else kmeans2(x, 256, 12, minit="++", seed=3)[0]

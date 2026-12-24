@@ -44,6 +44,7 @@ local Monde = require(script.Parent.Monde)
 local Mondes = require(script.Parent.Mondes)
 local Palmares = require(script.Parent.Palmares)
 local Poing = require(script.Parent.Poing)
+local Plaques = require(script.Parent.Plaques)
 local Reglages = require(script.Parent.Reglages)
 local Sons = require(script.Parent.Sons)
 local Spectacle = require(script.Parent.Spectacle)
@@ -71,7 +72,6 @@ local appuiBref, heureAppui = false, 0 -- appui sur le gros bouton ou sur F, et 
 local appui = 0 -- numéro de l'appui en cours
 local doigt: InputObject? = nil -- doigt qui vise, sur écran tactile
 local recu = nil -- réponse du serveur au coup en cours
-local contours: { [Model]: Highlight } = {}
 
 local function baseDe(nom: string?): CFrame?
 	local e = nom and emplacements:FindFirstChild(nom)
@@ -83,23 +83,6 @@ local function maBase(): CFrame?
 end
 
 ---------------------------------------------------------------- personnages
-local function encrer(joueur: Player)
-	local function ajouter(p: Model)
-		contours[p] = Effets.contourPersonnage(p)
-		p.Destroying:Once(function()
-			contours[p] = nil
-		end)
-	end
-	joueur.CharacterAdded:Connect(ajouter)
-	if joueur.Character then
-		ajouter(joueur.Character)
-	end
-end
-Players.PlayerAdded:Connect(encrer)
-for _, j in Players:GetPlayers() do
-	encrer(j)
-end
-
 local function bloquer(personnage: Model, oui: boolean)
 	local h = personnage:FindFirstChildOfClass("Humanoid")
 	if h then
@@ -123,7 +106,6 @@ end
 -- Pose le personnage au sol à cet endroit, tourné vers -z.
 local function placer(personnage: Model, racine: BasePart, h: Humanoid, sol: CFrame)
 	local arrivee = sol * CFrame.new(0, h.HipHeight + racine.Size.Y / 2, 0)
-	Effets.trainee(racine.Position, arrivee.Position)
 	personnage:PivotTo(arrivee * racine.CFrame:ToObjectSpace(personnage:GetPivot()))
 	racine.AssemblyLinearVelocity = Vector3.zero
 	bloquer(personnage, true)
@@ -160,7 +142,6 @@ end
 local function liberer()
 	numero += 1
 	Monde.toutMontrer(false)
-	Effets.champ(0)
 	if moi.Character then
 		bloquer(moi.Character, false)
 	end
@@ -218,18 +199,14 @@ Visee.surAnnuler = annuler
 local BLANC = Color3.new(1, 1, 1)
 
 -- Coup intermédiaire d'une rafale : petit choc dans l'air.
-local function toucheLegere(base: CFrame, personnage: Model, cestMoi: boolean)
+local function toucheLegere(base: CFrame, personnage: Model)
 	local main = Poing.mainAvancee(personnage, base)
 	if not main then
 		return
 	end
 	local point = main.Position + base.LookVector * 0.6
-	Effets.etoile(point, -base.LookVector, 0.7, C.jaune)
-	Effets.onde(CFrame.lookAt(point, point + base.LookVector), 0.3, 2.6, C.jaune, 0.2)
+	Effets.couronne(point, -base.LookVector, 0.8, C.jaune)
 	Sons.jouer("choc", 1.3 + math.random() * 0.3, 0.5)
-	if cestMoi then
-		Effets.secouer(0.25)
-	end
 end
 
 -- Le poing touche l'air : l'onde naît ici. Renvoie la durée de l'arrêt sur image.
@@ -242,25 +219,16 @@ local function contact(base: CFrame, personnage: Model, nom: string, precision: 
 	local face = CFrame.lookAt(point, point + base.LookVector) -- +z vers le joueur
 	local sol = base * CFrame.new(base:PointToObjectSpace(point).X, 0, RECUL)
 	Poing.figer(personnage, gel)
-	Effets.etoile(point, -base.LookVector, 0.8 + force * 1.2, if precision >= Config.PARFAIT then C.jaune else C.rouge)
 	Spectacle.contact(nom, face, sol, force)
-	Effets.nuages((sol * CFrame.new(0, 0.5, -2)).Position, base.LookVector * 9, 6, C.papier, 1.1)
+	Effets.nuages((sol * CFrame.new(0, 0.5, -2)).Position, base.LookVector * 7, 5, C.papier, 1)
 	Sons.depart(rang)
 	if cestMoi then
-		local teinte = Spectacle.couleur(nom)
-		task.spawn(Effets.imageImpact, { contours[personnage] }, gel, ({ { teinte }, { C.jaune, teinte }, { C.jaune, teinte, C.rouge } })[rang])
-		task.delay(gel, function()
-			Effets.champ(22 * force)
-			Effets.secouer(1 + force * 1.6)
-			Effets.lignes(0.55 + force * 0.4, 0.3)
-			task.wait(0.14)
-			Effets.champ(0)
-		end)
+		task.delay(gel, Effets.secouer, 0.5 + force * 0.5)
 	end
 	return gel
 end
 
--- Plans d'anime avant le coup : le corps entier qui se charge, le regard sur fond de couleur, puis le poing qui devient géant.
+-- Avant le coup : un seul plan, lent, qui glisse autour du joueur pendant que le poing géant s'assemble brique par brique.
 local energie: any = nil
 local function lacher(explose: boolean?)
 	if energie then
@@ -271,12 +239,11 @@ local function lacher(explose: boolean?)
 		end
 		energie = nil
 	end
-	Effets.finFond()
 end
 local function prendreElan(personnage: Model, nom: string, sol: CFrame, suite: () -> ())
-	local tete, main = personnage:FindFirstChild("Head"), Poing.main(personnage, nom)
+	local main = Poing.main(personnage, nom)
 	lacher()
-	if Effets.calme() or not tete or not main then
+	if Effets.calme() or not main then
 		return suite()
 	end
 	local rang, couleur = Spectacle.rang(nom), Gants.sillage(moi) or Spectacle.couleur(nom)
@@ -285,41 +252,16 @@ local function prendreElan(personnage: Model, nom: string, sol: CFrame, suite: (
 		energie.poing(0.4)
 		return suite()
 	end
-	local duree = 1.05 + 0.15 * rang
-	local depart, tour, plan = os.clock(), sol.Rotation, 0
+	local duree = 1.25 + 0.15 * rang
+	local depart, tour = os.clock(), sol.Rotation
 	Spectacle.concentrer(nom, sol, duree)
 	Sons.jouer("charge", 1.3)
-	Effets.lignes(0.4, duree * 0.42, couleur)
+	energie.poing(0.34 + rang * 0.05)
 	Effets.cadrer(function()
-		local u = math.clamp((os.clock() - depart) / duree, 0, 1)
-		if u < 0.42 then -- 1. en contre-plongée, la caméra tourne autour de lui pendant que les pierres montent
-			local v = Bestiaire.doux(u / 0.42)
-			local milieu = (sol * CFrame.new(0, 3.1 + v * 0.5, 0)).Position
-			return CFrame.lookAt(milieu + tour * CFrame.Angles(0, 0.95 - v * 0.75, 0) * Vector3.new(0, -2.2 + v * 0.9, -12.5 + v * 3), milieu) * CFrame.Angles(0, 0, 0.1 - 0.16 * v), 62 - 8 * v
-		elseif u < 0.68 then -- 2. le regard
-			if plan < 2 then
-				plan = 2
-				Effets.fond(couleur, 13)
-				Sons.jouer("tic", 0.7)
-			end
-			local v = (u - 0.42) / 0.26
-			local but = tete.Position + Vector3.new(0, 0.1, 0)
-			return CFrame.lookAt(but + tour * Vector3.new(1.7 - v * 0.7, -0.2, -5.4 + v * 1.1), but) * CFrame.Angles(0, 0, -0.1), 40 - 10 * v
-		end
-		if plan < 3 then -- 3. le poing
-			plan = 3
-			Effets.finFond()
-			Effets.lignes(0.7, duree * 0.32, couleur)
-			Effets.secouer(0.5)
-			Sons.jouer("charge", 1.7)
-			if energie then
-				energie.poing(0.34 + rang * 0.05)
-			end
-		end
-		local v = Bestiaire.doux((u - 0.68) / 0.32)
-		local but = main.Position + tour * Vector3.new(0, 0.2, -0.8)
-		return CFrame.lookAt(but + tour * Vector3.new(6.4 - v * 1.6, 1.4 + v * 0.4, -5.4 + v * 1.6), but) * CFrame.Angles(0, 0, 0.14 - 0.1 * v), 56 - 8 * v
-	end)
+		local v = Bestiaire.doux((os.clock() - depart) / duree)
+		local milieu = (sol * CFrame.new(0, 3.2, -0.6 * v)).Position
+		return CFrame.lookAt(milieu + tour * CFrame.Angles(0, 0.85 - v * 0.45, 0) * Vector3.new(0, 0.4 + v * 1.2, -13 + v * 2), milieu), 58 - 4 * v
+	end, 0.35)
 	task.delay(duree, suite)
 end
 
@@ -354,21 +296,7 @@ local function relacher()
 		Spectacle.jouer(personnage, nom, sol, Gants.sillage(moi), function()
 			return coup == numero
 		end)
-		if Spectacle.rang(nom) > 1 then
-			Effets.lignes(0.3, tContact)
-		end
-		if attaque.etoile then
-			task.delay(attaque.etoile / rythme, function()
-				local main = Poing.main(personnage, nom)
-				if main and coup == numero then
-					Effets.eclatPoing(main, tContact - attaque.etoile / rythme)
-					Sons.jouer("charge", 1.6)
-				end
-			end)
-		end
-		Effets.finPrise(true)
 		if energie then -- le poing géant grossit encore pendant le geste
-			energie.serrer()
 			energie.poing(0.2)
 			task.delay(math.max(0, tContact - 0.2), function()
 				if energie and coup == numero then
@@ -378,7 +306,7 @@ local function relacher()
 		end
 		Poing.frapper(personnage, nom, function()
 			if coup == numero then
-				toucheLegere(base, personnage, true)
+				toucheLegere(base, personnage)
 			end
 		end, function()
 			-- connexion lente : le poing reste figé jusqu'à la réponse du serveur
@@ -406,16 +334,18 @@ local function relacher()
 			changer("voyage")
 			local couleur, style = Cosmetiques.onde(moi, Gants.sillage(moi) or Spectacle.couleur(nom))
 			Voyage.jouer(d, base, couleur, style, function()
-				Effets.volet(couleur)
+				Effets.fondu()
 				Effets.finPrise(true)
 				Poing.arreter(personnage)
 				liberer()
 				Mondes.tropCourt(d.biome)
 			end)
 		end, rythme)
-		Effets.filmer(sol, Poing.echelle(personnage), attaque.camera, function()
-			return Poing.temps(personnage)
-		end)
+		if not Effets.calme() then
+			Effets.cadrer(Spectacle.camera(nom, personnage, sol, Poing.echelle(personnage), function()
+				return Poing.temps(personnage)
+			end), 0.3)
+		end
 	end)
 end
 
@@ -442,7 +372,7 @@ Evenements.Onde.OnClientEvent:Connect(function(d)
 		return true
 	end)
 	Poing.frapper(personnage, d.attaque, function()
-		toucheLegere(base, personnage, false)
+		toucheLegere(base, personnage)
 	end, function()
 		contact(base, personnage, d.attaque, d.precision, false)
 		Voyage.depart(base, Cosmetiques.onde(joueur, Gants.sillage(joueur) or Spectacle.couleur(d.attaque)))
@@ -473,10 +403,9 @@ local function coupEntrainement()
 		end
 		local main = Poing.main(personnage, "Eclair")
 		if main then
-			Effets.etoile(main.Position + base.LookVector * 0.4, -base.LookVector, 0.8, C.jaune)
+			Effets.couronne(main.Position + base.LookVector * 0.4, -base.LookVector, 0.8, C.jaune)
 		end
 		Enclos.toucher(moi:GetAttribute("Emplacement"))
-		Effets.secouer(0.3)
 		Sons.mannequin(niveau)
 		local bonus = Objets.bonus(moi:GetAttribute("Attaques"), moi:GetAttribute("Gant")) * Economie.bonusIndex(moi:GetAttribute("Index"))
 		Interface.envoler("+" .. Economie.format(Economie.mannequins[niveau].gain * bonus * Premium.effets(moi, workspace:GetServerTimeNow()).entrainement), Interface.COULEURS.portee, 0.5 + math.random() * 0.12, 0.42, "portee")
@@ -856,10 +785,12 @@ end
 while not maBase() do -- le serveur donne un torii à chaque joueur
 	moi:GetAttributeChangedSignal("Emplacement"):Wait()
 end
+Plaques.origine = (maBase() :: CFrame).Position -- la grille des plots tombe juste dans le couloir du joueur
 Monde.construire(maBase() :: CFrame)
 Ville.construire(maBase() :: CFrame, Monde.surCiel)
 Corps.attendre(3)
 finirChargement()
+Plaques.demarrer()
 Geants.demarrer()
 Promeneurs.demarrer()
 Decor.demarrer()

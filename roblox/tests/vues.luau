@@ -19,6 +19,7 @@ for i, x in Config.TORIIS do
 	moi:SetAttribute("Enclos", "1a:1:1,2b:2:1,3c:1:1,4d:1:1,5e:2:1,6a:1:1,7b:1:1,8c:1:1,9d:1:1,10e:1:1,1b:1:1,2c:2:1,3d:1:1,4e:1:1,5a:1:1,6b:1:1,7c:1:1,8d:1:1")
 	charger("src/client/Enclos").creer(e, bases[i])
 end
+charger("src/client/Plaques").origine = bases[3].Position
 charger("src/client/Ville").construire(bases[3], function() end)
 fini = true
 end)
@@ -27,6 +28,7 @@ assert(fini)
 charger("src/client/Promeneurs").demarrer()
 if fs.isFile("src/client/Geants.luau") then charger("src/client/Geants").demarrer(); F.avancer(tonumber(require("@lune/process").args[1]) or 6) end
 local B = bases[3].Position
+charger("src/client/Plaques").demarrer()
 local VUES = {
 	s_haut = { B.X + 70, 100, -40, B.X, 0, -165 }, s_entree = { B.X, 9, -82, B.X, 9, -150 }, s_dedans = { B.X + 1, 9, -196, B.X - 16, 6, -150 }, s_droite = { B.X - 6, 9, -124, B.X + 28, 6, -165 },
 	s_torii = { B.X + 8, 14, -190, B.X, 12, -260 }, s_rue = { 6, 8, 236, 0, 12, 100 }, s_place = { -30, 9, 62, 14, 14, -20 }, s_tout = { 250, 230, 300, 0, 0, -90 }, s_allee = { 0, 10, -60, 0, 10, -200 },
@@ -58,10 +60,25 @@ end
 fs.writeFile("/tmp/apercu-maillages.json", serde.encode("json", maillages()))
 local pieces, tri = F.scene(monde), 0
 for _, o in monde:GetDescendants() do local k = o:IsA("BasePart") and o:GetAttribute("Maillage"); if k then tri += #F.maillages[k].t end end
+local par, PAR_MODELE = {}, {} -- où passent les triangles
+for _, o in monde:GetDescendants() do
+	local k = o:IsA("BasePart") and o:GetAttribute("Maillage")
+	if k then
+		local nom = `{if o.Parent.Name == "Plaques" then "" else o.Parent.Name .. " "}{o.Name}`
+		if not par[nom] then par[nom] = { nom = nom, n = 0, t = 0 }; table.insert(PAR_MODELE, par[nom]) end
+		par[nom].n += 1; par[nom].t += #F.maillages[k].t
+	end
+end
+table.sort(PAR_MODELE, function(x, y) return x.t > y.t end)
+for i = 1, math.min(34, #PAR_MODELE) do print(PAR_MODELE[i].nom, PAR_MODELE[i].n, PAR_MODELE[i].t) end
 print("heure", F.heure, F.heure % 22); print(#pieces, "pièces", tri, "triangles")
 local vide = F.arbre(I("ScreenGui"))
 for nom, v in VUES do
 	F.env.CAMERA.CFrame = CF.lookAt(V3.new(v[1], v[2], v[3]), V3.new(v[4], v[5], v[6]))
-	local s = F.vue(); s.pieces = pieces
+	F.avancer(0.4) -- le tapis de plots rejoint la caméra, les plots lointains s'effacent
+	local s = F.vue(); s.pieces = F.scene(monde)
+	local vus = 0
+	for _, p in s.pieces do vus += if p.k then #F.maillages[p.k].t else 0 end
+	print(nom, vus, "triangles")
 	fs.writeFile(`/tmp/apercu-{nom}.json`, serde.encode("json", { gui = vide, scene = s }))
 end

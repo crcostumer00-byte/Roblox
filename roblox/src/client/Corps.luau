@@ -9,13 +9,13 @@ local V, CF, rgb = Vector3.new, CFrame.new, Color3.fromRGB
 
 local Corps = {}
 local NOM = "CorpsBlocs"
-local HAUT, BAS, CEINTURE, SEMELLE, CHEVEUX, ENCRE, BLANC = rgb(226, 62, 58), rgb(44, 58, 104), rgb(250, 196, 70), rgb(240, 236, 228), rgb(46, 34, 42), rgb(24, 20, 30), rgb(255, 255, 255)
+local HAUT, BAS, CEINTURE, SEMELLE, CHEVEUX, ENCRE, BLANC = rgb(204, 74, 66), rgb(62, 80, 128), rgb(236, 190, 92), rgb(240, 236, 228), rgb(46, 34, 42), rgb(24, 20, 30), rgb(255, 255, 255)
 
--- membre -> liste de { taille, décalage, couleur, inclinaison } en part de la taille du membre ; "peau" = couleur du membre, "creux" = plus sombre
+-- membre -> liste de { taille, décalage, couleur, inclinaison ou "plot" } en part de la taille du membre ; "peau" = couleur du membre, "creux" = plus sombre
 local PIECES = {
 	UpperTorso = { { V(1, 1, 1.02), V(0, 0, 0), HAUT }, { V(0.34, 0.5, 0.06), V(0, 0.25, -0.52), BLANC }, { V(1.03, 0.1, 1.06), V(0, -0.46, 0), CEINTURE } },
 	LowerTorso = { { V(0.99, 1.05, 1), V(0, 0, 0), BAS } },
-	UpperArm = { { V(0.96, 0.9, 0.96), V(0, 0.05, 0), HAUT }, { V(1.02, 0.12, 1.02), V(0, -0.36, 0), BLANC } },
+	UpperArm = { { V(0.96, 0.9, 0.96), V(0, 0.05, 0), HAUT }, { V(1.02, 0.12, 1.02), V(0, -0.36, 0), BLANC }, { V(0.55, 0.16, 0.55), V(0, 0.57, 0), HAUT, "plot" } },
 	LowerArm = { { V(0.86, 1.05, 0.86), V(0, 0, 0), "peau" } },
 	Hand = { -- un poing fermé : paume, quatre doigts séparés par des creux, pouce
 		{ V(0.84, 1.7, 0.9), V(0, 0.1, 0), "creux" },
@@ -25,13 +25,13 @@ local PIECES = {
 	},
 	UpperLeg = { { V(0.97, 1.02, 0.97), V(0, 0, 0), BAS } },
 	LowerLeg = { { V(0.92, 1.02, 0.92), V(0, 0, 0), BAS } },
-	Foot = { { V(1, 1.1, 1.2), V(0, 0.05, -0.08), HAUT }, { V(1.04, 0.36, 1.26), V(0, -0.4, -0.08), SEMELLE } },
+	Foot = { { V(1, 1.1, 1.2), V(0, 0.05, -0.08), HAUT }, { V(1.04, 0.36, 1.26), V(0, -0.4, -0.08), SEMELLE }, { V(0.5, 0.36, 0.42), V(0, 0.74, -0.34), HAUT, "plot" } },
 	Head = {
 		{ V(1, 1, 1), V(0, 0, 0), "peau" },
 		{ V(1.1, 0.3, 1.1), V(0, 0.45, 0.02), CHEVEUX }, { V(1.1, 0.72, 0.3), V(0, 0.12, 0.42), CHEVEUX },
 		{ V(0.1, 0.42, 0.62), V(0.51, 0.2, 0.14), CHEVEUX }, { V(0.1, 0.42, 0.62), V(-0.51, 0.2, 0.14), CHEVEUX },
 		{ V(0.34, 0.16, 0.12), V(-0.3, 0.26, -0.5), CHEVEUX }, { V(0.3, 0.22, 0.12), V(0.06, 0.24, -0.5), CHEVEUX }, { V(0.24, 0.14, 0.12), V(0.4, 0.27, -0.5), CHEVEUX },
-		{ V(0.4, 0.26, 0.4), V(-0.2, 0.66, 0.1), CHEVEUX }, { V(0.34, 0.2, 0.36), V(0.22, 0.63, -0.12), CHEVEUX },
+{ V(0.34, 0.16, 0.34), V(-0.26, 0.66, 0.28), CHEVEUX, "plot" }, { V(0.34, 0.16, 0.34), V(0.26, 0.66, 0.28), CHEVEUX, "plot" }, { V(0.34, 0.16, 0.34), V(-0.26, 0.66, -0.24), CHEVEUX, "plot" }, { V(0.34, 0.16, 0.34), V(0.26, 0.66, -0.24), CHEVEUX, "plot" },
 		{ V(0.15, 0.24, 0.04), V(-0.23, -0.02, -0.5), ENCRE }, { V(0.15, 0.24, 0.04), V(0.23, -0.02, -0.5), ENCRE },
 		{ V(0.06, 0.08, 0.05), V(-0.25, 0.05, -0.51), BLANC }, { V(0.06, 0.08, 0.05), V(0.21, 0.05, -0.51), BLANC },
 		{ V(0.26, 0.05, 0.04), V(0, -0.27, -0.5), ENCRE },
@@ -61,7 +61,12 @@ function Corps.habiller(personnage: Model)
 			p.Size, p.Color = s * d[1], if d[3] == "peau" then membre.Color elseif d[3] == "creux" then membre.Color:Lerp(ENCRE, 0.55) else d[3]
 			p.Material = Enum.Material.SmoothPlastic
 			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.Massless = false, false, false, false, true
-			local place = CF(s * d[2]) * CFrame.Angles(0, 0, d[4] or 0)
+			local plot = d[4] == "plot"
+			local place = CF(s * d[2]) * CFrame.Angles(0, 0, if plot then math.pi / 2 else d[4] or 0)
+			if plot then -- un cylindre debout
+				local e = math.min(p.Size.X, p.Size.Z)
+				p.Shape, p.Size = Enum.PartType.Cylinder, V(p.Size.Y, e, e)
+			end
 			p.CFrame = membre.CFrame * place
 			local w = Instance.new("Weld")
 			w.Part0, w.Part1, w.C0 = membre, p, place

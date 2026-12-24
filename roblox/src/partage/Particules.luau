@@ -1,14 +1,13 @@
--- Petits éclats dessinés (calcul pur, affichés par client/Effets.luau).
--- taille, gravité, freinage de l'air, vitesse (min, max), durée, brille (néon), file (orienté selon sa vitesse).
-local rgb = Color3.fromRGB
+-- Petites briques qui volent (calcul pur, affichées par client/Effets.luau).
+-- taille : côté de la brique ; gravité ; freinage de l'air ; vitesse (min, max) ; durée.
 local Particules = {}
 
 Particules.genres = {
-	confettis = { taille = Vector3.new(0.5, 0.36, 0.05), gravite = 26, frein = 2.2, vitesse = { 18, 46 }, duree = 1.7 },
-	cailloux = { taille = Vector3.new(0.4, 0.34, 0.38), gravite = 130, frein = 0.2, vitesse = { 14, 46 }, duree = 0.9 },
-	etincelles = { taille = Vector3.new(0.07, 0.07, 1.6), gravite = 60, frein = 1, vitesse = { 40, 95 }, duree = 0.5, brille = true, file = true, couleur = rgb(255, 190, 70) },
-	braises = { taille = Vector3.new(0.2, 0.2, 0.2), gravite = -7, frein = 1.6, vitesse = { 10, 40 }, duree = 1.5, brille = true, couleur = rgb(255, 110, 36) },
-	paillettes = { taille = Vector3.new(0.24, 0.24, 0.24), gravite = 18, frein = 2, vitesse = { 14, 46 }, duree = 1.2, brille = true },
+	confettis = { taille = 0.42, gravite = 16, frein = 2.4, vitesse = { 12, 30 }, duree = 2 },
+	cailloux = { taille = 0.5, gravite = 70, frein = 0.6, vitesse = { 10, 26 }, duree = 1.1 },
+	etincelles = { taille = 0.32, gravite = 34, frein = 1.6, vitesse = { 14, 34 }, duree = 1 },
+	braises = { taille = 0.3, gravite = -4, frein = 1.8, vitesse = { 8, 24 }, duree = 1.6 },
+	paillettes = { taille = 0.28, gravite = 10, frein = 2, vitesse = { 8, 24 }, duree = 1.5 },
 }
 
 -- Vitesse de départ, dans le repère de l'impact : en gerbe, surtout vers +z.

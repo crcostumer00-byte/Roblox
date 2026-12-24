@@ -79,24 +79,23 @@ function Palmares.construire()
 	local dossier = creer("Model", { Name = "Classement" }, workspace)
 	for i, t in TABLEAUX do
 		local p = { parent = dossier, origine = Palmares.PLACES[i], pieces = {} }
-		local function bloc(taille: Vector3, cf: CFrame, couleur: Color3, matiere: Enum.Material?, forme: string?): BasePart
+		local function bloc(taille: Vector3, cf: CFrame, couleur: Color3, forme: string?): BasePart
 			local o = Bestiaire.piece(p, taille, cf, couleur, forme or "bloc")
-			o.Material = matiere or Enum.Material.WoodPlanks
-			o.CanCollide = true
+						o.CanCollide = true
 			return o
 		end
 		for _, x in { -8.6, 8.6 } do
-			bloc(V(1.3, 15.4, 1.3), CF(x, 7.7, 0), ROUGE, Enum.Material.Wood)
-			bloc(V(2, 1.2, 2), CF(x, 0.6, 0), SOMBRE, Enum.Material.Slate)
+			bloc(V(1.3, 15.4, 1.3), CF(x, 7.7, 0), ROUGE)
+			bloc(V(2, 1.2, 2), CF(x, 0.6, 0), SOMBRE)
 		end
 		bloc(V(16.4, 11.6, 0.8), CF(0, 8, 0), BOIS)
 		bloc(V(18.4, 0.7, 1.2), CF(0, 2, 0), SOMBRE)
 		bloc(V(18.4, 0.7, 1.2), CF(0, 14, 0), SOMBRE)
 		for _, s in { -1, 1 } do -- petit toit
-			bloc(V(22, 2.4, 3), CF(0, 16, s * 1.5) * A(0, if s > 0 then math.pi else 0, 0), TUILE, Enum.Material.ClayRoofTiles, "coin")
+			bloc(V(22, 2.4, 3), CF(0, 16, s * 1.5) * A(0, if s > 0 then math.pi else 0, 0), TUILE, "coin")
 		end
-		bloc(V(23, 0.7, 0.9), CF(0, 17.3, 0), TUILE:Lerp(K.noir, 0.35), Enum.Material.SmoothPlastic)
-		local toile = bloc(V(15.6, 10.8, 0.2), CF(0, 8, -0.5), K.fond, Enum.Material.SmoothPlastic)
+		bloc(V(23, 0.7, 0.9), CF(0, 17.3, 0), TUILE:Lerp(K.noir, 0.35))
+		local toile = bloc(V(15.6, 10.8, 0.2), CF(0, 8, -0.5), K.fond)
 		local g = creer("SurfaceGui", { Face = Enum.NormalId.Front, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 40, LightInfluence = 0.2, MaxDistance = 220 }, toile)
 		Interface.icone(t.icone, { Position = px(120, 8), Size = px(52, 52) }, g)
 		texte({ Position = px(186, 8), Size = px(330, 52), Text = "TOP " .. t.titre, TextColor3 = t.couleur, TextXAlignment = GAUCHE }, g, 3)

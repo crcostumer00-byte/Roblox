@@ -9,7 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Maillages = { erreur = nil :: string?, avancee = 0 }
 
-export type Gabarit = { nom: string, piece: BasePart, cadre: CFrame }
+export type Gabarit = { nom: string, piece: BasePart, cadre: CFrame, relief: number? }
 local modeles: { [string]: { Gabarit } } = {}
 local repeints: { [string]: { BasePart } } = {}
 local comptes = { fige = 0, fixe = 0 }
@@ -33,7 +33,7 @@ local function decoder(texte: string): buffer
 	return b
 end
 
-type Brut = { nom: string, matiere: string, couleur: Color3, centre: Vector3, taille: Vector3, sommets: { Vector3 }, teintes: { Color3 }, faces: { number }, coins: { number }? }
+type Brut = { nom: string, matiere: string, couleur: Color3, centre: Vector3, taille: Vector3, sommets: { Vector3 }, teintes: { Color3 }, faces: { number }, coins: { number }?, plots: boolean? }
 local function lire(nom: string, miroir: boolean?): { Brut }
 	local source = ReplicatedStorage:WaitForChild("Modeles", 5)
 	local valeur = source and source:FindFirstChild(nom) :: StringValue?
@@ -67,6 +67,75 @@ local function lire(nom: string, miroir: boolean?): { Brut }
 		end
 		return l
 	end
+	-- Plots de brique : le fichier ne donne que leur place, leur sens et leur couleur ; le cylindre à huit côtés est dessiné ici.
+	local function plots(m, nombre: number)
+		o += 8
+		local rayon, hauteur = buffer.readf32(b, o - 8), buffer.readf32(b, o - 4)
+		local nbSens, nbTeintes = u16(), u16()
+		local anneaux, normales = table.create(nbSens), table.create(nbSens)
+		for i = 1, nbSens do
+			local w, u = v3(), v3()
+			local x, anneau = w:Cross(u), table.create(8)
+			for c = 1, 8 do
+				local a = (c - 0.5) / 8 * math.pi * 2
+				anneau[c] = (u * math.cos(a) + x * math.sin(a)) * rayon
+			end
+			anneaux[i], normales[i] = anneau, w * hauteur
+		end
+		for i = 1, nbTeintes do -- côté dans l'ombre, dessus dans la lumière
+			local c = Color3.fromRGB(u8(), u8(), u8())
+			m.teintes[i * 2 - 1] = Color3.new(c.R * 0.8, c.G * 0.8, c.B * 0.8)
+			m.teintes[i * 2] = Color3.new(math.min(1, c.R * 1.05 + 0.012), math.min(1, c.G * 1.05 + 0.012), math.min(1, c.B * 1.05 + 0.012))
+		end
+		local p, sens, teintes = nombres(nombre * 3), o, o + nombre
+		o += nombre * 2
+		local s, f, k = m.sommets, m.faces, {}
+		for i = 1, nombre do
+			local centre = Vector3.new(p[i * 3 - 2] / 4095 - 0.5, p[i * 3 - 1] / 4095 - 0.5, p[i * 3] / 4095 - 0.5) * m.taille
+			local q, t = buffer.readu8(b, sens + i - 1) + 1, buffer.readu8(b, teintes + i - 1) * 2
+			local n = #s
+			for c = 1, 8 do
+				s[n + c] = centre + anneaux[q][c]
+				s[n + c + 8] = centre + anneaux[q][c] + normales[q]
+			end
+			local function triangle(x: number, y: number, z: number, c: number)
+				local d = #f
+				f[d + 1], f[d + 2], f[d + 3] = n + x, n + y, n + z
+				k[d + 1], k[d + 2], k[d + 3] = c, c, c
+			end
+			for c = 1, 8 do
+				local d = c % 8 + 1
+				triangle(c, d, d + 8, t + 1)
+				triangle(c, d + 8, c + 8, t + 1)
+			end
+			for c = 2, 7 do
+				triangle(9, c + 8, c + 9, t + 2)
+			end
+		end
+		m.coins, m.plots, m.relief = k, true, hauteur
+		local bas, haut = s[1], s[1] -- la pièce prend la taille exacte de ses sommets : la boîte du fichier est un peu plus large
+		for _, x in s do
+			bas, haut = bas:Min(x), haut:Max(x)
+		end
+		local milieu = (bas + haut) / 2
+		for i, x in s do
+			s[i] = x - milieu
+		end
+		m.centre += milieu
+		m.taille = (haut - bas):Max(Vector3.one * 0.05)
+	end
+	local function retourner(m) -- gant gauche : même modèle retourné, et ses faces avec lui
+		if not miroir then
+			return
+		end
+		m.centre *= Vector3.new(-1, 1, 1)
+		for i, v in m.sommets do
+			m.sommets[i] = v * Vector3.new(-1, 1, 1)
+		end
+		for i = 1, #m.faces, 3 do
+			m.faces[i], m.faces[i + 1] = m.faces[i + 1], m.faces[i]
+		end
+	end
 	local r = {}
 	for _ = 1, u16() do
 		local m = { nom = mot(), matiere = mot(), couleur = Color3.fromRGB(u8(), u8(), u8()), centre = v3(), taille = v3(), sommets = {}, teintes = {}, faces = {} }
@@ -75,6 +144,12 @@ local function lire(nom: string, miroir: boolean?): { Brut }
 		local palette = n == 0 -- village : { 0, sommets, triangles, couleurs }, une couleur de la palette par coin
 		if palette then
 			n, f = f, u16()
+			if n == 0 then
+				plots(m, f)
+				retourner(m)
+				table.insert(r, m)
+				continue
+			end
 			local nb = u16()
 			uni = nb >= 32768 -- faces unies : une seule couleur par triangle
 			for i = 1, nb % 32768 do
@@ -104,15 +179,7 @@ local function lire(nom: string, miroir: boolean?): { Brut }
 			end
 			m.coins = coins
 		end
-		if miroir then -- gant gauche : même modèle retourné, et ses faces avec lui
-			m.centre *= Vector3.new(-1, 1, 1)
-			for i, v in m.sommets do
-				m.sommets[i] = v * Vector3.new(-1, 1, 1)
-			end
-			for i = 1, #m.faces, 3 do
-				m.faces[i], m.faces[i + 1] = m.faces[i + 1], m.faces[i]
-			end
-		end
+		retourner(m)
 		table.insert(r, m)
 	end
 	return r
@@ -142,7 +209,7 @@ local function piece(maille: EditableMesh): MeshPart
 	return p
 end
 
--- Normale de chaque coin : adoucie avec les faces voisines presque dans le même plan, vive au-delà de 40 degrés (murs, poutres, tuiles).
+-- Normale de chaque coin : adoucie avec les faces voisines presque dans le même plan, vive au-delà de 46 degrés (murs, poutres, tuiles ; un plot à huit côtés reste rond).
 local function aretes(m: Brut): { Vector3 }
 	local s, f = m.sommets, m.faces
 	local normales, voisins = table.create(#f // 3), table.create(#s)
@@ -163,7 +230,7 @@ local function aretes(m: Brut): { Vector3 }
 		local n = normales[(i + 2) // 3]
 		local total = Vector3.zero
 		for _, k in voisins[sommet] do
-			if normales[k]:Dot(n) > 0.76 then
+			if normales[k]:Dot(n) > 0.69 then
 				total += normales[k]
 			end
 		end
@@ -197,9 +264,9 @@ local function fabriquer(m: Brut, teinte: ((number) -> Color3)?): MeshPart
 	p.Name = m.nom
 	p.Size = m.taille
 	p.Color = if teinte then Color3.new(1, 1, 1) else m.couleur -- blanc : toutes les couleurs sont sur les sommets
-	p.Material = (Enum.Material :: any)[m.matiere]
+	p.Material = if m.matiere == "Neon" or m.matiere == "Metal" or m.matiere == "Foil" then (Enum.Material :: any)[m.matiere] else Enum.Material.SmoothPlastic -- tout est en plastique lisse
 	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
-	if m.matiere == "Neon" then
+	if m.matiere == "Neon" or m.plots then
 		p.CastShadow = false
 	end
 	return p
@@ -211,7 +278,7 @@ local function preparer(nom: string, miroir: boolean?)
 		if miroir ~= nil then
 			task.wait() -- gant : une pièce par image, le joueur est déjà en train de jouer
 		end
-		r[i] = { nom = m.nom, piece = fabriquer(m), cadre = CFrame.new(m.centre) }
+		r[i] = { nom = m.nom, piece = fabriquer(m), cadre = CFrame.new(m.centre), relief = (m :: any).relief }
 	end
 	modeles[if miroir then nom .. "/gauche" else nom] = r
 end
@@ -281,6 +348,7 @@ function Maillages.preparerTout(limite: number)
 	end
 	table.sort(noms)
 	local faits, fini, manques, depart = 0, false, 0, os.clock()
+	Maillages.preparerBriques()
 	task.spawn(function()
 		local debut = os.clock()
 		for i, nom in noms do
@@ -309,12 +377,115 @@ function Maillages.preparerTout(limite: number)
 	end
 end
 
+---------------------------------------------------------------- briques blanches, à teinter avec Color
+-- nx x nz plots espacés de pas ; haut : hauteur de la brique sous les plots (0 : plots seuls) ; plot : hauteur d'un plot.
+local function moule(nx: number, nz: number, pas: number, haut: number, plot: number, cotes: number): BasePart
+	local m = { nom = "Brique", matiere = "SmoothPlastic", couleur = Color3.new(1, 1, 1), centre = Vector3.zero, taille = Vector3.zero, sommets = {}, teintes = { Color3.new(0.8, 0.8, 0.8), Color3.new(1, 1, 1), Color3.new(0.93, 0.93, 0.93) }, faces = {}, coins = {}, plots = haut == 0 }
+	local bas, r = -(haut + plot) / 2, pas * 0.31
+	local function triangle(b: number, x: number, y: number, z: number, t: number)
+		for _, v in { x, y, z } do
+			table.insert(m.faces, b + v)
+			table.insert(m.coins, t)
+		end
+	end
+	if haut > 0 then
+		local x, z, y = nx * pas / 2, nz * pas / 2, bas + haut
+		for _, v in { { -x, bas, -z }, { x, bas, -z }, { x, bas, z }, { -x, bas, z }, { -x, y, -z }, { x, y, -z }, { x, y, z }, { -x, y, z } } do
+			table.insert(m.sommets, Vector3.new(v[1], v[2], v[3]))
+		end
+		for _, q in { { 1, 5, 6, 2 }, { 2, 6, 7, 3 }, { 3, 7, 8, 4 }, { 4, 8, 5, 1 }, { 5, 8, 7, 6 }, { 1, 2, 3, 4 } } do
+			triangle(0, q[1], q[2], q[3], 3)
+			triangle(0, q[1], q[3], q[4], 3)
+		end
+	end
+	for i = 0, nx * nz - 1 do
+		local c, b = Vector3.new((i % nx + 0.5 - nx / 2) * pas, bas + haut, (i // nx + 0.5 - nz / 2) * pas), #m.sommets
+		for e = 0, 1 do
+			for k = 1, cotes do
+				local a = k / cotes * math.pi * 2
+				table.insert(m.sommets, c + Vector3.new(math.cos(a) * r, e * plot, math.sin(a) * r))
+			end
+		end
+		for k = 1, cotes do
+			local d = k % cotes + 1
+			triangle(b, k, d + cotes, d, 1)
+			triangle(b, k, k + cotes, d + cotes, 1)
+		end
+		for k = 2, cotes - 1 do
+			triangle(b, cotes + 1, k + cotes + 1, k + cotes, 2)
+		end
+	end
+	local coin, fin = m.sommets[1], m.sommets[1]
+	for _, v in m.sommets do
+		coin, fin = coin:Min(v), fin:Max(v)
+	end
+	m.taille = fin - coin
+	return fabriquer(m :: any)
+end
+
+-- Un carreau de sol : les plots seuls. Six côtés suffisent, on les voit de haut.
+function Maillages.tapis(n: number, pas: number): BasePart?
+	local ok, p = pcall(moule, n, n, pas, 0, pas * 0.13, 6)
+	return if ok then p else nil
+end
+
+local moules: { [string]: BasePart } = {}
+local FORMES = { { 1, 1 }, { 1, 2 }, { 2, 2 }, { 2, 3 }, { 2, 4 }, { 4, 4 }, { 8, 8 } }
+function Maillages.preparerBriques()
+	for _, f in FORMES do
+		local ok, p = pcall(moule, f[1], f[2], 1, 1, 0.2, 8)
+		if not ok then
+			return -- Roblox refuse les maillages : les briques seront de simples blocs
+		end
+		p.CastShadow = false
+		moules[f[1] .. "x" .. f[2]] = p
+	end
+end
+
+-- Une brique nx x nz (voir FORMES), plots compris dans la taille. Ne fait jamais attendre.
+function Maillages.brique(nx: number, nz: number, taille: Vector3, couleur: Color3): BasePart
+	local m = moules[nx .. "x" .. nz]
+	local o: BasePart
+	if m then
+		o = m:Clone()
+	else
+		o = Instance.new("Part")
+		o.Material = Enum.Material.SmoothPlastic
+		o.Anchored, o.CanCollide, o.CanTouch, o.CanQuery, o.CastShadow = true, false, false, false, false
+	end
+	o.Size, o.Color = taille, couleur
+	return o
+end
+
 ---------------------------------------------------------------- utilisation
 function Maillages.modele(nom: string): { Gabarit }?
 	return modeles[nom]
 end
 
--- Pose un modèle dans p.parent. taille : étirement ; habits : { nom de pièce = { couleur, matière } }.
+-- Les plots trop loin pour être vus ne sont pas dessinés : un plot disparaît quand il ferait moins d'un pixel ou deux.
+local reliefs: { { o: BasePart, portee: number, cache: boolean } } = {}
+local tour = 0
+game:GetService("RunService").Heartbeat:Connect(function()
+	local camera, n = workspace.CurrentCamera.CFrame.Position, #reliefs
+	for _ = 1, math.min(n, math.ceil(n / 12)) do -- un douzième par image
+		tour = if tour <= 1 then #reliefs else tour - 1
+		local q = reliefs[tour]
+		if not q then
+			break
+		elseif q.o.Parent == nil then -- objet détruit
+			reliefs[tour] = reliefs[#reliefs]
+			reliefs[#reliefs] = nil
+			continue
+		end
+		local cache = (q.o.CFrame.Position - camera).Magnitude - q.o.Size.Magnitude / 2 > q.portee
+		if q.cache ~= cache then
+			q.cache = cache
+			q.o.LocalTransparencyModifier = if cache then 1 else 0
+		end
+	end
+end)
+
+-- Pose un modèle dans p.parent. taille : étirement ; habits : { nom de pièce = { couleur } }.
 function Maillages.poser(p: { parent: Instance, origine: CFrame, pieces: { BasePart } }, nom: string, cf: CFrame, taille: Vector3, habits: { [string]: { any } }?): boolean
 	local modele = modeles[nom]
 	if not modele then
@@ -326,9 +497,12 @@ function Maillages.poser(p: { parent: Instance, origine: CFrame, pieces: { BaseP
 		o.CFrame = p.origine * cf * CFrame.new(g.cadre.Position * taille)
 		local h = habits and habits[g.nom]
 		if h then
-			o.Color, o.Material = h[1], h[2]
+			o.Color = h[1]
 		end
 		o.Parent = p.parent
+		if g.relief then
+			table.insert(reliefs, { o = o, portee = math.max(70, g.relief * taille.Y * 420), cache = false })
+		end
 		table.insert(p.pieces, o)
 	end
 	return true

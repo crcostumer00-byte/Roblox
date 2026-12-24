@@ -15,13 +15,9 @@ local Flore = { VARIANTES = 4 }
 local PLANTES = {}
 type Pinceau = { parent: Instance, origine: CFrame, pieces: { BasePart } }
 
-local feuillage = Enum.Material.SmoothPlastic -- celui du biome en cours de dessin
 local function boules(p, cf: CFrame, e: number, liste, a: Color3, b: Color3, neon: boolean?)
 	for i, q in liste do
-		local o = piece(p, V(q[4], q[5] or q[4] * 0.8, q[4]) * e, cf * CF(V(q[1], q[2], q[3]) * e), if i % 2 == 0 then b else a, nil, neon)
-		if not neon and o.Size.X > 2 then
-			o.Material = feuillage
-		end
+		piece(p, V(q[4], q[5] or q[4] * 0.8, q[4]) * e, cf * CF(V(q[1], q[2], q[3]) * e), if i % 2 == 0 then b else a, nil, neon)
 	end
 end
 local FEUILLAGE = { { 0, 9.6, 0, 8.4, 5.4 }, { 3, 8.2, 0.8, 5.6, 4 }, { -3.2, 8.4, 0.6, 5.8, 4.2 }, { 0.6, 8, 3, 5.2, 3.8 }, { 0.2, 8.2, -3, 5.4, 3.8 }, { 1.2, 11.6, 0.4, 5, 3.4 } }
@@ -178,7 +174,6 @@ end
 
 -- Dessin en formes simples. a : tirage au hasard.
 function Flore.dessiner(p: Pinceau, cf: CFrame, e: number, b, a: () -> number)
-	feuillage = b.matieres[4]
 	PLANTES[b.decor](p, cf, e, b, a)
 end
 

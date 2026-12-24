@@ -282,7 +282,7 @@ env = {
 	game = { GetService = function(_, n) return assert(F.services[n], n) end, BindToClose = function() end },
 	workspace = monde, require = charger, task = tache, warn = function(...) print("ALERTE", ...) end, print = print,
 	os = { clock = function() return F.heure end },
-	math = setmetatable({ random = function(a, b) if a then return math.random(a, b) end return math.random() end }, { __index = math }),
+	math = setmetatable({ random = function(a, b) if b then return math.random(a, b) elseif a then return math.random(a) end return math.random() end }, { __index = math }),
 	Random = { new = function(g)
 		local s = g or math.random(1, 1e6)
 		return { NextNumber = function() s = (s * 1103515245 + 12345) % 2147483648 return s / 2147483648 end }
@@ -330,10 +330,14 @@ end
 
 ---------------------------------------------------------------- copies pour les aperçus
 local function c3(c) return { c.R, c.G, c.B } end
+local function efface(p) -- LocalTransparencyModifier n'a pas de valeur par défaut dans Lune
+	local ok, v = pcall(function() return p.LocalTransparencyModifier end)
+	return ok and v == 1
+end
 function F.scene(racine, liste)
 	liste = liste or {}
 	for _, p in racine:GetDescendants() do
-		if p:IsA("BasePart") and p ~= terrain then
+		if p:IsA("BasePart") and p ~= terrain and not efface(p) then
 			local m = p:FindFirstChildOfClass("SpecialMesh")
 			table.insert(liste, { cf = { p.CFrame:GetComponents() }, s = { p.Size.X, p.Size.Y, p.Size.Z }, c = c3(p.Color), t = p.Transparency, f = if m then m.MeshType.Name elseif p:IsA("Part") then p.Shape.Name else "Block", n = p.Material.Name == "Neon", k = p:GetAttribute("Maillage") })
 		end

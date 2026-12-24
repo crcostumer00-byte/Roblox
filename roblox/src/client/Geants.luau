@@ -26,12 +26,6 @@ type Geant = { modele: Model, pieces: { BasePart }, places: { CFrame }, liens: {
 local function geant(nom: string): Geant
 	local m = Instance.new("Model")
 	m.Name = nom
-	local h = Instance.new("Highlight")
-	h.Name = "Encre"
-	h.FillTransparency = 1
-	h.OutlineColor = rgb(26, 20, 34)
-	h.DepthMode = Enum.HighlightDepthMode.Occluded
-	h.Parent = m
 	return { modele = m, pieces = {}, places = {}, liens = {}, cadres = {}, os = {} }
 end
 
@@ -101,7 +95,7 @@ local ROUTE = {
 for i, p in ROUTE do
 	ROUTE[i] = V(p.X * 1.75, p.Y * 1.2, p.Z * 1.25 - 20)
 end
-local E, NB, VITESSE = 9.6, 30, 46
+local E, NB, VITESSE = 9.6, 30, 24
 local trace: { Vector3 }, longueurs: { number } = {}, { 0 }
 do
 	local n = #ROUTE
@@ -159,15 +153,15 @@ local function dragon(): (Geant, (number) -> ())
 		morceau(g, "dragon-patte", PATTES + i, E * 1.25)
 	end
 	local lueur = Instance.new("PointLight")
-	lueur.Color, lueur.Range, lueur.Brightness = rgb(255, 214, 120), 50, 3
+	lueur.Color, lueur.Range, lueur.Brightness = rgb(255, 214, 120), 40, 1
 	lueur.Parent = perle
-	nuee(perle, Vector3.zero, "sparkles_main.dds", { Rate = 26, Lifetime = NumberRange.new(1.2, 2.2), Speed = NumberRange.new(2, 7), SpreadAngle = Vector2.new(180, 180), Size = courbe(0, 3, 1, 0), Color = ColorSequence.new(rgb(255, 226, 140)), LightEmission = 1 })
-	local souffle = nuee(tete, V(0, -E * 1.2, -E * 5.4), "fire_main.dds", { Enabled = false, Rate = 90, Lifetime = NumberRange.new(0.6, 1.1), Speed = NumberRange.new(46, 70), SpreadAngle = Vector2.new(9, 9), EmissionDirection = Enum.NormalId.Front, Size = courbe(0, 4, 0.4, 13, 1, 22), Transparency = courbe(0, 0.1, 0.6, 0.45, 1, 1), Color = ColorSequence.new(rgb(255, 214, 110), rgb(255, 96, 60)), LightEmission = 0.8, Rotation = NumberRange.new(0, 360) })
+	nuee(perle, Vector3.zero, "sparkles_main.dds", { Rate = 5, Lifetime = NumberRange.new(1.2, 2.2), Speed = NumberRange.new(2, 7), SpreadAngle = Vector2.new(180, 180), Size = courbe(0, 3, 1, 0), Color = ColorSequence.new(rgb(255, 226, 140)), LightEmission = 0.3 })
+	local souffle = nuee(tete, V(0, -E * 1.2, -E * 5.4), "fire_main.dds", { Enabled = false, Rate = 36, Lifetime = NumberRange.new(0.6, 1.1), Speed = NumberRange.new(46, 70), SpreadAngle = Vector2.new(9, 9), EmissionDirection = Enum.NormalId.Front, Size = courbe(0, 4, 0.4, 13, 1, 22), Transparency = courbe(0, 0.1, 0.6, 0.45, 1, 1), Color = ColorSequence.new(rgb(255, 214, 110), rgb(255, 96, 60)), LightEmission = 0.3, Rotation = NumberRange.new(0, 360) })
 	return g, function(t: number)
 		local avance = t * VITESSE + 260
 		local precedent = corps(avance, t)
 		local cou = corps(avance - E, t)
-		local crache = t % 26 > 23 -- souffle de feu, trois secondes
+		local crache = t % 60 > 57 -- souffle de feu, trois secondes par minute
 		local ouverture = if crache then 0.62 else 0.1 + 0.12 * math.max(0, math.sin(t * 0.8))
 		local tt = CFrame.lookAt(cou, precedent) * A(0.06 * math.sin(t * 1.3), 0.12 * math.sin(t * 0.7), 0.05 * math.sin(t))
 		g.os[TETE] = tt
@@ -207,7 +201,7 @@ local function oni(): (Geant, (number) -> ())
 	accrocher(g, "Pin", 1, CF(-1.55 * O, 4.25 * O, 0.75 * O) * A(0, 0, 0.12), 2.6) -- des pins ont poussé sur ses épaules
 	accrocher(g, "Pin", 1, CF(1.6 * O, 4.2 * O, 0.7 * O) * A(0, 2, -0.1), 2)
 	-- l'onde du coup de massue
-	local choc = Bestiaire.piece({ parent = g.modele, origine = CFrame.identity, pieces = {} }, V(1, 1, 1), CF(0, -60, 0), rgb(255, 226, 170), "tube", true)
+	local choc = Bestiaire.piece({ parent = g.modele, origine = CFrame.identity, pieces = {} }, V(1, 1, 1), CF(0, -60, 0), rgb(226, 206, 170), "tube")
 	choc.CastShadow, choc.Transparency = false, 1
 	local impact = ONI * CF(-3.45 * O, 0.3, -9.2 * O)
 	local sol = Instance.new("Part")
@@ -216,7 +210,7 @@ local function oni(): (Geant, (number) -> ())
 	local poussiere = nuee(sol, Vector3.zero, "smoke_main.dds", { Enabled = false, Lifetime = NumberRange.new(1.4, 2.6), Speed = NumberRange.new(14, 40), SpreadAngle = Vector2.new(75, 75), Drag = 2, Size = courbe(0, 8, 1, 26), Transparency = courbe(0, 0.35, 1, 1), Color = ColorSequence.new(rgb(226, 206, 178)), Rotation = NumberRange.new(0, 360) })
 	local dernier, regard, pose = -1, Vector2.zero, table.clone(REPOS)
 	return g, function(t: number)
-		local cycle, k = t // 22, t % 22
+		local cycle, k = t // 44, t % 44 / 1.6
 		-- 17 à 18,6 : il lève la massue ; 18,9 à 19,1 : il frappe ; 19,9 à 21,6 : il se redresse
 		for i in pose do
 			pose[i] = REPOS[i] + (LEVE[i] - REPOS[i]) * doux((k - 17) / 1.6)
@@ -225,10 +219,10 @@ local function oni(): (Geant, (number) -> ())
 		end
 		if k > 19.1 and dernier ~= cycle then
 			dernier = cycle
-			poussiere:Emit(34)
+			poussiere:Emit(14)
 		end
 		local u = (k - 19.1) / 1.1
-		choc.Transparency = if u > 0 and u < 1 then 0.35 + 0.65 * u else 1
+		choc.Transparency = if u > 0 and u < 1 then 0.65 + 0.35 * u else 1
 		if u > 0 and u < 1 then
 			local d = 18 + 200 * (1 - (1 - u) ^ 2)
 			choc.Size = V(0.8, d, d) -- tube : l'axe est x
