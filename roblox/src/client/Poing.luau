@@ -7,8 +7,8 @@ local Attaques = require(ReplicatedStorage:WaitForChild("Partage").Attaques)
 
 local Poing = {}
 
-local FONDU = 0.07 -- secondes pour passer d'une pose à l'autre
-local DUREE_SORTIE = 0.18
+local FONDU = { charge = 0.24, frappe = 0.09, sortie = 0.09 } -- secondes pour passer d'une pose à l'autre
+local DUREE_SORTIE = 0.26
 
 type Lecture = {
 	articulations: { [string]: any }, clip: any, echelle: number,
@@ -187,13 +187,18 @@ RunService.PreSimulation:Connect(function(dt)
 			lectures[personnage] = nil
 			continue
 		end
-		local fondu = math.min(l.depuis / FONDU, 1)
+		local fondu = math.min(l.depuis / FONDU[l.phase], 1)
+		fondu = fondu * fondu * (3 - 2 * fondu)
 		for nom, articulation in l.articulations do
 			local cf = pose(l, nom)
 			if fondu < 1 and l.avant[nom] then
 				cf = l.avant[nom]:Lerp(cf, fondu)
 			end
 			l.dernieres[nom] = cf
+			if l.gel > 0 and l.phase == "frappe" and nom == "Root" then -- arrêt sur image : tout le corps vibre sous le choc
+				local h, f = os.clock() * 34, math.min(1, l.gel * 7)
+				cf = CFrame.new(math.noise(h, 1.5) * 0.22 * f, math.noise(h, 8.5) * 0.12 * f, 0) * cf
+			end
 			articulation.Transform = articulation.Transform:Lerp(cf, l.poids)
 		end
 	end

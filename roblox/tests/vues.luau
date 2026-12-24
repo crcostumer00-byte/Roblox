@@ -14,7 +14,7 @@ F.env.task.spawn(function()
 Maillages.preparerTout(1e9)
 for i, x in Config.TORIIS do
 	local e = I("Folder"); e.Name = tostring(i); e:SetAttribute("Proprio", if i == 3 then moi.UserId else 0); e.Parent = monde
-	bases[i] = CF.new(x, 0.9, -170)
+	bases[i] = CF.new(x, 0.9, Config.Z_TORII)
 	moi:SetAttribute("Places", 18); moi:SetAttribute("Emplacement", "3")
 	moi:SetAttribute("Enclos", "1a:1:1,2b:2:1,3c:1:1,4d:1:1,5e:2:1,6a:1:1,7b:1:1,8c:1:1,9d:1:1,10e:1:1,1b:1:1,2c:2:1,3d:1:1,4e:1:1,5a:1:1,6b:1:1,7c:1:1,8d:1:1")
 	charger("src/client/Enclos").creer(e, bases[i])
@@ -28,11 +28,11 @@ charger("src/client/Promeneurs").demarrer()
 if fs.isFile("src/client/Geants.luau") then charger("src/client/Geants").demarrer(); F.avancer(tonumber(require("@lune/process").args[1]) or 6) end
 local B = bases[3].Position
 local VUES = {
-	s_haut = { B.X + 40, 62, -60, B.X, 0, -122 }, s_entree = { B.X, 9, -78, B.X, 6, -120 }, s_dedans = { B.X + 1, 8, -139, B.X - 8, 4, -112 }, s_droite = { B.X - 3, 8, -101, B.X + 14, 4, -122 },
-	s_torii = { B.X + 5, 12, -134, B.X, 6, -170 }, s_rue = { 6, 8, 236, 0, 12, 100 }, s_place = { -30, 9, 62, 14, 14, -20 }, s_tout = { 150, 130, 240, 0, 0, -40 }, s_allee = { 0, 10, -60, 0, 6, -140 }, s_ciel = { 0, 8, 60, 20, 60, -200 },
-	s_dragon = { 20, 12, 60, -60, 70, -20 }, s_oni = { -186, 30, -40, -276, 46, -95 }, s_oni2 = { -196, 50, -150, -276, 60, -95 }, s_tortue = { 196, 26, -60, 278, 34, -110 }, s_tortue2 = { 205, 12, -205, 278, 38, -115 }, s_coup = { -200, 22, -20, -262, 44, -110 }, s_vol = { -30, 90, -60, -80, 85, -110 }, s_ouest = { 37, 9, -146, -100, 30, -100 }, s_est = { -37, 9, -93, 100, 24, -95 }, s_plaza = { 10, 7, 44, -10, 26, -100 },
-	s_prom = { -16, 6, 46, -2, 4, 28 }, s_prom2 = { 2, 6, 84, 2, 3, 110 }, s_prom3 = { 30, 6, -48, 2, 3, -26 },
-	s_loin = { -60, 30, -20, -40, 40, -330 },
+	s_haut = { B.X + 70, 100, -40, B.X, 0, -165 }, s_entree = { B.X, 9, -82, B.X, 9, -150 }, s_dedans = { B.X + 1, 9, -196, B.X - 16, 6, -150 }, s_droite = { B.X - 6, 9, -124, B.X + 28, 6, -165 },
+	s_torii = { B.X + 8, 14, -190, B.X, 12, -260 }, s_rue = { 6, 8, 236, 0, 12, 100 }, s_place = { -30, 9, 62, 14, 14, -20 }, s_tout = { 250, 230, 300, 0, 0, -90 }, s_allee = { 0, 10, -60, 0, 10, -200 },
+	s_lancer = { B.X, 9, -238, B.X, 9, -330 }, s_zone = { B.X + 60, 70, -262, B.X - 6, 0, -390 }, s_zone2 = { B.X - 12, 7, -330, B.X + 40, 12, -400 }, s_zone3 = { B.X + 8, 10, -450, B.X, 16, -530 }, s_canal = { B.X + 36, 6, -300, B.X + 42, 5, -380 },
+	s_dragon = { 20, 12, 60, -60, 90, -40 }, s_oni = { -330, 30, -100, -500, 70, -150 }, s_tortue = { 330, 26, -100, 480, 40, -170 }, s_pre = { 120, 10, -60, 220, 10, 60 }, s_pre2 = { -100, 40, 60, -260, 4, 120 },
+	s_prom = { -16, 6, 46, -2, 4, 28 }, s_loin = { -60, 40, -40, -60, 40, -430 },
 }
 local function maillages()
 	local m = {}

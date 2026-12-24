@@ -8,6 +8,7 @@ local Partage = ReplicatedStorage:WaitForChild("Partage")
 local Config = require(Partage.Config)
 local Plan = require(Partage.Plan)
 local Bestiaire = require(script.Parent.Bestiaire)
+local Fluidite = require(script.Parent.Fluidite)
 local Maillages = require(script.Parent.Maillages)
 
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
@@ -893,7 +894,7 @@ RunService.Heartbeat:Connect(function()
 	local t = os.clock()
 	local camera = workspace.CurrentCamera.CFrame.Position
 	for _, c in chutes do
-		if (c.origine.Position - camera).Magnitude > 520 then
+		if (c.origine.Position - camera).Magnitude > 640 then
 			continue
 		end
 		for i, f in c.phase do
@@ -950,11 +951,12 @@ local function encre(parent: Instance)
 end
 
 -- Rue pavée : carrés de pierres raccordés et bordures. r : { x1, z1, x2, z2 } dans le repère base ; passages : rues qui coupent les bordures.
-function Ville.paver(parent: Instance, base: CFrame, r: { number }, passages: { { number } })
+function Ville.paver(parent: Instance, base: CFrame, r: { number }, passages: { { number } }, carreau: number?)
+	local T = carreau or 12
 	local q = { parent = parent, origine = base, pieces = {}, e = 1 }
 	local l, p = r[3] - r[1], r[4] - r[2]
 	local long = l > p -- la rue va le long de x
-	local travers = math.max(1, math.round(math.min(l, p) / 12))
+	local travers = math.max(1, math.round(math.min(l, p) / T))
 	local pas = math.min(l, p) / travers
 	local nx, nz = if long then math.round(l / pas) else travers, if long then travers else math.round(p / pas)
 	for i = 0, nx - 1 do
@@ -989,12 +991,12 @@ function Ville.paver(parent: Instance, base: CFrame, r: { number }, passages: { 
 			end
 		end
 		for _, t in bouts do
-			local n = math.max(1, math.round((t[2] - t[1]) / 12))
+			local n = math.max(1, math.round((t[2] - t[1]) / T))
 			local e = (t[2] - t[1]) / n
 			for i = 0, n - 1 do
 				local c = t[1] + (i + 0.5) * e
 				local cf = if long then CF(c, 0, fixe) else CF(fixe, 0, c) * A(0, PI / 2, 0)
-				if not sculpter(q, "Bordure", cf, V(e / 12, 1, 1), i) then
+				if not sculpter(q, "Bordure", cf, V(e / 12, T / 12, T / 12), i) then
 					poser(q, V(e, 0.6, 0.9), cf, PIERRE, M.Slate)
 				end
 			end
@@ -1012,16 +1014,16 @@ local function sols(parent: Instance)
 		terre.Transparency = 1
 	end
 	local q = { parent = parent, origine = CFrame.identity, pieces = {}, e = 1 }
-	for _, z in { -1350, 0, 1000 } do
-		poser(q, V(2000, 2, if z == 0 then 1000 else if z < 0 then 1700 else 1000), CF(0, -0.75, z), HERBE, M.Grass)
+	for _, z in { -1700, 0, 1000 } do
+		poser(q, V(2000, 2, if z == 0 then 1000 else if z < 0 then 2400 else 1000), CF(0, -0.75, z), HERBE, M.Grass)
 	end
 	local function rue(x: number, z: number, l: number, p: number, couleur: Color3?, mat: Enum.Material?, y: number?)
 		poser(q, V(l, 0.5, p), CF(x, (y or 0.5) - 0.25, z), couleur or TERRE, mat or M.Ground)
 	end
 	rue(0, 146, 46, 220)
-	rue(0, -100, 20, 120)
-	rue(0, -159, 344, 38, nil, nil, 0.48)
-	rue(0, -92.5, 344, 15, nil, nil, 0.47)
+	rue(0, -160, 26, 230)
+	rue(0, -231, 700, 62, nil, nil, 0.48)
+	rue(0, -103, 700, 26, nil, nil, 0.47)
 	rue(0, 4, 160, 26, nil, nil, 0.49)
 	poser(q, V(112, 0.5, 112), CF(0, 0.25, 0), TERRE, M.Ground, "tube")
 	-- place ronde à trois marches
@@ -1033,65 +1035,161 @@ local function sols(parent: Instance)
 	-- rues pavées : { x1, z1, x2, z2 }
 	local rues = {
 		{ -11, 46, 11, 250 }, -- grand-rue du marché
-		{ -7, -87.5, 7, -45 }, { -6, -140, 6, -97.5 }, -- place, puis toriis
-		{ -173, -97.5, 173, -87.5 }, -- devant les portails des abris
+		{ -7, -92, 7, -45 }, { -7, -201, 7, -114 }, -- place, puis toriis
+		{ -345, -114, 345, -92 }, -- devant les portails des abris
 		{ -62, -1, -44, 13 }, { 44, -3, 63, 11 }, -- boutique, salle VIP
 	}
-	local TX, T = Config.TORIIS, 12.7 -- entre les tatamis des toriis
+	local TX, T = Config.TORIIS, 12.7 * Config.ECHELLE_BASE -- entre les tatamis des toriis
 	for i = 0, #TX do
-		table.insert(rues, { if i == 0 then -173 else TX[i] + T, -166, if i == #TX then 173 else TX[i + 1] - T, -140.6 })
+		table.insert(rues, { if i == 0 then -345 else TX[i] + T, -219, if i == #TX then 345 else TX[i + 1] - T, -201 })
 	end
 	local passages = table.clone(rues)
 	for _, x in Config.TORIIS do -- les allées des abris coupent les bordures
-		table.insert(passages, { x - 5, -141, x + 5, -97 })
-		table.insert(passages, { x - 13, -167, x + 13, -140 })
+		table.insert(passages, { x - 9, -202, x + 9, -113 })
+		table.insert(passages, { x - 26, -220, x + 26, -200 })
 	end
 	for _, r in rues do
-		Ville.paver(parent, CF(0, 0.5, 0), r, passages)
+		Ville.paver(parent, CF(0, 0.5, 0), r, passages, if r[2] < -90 then 16 else 12)
 	end
 end
 
--- La grand-rue entre le torii du joueur et le premier biome.
-local function grandRue(base: CFrame, parent: Instance)
+-- La zone de lancer : une avenue de cérémonie entre le torii du joueur et le premier biome.
+-- Du milieu vers les bords : dalles, pelouse fleurie et cerisiers, canal, maisons, puis pagodes et bois.
+local FLEURS = { rgb(255, 120, 160), rgb(255, 200, 70), rgb(214, 110, 240), rgb(255, 140, 60), rgb(120, 170, 255) }
+local LARGE = 15 -- demi-largeur des dalles
+local function zoneDeLancer(base: CFrame, parent: Instance)
 	local L, y = Config.DEPART_COULOIR, -0.4
+	local a = hasard(77)
 	local q = { parent = parent, origine = base, pieces = {}, e = 1 }
-	poser(q, V(40, 1, L), CF(0, y - 0.4, -L / 2 - 2), TERRE, M.Ground)
-	Ville.paver(parent, base * CF(0, y + 0.1, 0), { -8, -L - 2, 8, -3 }, {})
-	local n = math.floor((L - 24) / 38)
-	for i = 0, n - 1 do
-		for _, s in { -1, 1 } do
-			local z = -28 - i * 38
-			local grande = (i + (if s > 0 then 1 else 0)) % 2 == 0
-			objet(if grande then "MaisonB" else "MaisonA", base * CF(s * 32, y, z) * A(0, -s * PI / 2, 0), 1, parent)
-			objet("LanternePapier", base * CF(s * 17.4, y, z + 17) * A(0, if s > 0 then PI else 0, 0), 1, parent)
-			objet(if (i + s) % 3 == 0 then "Tonneau" else "Banniere", base * CF(s * 18.2, y, z - 14), 1, parent)
-			objet(if i % 2 == 0 then "SakuraA" else "SakuraB", base * CF(s * 48, y, z - 19), 1.2, parent)
-			if i < n - 1 then
-				objet(({ "EtalA", "EtalB", "EtalC" })[(i + (if s > 0 then 1 else 0)) % 3 + 1], base * CF(s * 18.5, y, z - 19) * A(0, -s * PI / 2, 0), 0.8, parent)
+	local function pose(nom: string, x: number, z: number, cap: number, e: number, ombre: boolean?)
+		local m = objet(nom, base * CF(x, y, z) * A(0, cap, 0), e, parent)
+		if m and ombre == false then
+			for _, o in m:GetDescendants() do
+				if o:IsA("BasePart") then
+					o.CastShadow = false
+				end
 			end
+			Fluidite.detail(m)
 		end
 	end
-	for i = 0, math.floor(L / 24) - 1 do
-		objet("Guirlande", base * CF(0, 21 + i % 2 * 1.5, -16 - i * 24), 1, parent)
-	end
-	objet("ToriiGeant", base * CF(0, y, -L + 9), 1, parent)
+	poser(q, V(LARGE * 2 + 5, 1, L), CF(0, y - 0.4, -L / 2 - 2), TERRE, M.Ground)
+	Ville.paver(parent, base * CF(0, y + 0.1, 0), { -LARGE, -L - 2, LARGE, -14 }, {}, 15)
+	-- esplanade de départ : estrade de pierre, liseré rouge, lions et braseros
+	poser(q, V(62, 0.5, 26), CF(0, y - 0.05, -15), PIERRE2, M.Slate)
+	poser(q, V(60, 0.16, 24), CF(0, y + 0.26, -15), PIERRE, M.Cobblestone)
+	poser(q, V(60, 0.1, 1.1), CF(0, y + 0.36, -26), LAQUE, M.Wood)
+	poser(q, V(LARGE * 2, 0.1, 0.5), CF(0, y + 0.36, -24.4), rgb(246, 190, 70), M.Wood)
 	for _, s in { -1, 1 } do
-		objet("Pagode", base * CF(s * 78, y, -L + 46) * A(0, 0.4 * s, 0), 0.9, parent)
+		pose(if s < 0 then "LionA" else "LionB", s * 24, -20, 0, 2.2)
+		pose("Brasero", s * 17.5, -23, 0, 1.7)
+		pose("Banniere", s * 30, -8, 0, 1.9)
+		pose("Bonsai", s * 28, -31, s, 1.5)
 	end
+	for _, s in { -1, 1 } do
+		-- canal : berges de pierre, eau, roseaux, nénuphars
+		local canal, l = s * 41, 11
+		poser(q, V(l, 0.5, L - 34), CF(canal, y - 0.12, -L / 2 - 14), rgb(58, 158, 192), M.Glass).Transparency = 0.06
+		for _, t in { -1, 1 } do
+			poser(q, V(1.7, 1, L - 34), CF(canal + t * (l / 2 + 0.6), y + 0.15, -L / 2 - 14), PIERRE:Lerp(PIERRE2, 0.4), M.Slate)
+		end
+		for i = 0, 13 do
+			local z = -40 - i * (L - 52) / 14 - a() * 8
+			pose("Roseaux", canal + (if i % 2 == 0 then 4.6 else -4.6), z, a() * 6, 0.8 + a() * 0.4, false)
+			if i % 2 == 0 then
+				for k = 0, 2 do
+					local f = CF(canal + (a() - 0.5) * 7, y + 0.18, z - 6 - k * 3)
+					poser(q, V(2.2 + a(), 0.12, 2.2 + a()), f, rgb(84, 160, 84), nil, "tube").CastShadow = false
+					if k == 1 then
+						poser(q, V(0.9, 0.6, 0.9), f + V(0.3, 0.3, 0), FLEURS[1], nil, "rond").CastShadow = false
+					end
+				end
+			end
+		end
+		-- pelouse : cerisiers et érables, lanternes, haies, massifs de fleurs
+		local n = math.floor((L - 50) / 30)
+		for i = 0, n - 1 do
+			local z = -48 - i * 30
+			pose(({ "SakuraA", "Erable", "SakuraC" })[(i + (if s > 0 then 1 else 0)) % 3 + 1], s * 28, z, a() * 6, ({ 0.95, 1.1, 1.35 })[(i + (if s > 0 then 1 else 0)) % 3 + 1])
+			pose("LanternePierre", s * 19, z - 15, 0, 1.5)
+			if i % 2 == 0 then
+				pose("Banniere", s * 18.4, z, 0, 1.6)
+			end
+			for k = 0, 2 do
+				pose("Buisson", s * (32.5 - k % 2 * 1.4), z - 9 - k * 5, a() * 6, 1.1 + a() * 0.4, false)
+			end
+			pose("HerbeTouffe", s * (22 + a() * 5), z - 6, a() * 6, 1.1, false)
+			pose("HerbeTouffe", s * (22 + a() * 9), z - 21, a() * 6, 1.3, false)
+			pose("RocherC", s * (24 + a() * 4), z - 12, a() * 6, 1.4, false)
+			for k = 0, 9 do -- fleurs le long des dalles
+				local h = 0.7 + a() * 0.7
+				local f = CF(s * (17.6 + a() * 3), y, z + 11 - k * 2.6 + a())
+				poser(q, V(0.16, h, 0.16), f * CF(0, h / 2, 0), HERBE2, M.Grass).CastShadow = false
+				local tete, c = f * CF(0, h, 0) * A(0, a() * 3, 0), FLEURS[(i + k // 4) % #FLEURS + 1]
+				poser(q, V(0.5, 0.3, 0.5), tete, c:Lerp(NOIR, 0.2), nil).CastShadow = false -- tulipe
+				poser(q, V(0.78, 0.5, 0.78), tete * CF(0, 0.38, 0), c, nil).CastShadow = false
+			end
+		end
+		for i = 0, 2 do -- petits ponts rouges sur le canal
+			pose("Pont", s * 41, -78 - i * 74, 0, 0.78)
+		end
+		-- maisons derrière le canal, avec leurs lampions et leurs étals
+		local m = math.floor((L - 60) / 40)
+		for i = 0, m - 1 do
+			local z = -58 - i * 40
+			pose(if (i + (if s > 0 then 1 else 0)) % 2 == 0 then "MaisonB" else "MaisonA", s * 68, z, -s * PI / 2, 1.4)
+			pose("LanternePapier", s * 50.5, z + 19, if s > 0 then PI else 0, 1.4)
+			if i % 2 == 0 then
+				pose(({ "EtalA", "EtalB", "EtalC" })[i // 2 % 3 + 1], s * 51.5, z - 20, -s * PI / 2, 1)
+			else
+				pose("Bambous", s * 53, z - 20, PI / 2, 1.1)
+			end
+			pose(({ "SakuraA", "Pin", "Erable", "SakuraB" })[i % 4 + 1], s * (90 + a() * 8), z - 19, a() * 6, 1.7 + a() * 0.5)
+			pose("Pin", s * (104 + a() * 12), z + a() * 12, a() * 6, 2 + a() * 0.7)
+		end
+		pose("Pagode", s * 104, -L + 62, 0.4 * s, 1.5)
+		pose("Pagode", s * 118, -L * 0.36, -0.3 * s, 1.15)
+		-- le bout de l'avenue : la nature reprend la place
+		for i = 0, 5 do
+			pose(({ "RocherA", "RocherB", "Buisson" })[i % 3 + 1], s * (20 + i * 6.5), -L + 9 + a() * 8, a() * 6, 1.4 + a() * 0.7)
+			pose("SakuraA", s * (26 + i * 13), -L + 22 + a() * 6, a() * 6, if i == 0 then 1.1 else 1.5 + a() * 0.4)
+		end
+	end
+	for i = 0, math.floor((L - 40) / 34) - 1 do -- guirlandes tendues d'un arbre à l'autre
+		objet("Guirlande", base * CF(0, 27 + i % 2 * 3, -46 - i * 34), 1.6, parent)
+	end
+	-- distances peintes sur les dalles : la première borne du voyage
+	for i = 1, math.floor(L / 50) do
+		local z = -i * 50
+		poser(q, V(LARGE * 2, 0.08, 0.8), CF(0, y + 0.42, z), rgb(246, 190, 70), nil).CastShadow = false
+		for _, s in { -1, 1 } do
+			local borne = poser(q, V(2.4, 5, 2.4), CF(s * (LARGE + 1.4), y + 2.5, z), LAQUE, M.Wood)
+			poser(q, V(3, 0.6, 3), CF(s * (LARGE + 1.4), y + 5.2, z), rgb(246, 190, 70), M.Wood)
+			local g = Instance.new("SurfaceGui")
+			g.Face, g.SizingMode, g.PixelsPerStud, g.LightInfluence, g.MaxDistance = Enum.NormalId.Back, Enum.SurfaceGuiSizingMode.PixelsPerStud, 30, 0.3, 200
+			local t = Instance.new("TextLabel")
+			t.BackgroundTransparency, t.Size, t.Font, t.TextScaled = 1, UDim2.fromScale(1, 1), Enum.Font.GothamBlack, true
+			t.Text, t.TextColor3 = `{i * 50}\nM`, rgb(255, 214, 90)
+			t.Parent = g
+			g.Parent = borne
+		end
+	end
+	objet("ToriiGeant", base * CF(0, y, -L + 14), 2, parent)
 end
 
 -- Relief autour de tout : pitons, montagnes enneigées, cascades, forêt, rivière.
 local function relief(base: CFrame, parent: Instance)
 	local bx = base.X
 	local a = hasard(41)
+	local debut = base.Z - Config.DEPART_COULOIR -- premier biome
+	local BORD = Config.LARGEUR_COULOIR / 2
 	local function geants(x: number, z: number, marge: number): boolean -- la place de l'oni et de la tortue (client/Geants)
-		return math.abs(x) > 214 - marge and math.abs(x) < 350 + marge and z > -235 - marge and z < 5 + marge
+		return math.abs(x) > 408 - marge and math.abs(x) < 610 + marge and z > -350 - marge and z < 10 + marge
 	end
-	local function libre(x: number, z: number, marge: number): boolean -- ni dans le village, ni dans le couloir
-		return not geants(x, z, marge) and not (math.abs(x) < 184 + marge and z > -206 - marge and z < 262 + marge) and not (z < -160 and math.abs(x - bx) < 62 + marge)
+	local function libre(x: number, z: number, marge: number): boolean -- ni dans le village, ni dans la zone de lancer, ni dans le couloir
+		return not geants(x, z, marge) and not (math.abs(x) < 362 + marge and z > -306 - marge and z < 266 + marge) and not (z < -250 and math.abs(x - bx) < 128 + marge)
 	end
-	-- cascades : deux de part et d'autre de la rue, les autres face au village
-	for i, c in { { bx - 112, -350, 0.3, 2 }, { bx + 112, -350, -0.3, 2 }, { -262, 80, PI / 2, 1.4 }, { 262, 110, -PI / 2, 1.4 }, { -70, 330, PI, 1.3 }, { bx - 104, -760, PI / 2, 1.3 }, { bx + 104, -1090, -PI / 2, 1.3 } } do
+	-- cascades : deux de part et d'autre de la zone de lancer, les autres face au village
+	for _, c in { { bx - 186, debut + 40, 0.34, 2.7 }, { bx + 186, debut + 40, -0.34, 2.7 }, { -452, 110, PI / 2, 2 }, { 452, 150, -PI / 2, 2 }, { -120, 372, PI, 1.7 }, { 150, 380, PI, 1.4 }, { bx - 168, debut - 560, PI / 2, 1.8 }, { bx + 168, debut - 1050, -PI / 2, 1.8 } } do
 		local m = Instance.new("Model")
 		m.Name = "Cascade"
 		cascade({ parent = m, origine = CF(c[1], 0.4, c[2]) * A(0, c[3], 0), pieces = {}, e = c[4] }, a, 34, 62)
@@ -1102,13 +1200,13 @@ local function relief(base: CFrame, parent: Instance)
 	local q = { parent = parent, origine = CFrame.identity, pieces = {}, e = 1 }
 	for _, s in { -1, 1 } do
 		for i = 0, 9 do
-			local z = -150 + i * 44
-			local x = s * (206 + math.sin(i * 1.3) * 7)
-			poser(q, V(20, 0.8, 47), CF(x, 0.3, z) * A(0, s * math.cos(i * 1.3) * 0.16, 0), rgb(74, 176, 204), M.Glass).Transparency = 0.08
+			local z = -280 + i * 62
+			local x = s * (386 + math.sin(i * 1.3) * 8)
+			poser(q, V(27, 0.8, 66), CF(x, 0.3, z) * A(0, s * math.cos(i * 1.3) * 0.16, 0), rgb(74, 176, 204), M.Glass).Transparency = 0.08
 			for _, t in { -1, 1 } do
-				local bord = CF(x + t * 11.5, 0, z + (a() - 0.5) * 30) * A(0, a() * 6, 0)
-				if not sculpter(q, "RocherC", bord, V(1.8, 1.5, 2), i) then
-					poser(q, V(5, 2.4, 5), bord + V(0, 0.5, 0), PIERRE2, M.Slate, "rond")
+				local bord = CF(x + t * 15, 0, z + (a() - 0.5) * 44) * A(0, a() * 6, 0)
+				if not sculpter(q, "RocherC", bord, V(2.6, 2.2, 2.9), i) then
+					poser(q, V(7, 3.4, 7), bord + V(0, 0.5, 0), PIERRE2, M.Slate, "rond")
 				end
 			end
 		end
@@ -1117,63 +1215,84 @@ local function relief(base: CFrame, parent: Instance)
 	local places = {}
 	for i = 0, 6 do
 		for _, s in { -1, 1 } do
-			table.insert(places, { s * (300 + i % 2 * 34), -170 + i * 78, 1.1 + a() * 0.5 })
+			table.insert(places, { s * (520 + i % 2 * 50), -270 + i * 112, 1.6 + a() * 0.7 })
 		end
 	end
 	for i = -4, 4 do
-		table.insert(places, { i * 74, 330 + math.abs(i) % 2 * 30, 1 + a() * 0.5 })
-		table.insert(places, { bx + (if i < 0 then -1 else 1) * (190 + math.abs(i) * 62), -330 - math.abs(i) % 2 * 60, 1.1 + a() * 0.5 })
+		table.insert(places, { i * 126, 480 + math.abs(i) % 2 * 44, 1.4 + a() * 0.7 })
+		table.insert(places, { bx + (if i < 0 then -1 else 1) * (290 + math.abs(i) * 92), debut - 20 - math.abs(i) % 2 * 90, 1.6 + a() * 0.7 })
 	end
-	for i = 0, 12 do
+	for i = 0, 14 do
 		for _, s in { -1, 1 } do
-			table.insert(places, { bx + s * (118 + i % 2 * 26), -440 - i * 88, 0.9 + a() * 0.6 })
+			table.insert(places, { bx + s * (212 + i % 2 * 36), debut - 150 - i * 122, 1.3 + a() * 0.8 })
 		end
 	end
 	for i, p in places do
-		if geants(p[1], p[2], 10) then
-			p[1] += math.sign(p[1]) * 95 -- la montagne recule derrière le géant
+		if geants(p[1], p[2], 14) then
+			p[1] += math.sign(p[1]) * 170 -- la montagne recule derrière le géant
 		end
-		if libre(p[1], p[2], 26) then
+		if libre(p[1], p[2], 36) then
 			objet(if i % 4 == 0 then "MontagneB" else "MontagneA", CF(p[1], 0, p[2]) * A(0, a() * 6, 0), p[3], parent)
 		end
 	end
-	-- forêt
+	-- forêt autour du village
 	local nb = 0
 	local genres = { "Pin", "SakuraA", "Erable", "Pin", "SakuraC", "SakuraB", "Erable" }
-	for _ = 1, 400 do
-		if nb >= 130 then
+	for _ = 1, 900 do
+		if nb >= 150 then
 			break
 		end
-		local x, z = bx + (a() - 0.5) * 560, 300 - a() * 700
-		local pres = math.abs(x) < 292 and z < 300
-		if pres and libre(x, z, 6) and math.abs(math.abs(x) - 206) > 22 then
+		local x, z = (a() - 0.5) * 1000, 420 - a() * 1060
+		if libre(x, z, 8) and math.abs(math.abs(x) - 386) > 26 and math.abs(x - bx) > 150 then
 			nb += 1
-			objet(genres[nb % #genres + 1], CF(x, 0.2, z) * A(0, a() * 6, 0), 1 + a() * 0.7, parent)
+			objet(genres[nb % #genres + 1], CF(x, 0.2, z) * A(0, a() * 6, 0), 1.6 + a() * 1.1, parent)
 		end
 	end
 	-- bosquets dans les prés du village, loin des bâtiments ; leurs troncs arrêtent le joueur
-	for _ = 1, 260 do
-		if nb >= 165 then
+	local nb2 = 0
+	local occupes = {}
+	for _, o in Plan.objets do
+		if o[1] ~= "SolTerre" and o[1] ~= "Ciel" and o[3] < 20 then
+			table.insert(occupes, V(o[2], 0, o[4]))
+		end
+	end
+	for _ = 1, 900 do
+		if nb2 >= 130 then
 			break
 		end
-		local x, z = (a() - 0.5) * 340, -90 + a() * 330
-		local gene = math.abs(x) < 46 or math.abs(z - 4) < 24 or z < -78
-		for _, o in Plan.objets do
-			gene = gene or (o[1] ~= "SolTerre" and math.abs(o[2] - x) < 26 and math.abs(o[4] - z) < 26)
+		local p = V((a() - 0.5) * 684, 0, -76 + a() * 320)
+		local gene = math.abs(p.X) < 40 or (math.abs(p.X) < 90 and math.abs(p.Z - 4) < 24)
+		for _, o in occupes do
+			if gene then
+				break
+			end
+			gene = (o - p).Magnitude < 24
 		end
 		if not gene then
-			nb += 1
-			local m = objet(genres[nb % #genres + 1], CF(x, 0.3, z) * A(0, a() * 6, 0), 0.9 + a() * 0.5, parent)
+			nb2 += 1
+			table.insert(occupes, p + V(0, 0, 9)) -- le suivant ne pousse pas dedans
+			local m = objet(genres[nb2 % #genres + 1], CF(p.X, 0.3, p.Z) * A(0, a() * 6, 0), 1.15 + a() * 0.75, parent)
 			local tronc = m and m:FindFirstChildWhichIsA("BasePart")
 			if tronc then
 				tronc.CanCollide = true
 			end
-			objet(if nb % 2 == 0 then "Buisson" else "RocherC", CF(x + 5, 0.3, z + 4), 1.2, parent)
+			for k = 1, 3 do
+				local t = k * 2.1 + a()
+				local petit = objet(({ "Buisson", "HerbeTouffe", "RocherC", "Buisson", "Roseaux" })[(nb2 + k) % 5 + 1], CF(p.X + math.cos(t) * (6 + a() * 5), 0.3, p.Z + math.sin(t) * (6 + a() * 5)) * A(0, t, 0), 1.2 + a() * 0.7, parent)
+				if petit then
+					Fluidite.detail(petit)
+				end
+				for _, o in if petit then petit:GetChildren() else {} do
+					if o:IsA("BasePart") then
+						o.CastShadow = false
+					end
+				end
+			end
 		end
 	end
-	for i = 0, 35 do -- lisière en haut des falaises du couloir
+	for i = 0, 51 do -- lisière en haut des falaises du couloir
 		local s = if i % 2 == 0 then 1 else -1
-		objet(genres[i % #genres + 1], CF(bx + s * (70 + a() * 26), 0.2, -290 - i * 32) * A(0, a() * 6, 0), 1.5 + a(), parent)
+		objet(genres[i % #genres + 1], CF(bx + s * (BORD + 38 + a() * 34), 0.2, debut - 30 - i * 34) * A(0, a() * 6, 0), 2.4 + a() * 1.4, parent)
 	end
 end
 
@@ -1181,9 +1300,9 @@ end
 function Ville.construire(base: CFrame, surCiel: (Model) -> ())
 	dossier.Parent = workspace
 	local rue = Instance.new("Model")
-	rue.Name = "GrandRue"
+	rue.Name = "ZoneDeLancer"
 	rue.Parent = dossier
-	grandRue(base, rue)
+	zoneDeLancer(base, rue)
 	encre(rue)
 	sols(dossier)
 	surCiel(ciel(dossier))
@@ -1195,7 +1314,7 @@ function Ville.construire(base: CFrame, surCiel: (Model) -> ())
 		local l = base:PointToObjectSpace(cf.Position)
 		if o[1] == "Soleil" then
 			objet("Soleil", base * CF(-60, 0, -Config.DEPART_COULOIR - Config.LONGUEUR_BIOME * 10 - 60), 1)
-		elseif not (l.Z < -6 and math.abs(l.X) < 110) or o[1] == "Torii" or o[1] == "Socle" or o[1]:find("^Nuage") then
+		elseif not (l.Z < -6 and math.abs(l.X) < 150) or o[1] == "Torii" or o[1] == "Socle" or o[1]:find("^Nuage") then
 			if o[1]:find("^Petales") and o[3] < 1 then
 				cf += V(0, 0.14, 0) -- au-dessus des pavés
 			end

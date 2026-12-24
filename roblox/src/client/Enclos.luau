@@ -21,12 +21,18 @@ local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local rgb = Color3.fromRGB
 local moi = Players.LocalPlayer
 
+-- Les mesures de l'abri sont écrites pour une base simple ; E les agrandit toutes ensemble.
+local E = Config.ECHELLE_BASE
 local AVANT, ARRIERE, DEMI = 30, 72, 27 -- limites de l'abri : côté torii, côté village, demi-largeur
 local ETABLE = 19.3 -- milieu des étables
 local TERRE = CF(0, -0.4, 0) -- hors du tatami, le sol est plus bas que le pied du torii
 local BOIS, BOIS2, LAQUE = rgb(150, 92, 60), rgb(112, 66, 46), rgb(190, 48, 44)
 
-local Enclos = { MANNEQUIN = CF(-10, 0, 10) }
+local Enclos = { MANNEQUIN = CF(-19, 0, 20) }
+
+local function grand(cf: CFrame): CFrame -- mesure simple -> vraie place
+	return CF(cf.Position * E) * cf.Rotation
+end
 
 -- corps, bandes, brille
 local MANNEQUINS = {
@@ -92,7 +98,10 @@ end
 
 ---------------------------------------------------------------- panneaux (chez soi seulement)
 local function panneau(p: Parcelle, nom: string, x: number, action: string)
-	local q = { parent = p.dossier, origine = p.base * TERRE * CF(x, 0, 8) * A(0, if x < 0 then 0.35 else -0.35, 0), pieces = {} }
+	local q = { parent = p.dossier, origine = p.base * TERRE * CF(x, 0, 14) * A(0, if x < 0 then 0.35 else -0.35, 0), pieces = {} }
+	local function piece(q, taille: Vector3, cf: CFrame, couleur: Color3, forme: string) -- panneaux agrandis avec la base
+		return Bestiaire.piece(q, taille * 1.6, CF(cf.Position * 1.6) * cf.Rotation, couleur, forme)
+	end
 	for _, s in { -2.3, 2.3 } do
 		piece(q, V(0.5, 6.2, 0.5), CF(s, 3.1, -0.3), BOIS2, "bloc")
 	end
@@ -103,7 +112,7 @@ local function panneau(p: Parcelle, nom: string, x: number, action: string)
 	for i, l in { { 14, 62, K.blanc }, { 84, 74, K.jaune }, { 172, 84, K.argent } } do
 		lignes[i] = texte({ Position = UDim2.fromOffset(16, l[1]), Size = UDim2.fromOffset(448, l[2]), Text = "", TextColor3 = l[3] }, g, 6)
 	end
-	local invite = creer("ProximityPrompt", { Name = nom, ActionText = action, ObjectText = "", MaxActivationDistance = 9, RequiresLineOfSight = false, HoldDuration = 0 }, plaque)
+	local invite = creer("ProximityPrompt", { Name = nom, ActionText = action, ObjectText = "", MaxActivationDistance = 15, RequiresLineOfSight = false, HoldDuration = 0 }, plaque)
 	return { lignes = lignes, invite = invite }
 end
 
@@ -159,13 +168,13 @@ local function majBetes(p: Parcelle)
 		end
 		if c then
 			local m = creer("Model", { Name = "Creature" }, p.dossier)
-			local cf = p.base * TERRE * place(i)
+			local cf = p.base * TERRE * grand(place(i))
 			local pieces, places = Bestiaire.construire(c, cf, m)
 			local haut = Bestiaire.mesure(places, pieces)
-			local etiquette = creer("BillboardGui", { Size = UDim2.fromScale(7, 2.4), StudsOffsetWorldSpace = V(0, haut + 1.4, 0), MaxDistance = 60, LightInfluence = 0, Adornee = pieces[1] }, m)
+			local etiquette = creer("BillboardGui", { Size = UDim2.fromScale(12, 4.1), StudsOffsetWorldSpace = V(0, haut + 2.4, 0), MaxDistance = 130, LightInfluence = 0, Adornee = pieces[1] }, m)
 			texte({ Size = UDim2.fromScale(1, 0.46), Text = Creatures.nom(c), TextColor3 = Creatures.raretes[Biomes.parId[c.id].rarete].couleur }, etiquette, 2)
 			texte({ Position = UDim2.fromScale(0, 0.48), Size = UDim2.fromScale(1, 0.52), Text = `+${Economie.format(Creatures.revenu(c))}/s`, TextColor3 = K.argent }, etiquette, 2)
-			p.betes[i] = { cle = cle, modele = m, pieces = pieces, places = places, cf = cf, cadres = {}, phase = i * 1.7, id = c.id, bulle = Interface.bulle(pieces[1], haut + 3.9, m) }
+			p.betes[i] = { cle = cle, modele = m, pieces = pieces, places = places, cf = cf, cadres = {}, phase = i * 1.7, id = c.id, bulle = Interface.bulle(pieces[1], haut + 6.6, m) }
 		end
 	end
 end
@@ -173,7 +182,7 @@ end
 ---------------------------------------------------------------- parcelle
 -- Mur invisible : le muret arrête le joueur (chez chaque client, comme le décor).
 local function bloquer(p: Parcelle, centre: Vector3, taille: Vector3)
-	local o = creer("Part", { Name = "Limite", Anchored = true, Transparency = 1, CanTouch = false, CanQuery = false, CastShadow = false, Size = taille, CFrame = p.base * TERRE * CF(centre) }, p.dossier)
+	local o = creer("Part", { Name = "Limite", Anchored = true, Transparency = 1, CanTouch = false, CanQuery = false, CastShadow = false, Size = taille * E, CFrame = p.base * TERRE * CF(centre * E) }, p.dossier)
 	return o
 end
 
@@ -182,11 +191,11 @@ local function abri(p: Parcelle)
 	local milieu = (AVANT + ARRIERE) / 2
 	local decor = creer("Model", { Name = "Abri" }, p.dossier)
 	local function pose(nom: string, cf: CFrame, e: number?)
-		return Ville.objet(nom, sol * cf, e or 1, decor)
+		return Ville.objet(nom, sol * grand(cf), (e or 1) * E, decor)
 	end
 	local q = { parent = p.dossier, origine = sol, pieces = {} }
-	piece(q, V(DEMI * 2, 0.12, ARRIERE - AVANT), CF(0, 0.02, milieu), rgb(142, 184, 98), "bloc").Material = Enum.Material.Grass
-	Ville.paver(p.dossier, sol * CF(0, 0.02, 0), { -4, AVANT, 4, ARRIERE }, {})
+	piece(q, V(DEMI * 2 * E, 0.12, (ARRIERE - AVANT) * E), CF(0, 0.02, milieu * E), rgb(142, 184, 98), "bloc").Material = Enum.Material.Grass
+	Ville.paver(p.dossier, sol * CF(0, 0.02, 0), { -4 * E, AVANT * E, 4 * E, ARRIERE * E }, {}, 16)
 	-- murets : le voisin de gauche a déjà dessiné le sien
 	local function muret(x1: number, z1: number, x2: number, z2: number)
 		local a, b = V(x1, 0, z1), V(x2, 0, z2)
@@ -204,7 +213,7 @@ local function abri(p: Parcelle)
 	end
 	local partage = false
 	for _, x in Config.TORIIS do
-		partage = partage or math.abs(p.base.X - x - DEMI * 2) < 1
+		partage = partage or math.abs(p.base.X - x - DEMI * 2 * E) < 1
 	end
 	if not partage then
 		muret(-DEMI, AVANT, -DEMI, ARRIERE)
@@ -251,8 +260,8 @@ local function proprietaire(p: Parcelle, id: number)
 	construireMannequin(p, j and j:GetAttribute("Mannequin") or 1)
 	poserMannequin(p)
 	if j == moi and not p.panneaux then
-		p.panneaux = { mannequin = panneau(p, "AmeliorerMannequin", -15.5, "Acheter"), places = panneau(p, "Places", 15.5, "Agrandir") }
-		creer("ProximityPrompt", { Name = "Mannequin", ActionText = "S'entraîner", ObjectText = "", MaxActivationDistance = 8, RequiresLineOfSight = false }, creer("Attachment", { CFrame = p.base * Enclos.MANNEQUIN * CF(0, 4, 1) }, workspace.Terrain))
+		p.panneaux = { mannequin = panneau(p, "AmeliorerMannequin", -31, "Acheter"), places = panneau(p, "Places", 31, "Agrandir") }
+		creer("ProximityPrompt", { Name = "Mannequin", ActionText = "S'entraîner", ObjectText = "", MaxActivationDistance = 11, RequiresLineOfSight = false }, creer("Attachment", { CFrame = p.base * Enclos.MANNEQUIN * CF(0, 4, 1) }, workspace.Terrain))
 		majPanneaux(p)
 	end
 end
@@ -302,13 +311,13 @@ RunService.Heartbeat:Connect(function(dt)
 			p.mannequin.choc = math.max(0, p.mannequin.choc - dt * 2.6)
 			poserMannequin(p)
 		end
-		if (p.base.Position - camera).Magnitude > 130 then
+		if (p.base.Position - camera).Magnitude > 230 then
 			continue
 		end
 		if p.proprio == moi and t > prochaine then -- chez soi, une créature prise au hasard dit sa réplique
 			prochaine = t + 5
 			local b = p.betes[math.random(1, math.max(1, #p.betes))]
-			if b and (b.cf.Position - camera).Magnitude < 60 then
+			if b and (b.cf.Position - camera).Magnitude < 110 then
 				b.bulle(Repliques[b.id])
 				task.delay(3.4, function()
 					if table.find(p.betes, b) then -- vendue entre-temps : sa bulle est partie avec elle
@@ -318,11 +327,12 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 		end
 		for _, b in p.betes do
-			local cf = b.cf * Bestiaire.danse(b.id, t + b.phase)
-			for i, l in b.places do
-				b.cadres[i] = cf * l
-			end
-			workspace:BulkMoveTo(b.pieces, b.cadres, Enum.BulkMoveMode.FireCFrameChanged)
+			-- elle se tourne vers le joueur quand il s'approche
+			local vers = b.cf:PointToObjectSpace(camera)
+			local but = if vers.Magnitude < 62 then math.clamp(math.atan2(-vers.X, -vers.Z), -1.1, 1.1) else 0
+			b.regard = (b.regard or 0) + (but - (b.regard or 0)) * math.min(1, dt * 3.5)
+			local danse, etire = Bestiaire.danse(b.id, t + b.phase)
+			Bestiaire.poser(b, b.cf * A(0, b.regard, 0) * danse, if vers.Magnitude < 120 then etire else 1) -- de loin, l'étirement ne se voit pas
 		end
 	end
 end)

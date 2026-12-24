@@ -11,6 +11,7 @@ local CF, A = CFrame.new, CFrame.Angles
 local Promeneurs = {}
 
 -- s : distance parcourue -> endroit et direction
+local TAILLE = 1.45 -- un peu plus petites qu'à l'enclos : elles croisent les joueurs
 local RAYON = 31
 local function place(s: number): CFrame
 	return A(0, s / RAYON, 0) * CF(0, 1.15, RAYON) * A(0, -math.pi / 2, 0)
@@ -39,10 +40,10 @@ function Promeneurs.demarrer()
 		local m = Instance.new("Model")
 		m.Name = q[1]
 		local ici = q[2](q[3])
-		local pieces, places = Bestiaire.construire({ id = q[1], taille = 1, teinte = 1 }, ici, m)
+		local pieces, places = Bestiaire.construire({ id = q[1], taille = 1, teinte = 1 }, ici, m, TAILLE)
 		local haut = Bestiaire.mesure(places, pieces)
 		m.Parent = dossier
-		troupe[i] = { id = q[1], chemin = q[2], s = q[3], vitesse = q[4], pieces = pieces, places = places, cadres = {}, pause = 4 + i * 2.3, dit = false, bulle = Interface.bulle(pieces[1], haut + 1.2, m) }
+		troupe[i] = { id = q[1], chemin = q[2], s = q[3], vitesse = q[4], pieces = pieces, places = places, cadres = {}, danse = 0, pause = 4 + i * 2.3, dit = false, bulle = Interface.bulle(pieces[1], haut + 1.8, m) }
 	end
 	RunService.Heartbeat:Connect(function(dt)
 		local camera = workspace.CurrentCamera.CFrame.Position
@@ -61,18 +62,16 @@ function Promeneurs.demarrer()
 				b.dit = arret
 				b.bulle(if arret then Repliques[b.id] else nil)
 			end
-			local cf
-			if arret then
-				cf = b.chemin(b.s) * A(0, math.min(1, -b.pause * 3) * 0.9, 0) * Bestiaire.danse(b.id, t + i)
-			else
-				b.s += b.vitesse * dt
-				local pas = b.s * 1.9
-				cf = b.chemin(b.s) * CF(0, math.abs(math.sin(pas)) * 0.28, 0) * A(0, 0, math.sin(pas) * 0.11) -- dandinement
+			-- le passage de la marche à la danse se fait en fondu
+			b.danse = math.clamp(b.danse + (if arret then dt else -dt) * 3.5, 0, 1)
+			local m = Bestiaire.doux(b.danse)
+			local d, ed = Bestiaire.danse(b.id, t + i, TAILLE)
+			local w, ew = Bestiaire.marche(b.s * 1.15, 0, TAILLE)
+			local cf = b.chemin(b.s) * A(0, m * 0.9, 0) * w:Lerp(d, m)
+			if not arret then
+				b.s += b.vitesse * dt * (1 - m)
 			end
-			for k, l in b.places do
-				b.cadres[k] = cf * l
-			end
-			workspace:BulkMoveTo(b.pieces, b.cadres, Enum.BulkMoveMode.FireCFrameChanged)
+			Bestiaire.poser(b, cf, ew + (ed - ew) * m)
 		end
 	end)
 end

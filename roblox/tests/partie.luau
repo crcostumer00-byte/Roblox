@@ -12,7 +12,7 @@ local carte = I("Folder"); carte.Name = "Carte"; carte:SetAttribute("Prete", tru
 local emplacements = I("Folder"); emplacements.Name = "Emplacements"; emplacements.Parent = carte
 for i = 1, Config.NB_EMPLACEMENTS do
 	local e = I("Folder"); e.Name = tostring(i); e:SetAttribute("Proprio", 0); e.Parent = emplacements
-	local r = I("Part"); r.Name = "Repere"; r.Size = V3.new(18, 1, 1); r.CFrame = CF.new(Config.TORIIS[i], 1.4, -170); r.Position = r.CFrame.Position; r.Parent = e
+	local r = I("Part"); r.Name = "Repere"; r.Size = V3.new(18, 1, 1); r.CFrame = CF.new(Config.TORIIS[i], 1.4, Config.Z_TORII); r.Position = r.CFrame.Position; r.Parent = e
 end
 F.cache["src/serveur/Carte"] = { construire = function() end, position = function() return CF.new(0, 0, 50) end }
 local corps = I("Model"); corps.Name = "Perso"
@@ -28,11 +28,35 @@ local h = I("Humanoid"); h.HipHeight = 2; h.Health = 100; h.Sit = false; h.WalkS
 corps.Parent = F.monde
 moi.Character = corps
 
+do -- articulations R15 (mêmes attaches que outils/attaques/squelette.py) : les poses bougent vraiment le corps, comme dans Roblox
+	local attaches = { { "Root", "HumanoidRootPart", "LowerTorso", V3.new(0, -1, 0), V3.new(0, -0.2, 0) }, { "Waist", "LowerTorso", "UpperTorso", V3.new(0, 0.2, 0), V3.new(0, -0.8, 0) }, { "Neck", "UpperTorso", "Head", V3.new(0, 0.8, 0), V3.new(0, -0.6, 0) } }
+	for _, q in { { "Right", 1 }, { "Left", -1 } } do
+		local c, s = q[1], q[2]
+		for _, a in { { "Shoulder", "UpperTorso", "UpperArm", V3.new(s, 0.563, 0), V3.new(-0.5 * s, 0.394, 0) }, { "Elbow", "UpperArm", "LowerArm", V3.new(0, -0.334, 0), V3.new(0, 0.259, 0) }, { "Wrist", "LowerArm", "Hand", V3.new(0, -0.526, 0), V3.new(0, 0.15, 0) },
+			{ "Hip", "LowerTorso", "UpperLeg", V3.new(0.5 * s, -0.2, 0), V3.new(0, 0.421, 0) }, { "Knee", "UpperLeg", "LowerLeg", V3.new(0, -0.401, 0), V3.new(0, 0.379, 0) }, { "Ankle", "LowerLeg", "Foot", V3.new(0, -0.596, 0), V3.new(0, 0.102, 0) } } do
+			table.insert(attaches, { c .. a[1], if a[2]:find("Torso") then a[2] else c .. a[2], c .. a[3], a[4], a[5] })
+		end
+	end
+	for _, a in attaches do local j = I("Motor6D"); j.Name = a[1]; j.Transform = CF.new(); j.Parent = corps:FindFirstChild(a[3]); a[6] = j end
+	local n, images, soudures = 0, require("@lune/process").args[1] ~= nil, {}
+	F.services.RunService.Heartbeat:Connect(function()
+		n += 1; if not images and n % 6 ~= 0 then return end -- sans images, une pose sur six suffit
+		for _, a in attaches do
+			corps:FindFirstChild(a[3]).CFrame = corps:FindFirstChild(a[2]).CFrame * CF.new(a[4]) * a[6].Transform * CF.new(a[5]):Inverse()
+			a[6].Transform = CF.new() -- Roblox les remet à zéro
+		end
+		if n % 6 == 0 then soudures = {}; for _, w in corps:GetDescendants() do if w:IsA("Weld") then table.insert(soudures, w) end end end
+		for _, w in soudures do
+			if w.Parent and w.Part0 and w.Part1 then w.Part1.CFrame = w.Part0.CFrame * w.C0 * w.C1:Inverse() end
+		end
+	end)
+end
+
 F.lancer("src/serveur/Serveur.server.luau")
 F.avancer(0.2)
 local E = moi:GetAttribute("Emplacement"); assert(E == "3", "emplacement " .. tostring(E))
-local base = CF.new(Config.TORIIS[3], 0.9, -170)
-corps:PivotTo(base * CF.new(0, 3.5, 20))
+local base = CF.new(Config.TORIIS[3], 0.9, Config.Z_TORII)
+corps:PivotTo(base * CF.new(0, 3.5, 34))
 F.lancer("src/client/Client.client.luau")
 F.avancer(4) -- la ville et les géants se posent sur une centaine d'images
 local UIS, UI, Visee, Voy = F.services.UserInputService, charger("src/client/Interface"), charger("src/client/Visee"), charger("src/client/Voyage")
@@ -96,7 +120,11 @@ local function tirer(ecart, nom)
 	UIS.InputEnded:Fire(clic, false)
 	F.avancer(0.12)
 	assert(not trouver("Lunette").Enabled)
-	if nom then F.avancer(0.12); photo(nom .. "-elan"); F.avancer(0.45); photo(nom .. "-poing"); F.avancer(0.45); photo(nom .. "-coup") end
+	if nom then
+		F.avancer(0.24); photo(nom .. "-elan"); F.avancer(0.38); photo(nom .. "-regard"); F.avancer(0.5); photo(nom .. "-poing"); F.avancer(0.5); photo(nom .. "-coup")
+		assert(F.avancer(4, function() return F.monde:FindFirstChild("Impact") ~= nil end), "pas d'impact")
+		photo(nom .. "-choc"); F.avancer(0.1); photo(nom .. "-choc2"); F.avancer(0.14); photo(nom .. "-choc3")
+	end
 	assert(F.avancer(4, function() return trouver("Bandes").Visible end), "l'onde ne part pas")
 	assert(dernier, "pas de réponse du serveur")
 	return dernier
@@ -105,8 +133,8 @@ local function finir(nom)
 	local d = dernier
 	if nom then
 		F.avancer(0.25); photo(nom .. "-face"); F.avancer(0.3); photo(nom .. "-naissance")
-		F.avancer((2.1 + 0.42 * d.biome) * 0.2); photo(nom .. "-vol")
-		F.avancer((2.1 + 0.42 * d.biome) * 0.45); photo(nom .. "-vol2")
+		F.avancer((2.3 + 0.42 * d.biome) * 0.2); photo(nom .. "-vol")
+		F.avancer((2.3 + 0.42 * d.biome) * 0.45); photo(nom .. "-vol2")
 	end
 	assert(F.avancer(9, function() return trouver("Oeuf").Visible end), "pas d'œuf")
 	if nom then F.avancer(0.6); photo(nom .. "-oeuf") end
@@ -135,16 +163,17 @@ end
 do -- corps de secours : bras et jambes vont au bout de leur geste, même si Roblox remet les articulations à zéro à chaque image
 	local C = charger("src/client/Corps")
 	local m = I("Model"); local hm = I("Humanoid"); hm.HipHeight = 2; hm.Parent = m
-	local epaule, hanche = I("Motor6D"), I("Motor6D"); epaule.Name, hanche.Name = "RightShoulder", "RightHip"; epaule.Parent, hanche.Parent = m, m
+	local racine = I("Part"); racine.Name = "HumanoidRootPart"; racine.CFrame = CF.new(); racine.Position = V3.zero; racine.Parent = m
+	local epaule, hanche = I("Motor6D"), I("Motor6D"); epaule.Name, hanche.Name = "LeftShoulder", "RightHip"; epaule.Parent, hanche.Parent = m, m
 	m.Parent = F.monde; hm.FloorMaterial = roblox.Enum.Material.Grass; hm.MoveDirection = V3.new(1, 0, 0)
 	C.remplacer(m)
-	local function maximum(j)
+	local function maximum(j, v)
 		local r = 0
-		for _ = 1, 90 do epaule.Transform, hanche.Transform = CF.new(), CF.new(); F.avancer(1 / 60); r = math.max(r, math.abs((j.Transform:ToEulerAnglesXYZ()))) end
+		for _ = 1, 90 do racine.Position += v / 30; racine.CFrame = CF.new(racine.Position); epaule.Transform, hanche.Transform = CF.new(), CF.new(); F.avancer(1 / 30); r = math.max(r, math.abs((j.Transform:ToEulerAnglesXYZ()))) end
 		return math.deg(r)
 	end
-	local a = maximum(hanche); assert(a > 36 and a < 46, "jambe " .. a)
-	hm.FloorMaterial = roblox.Enum.Material.Air; a = maximum(epaule); assert(a > 130, "bras levés " .. a)
+	local a = maximum(hanche, V3.new(1, 0, 0) * Config.VITESSE); assert(a > 48 and a < 70, "jambe " .. a)
+	hm.FloorMaterial = roblox.Enum.Material.Air; a = maximum(epaule, V3.new(0, 30, 0)); assert(a > 120, "bras levés " .. a)
 	m.Parent = nil; F.avancer(0.1)
 end
 if require("@lune/process").args[1] == "visee" then -- images de la lunette, d'un coup, des fenêtres et du corps de secours (environ 15 s) : lune run tests/partie visee ; LARGEUR=812 HAUTEUR=375 devant pour un petit écran
@@ -165,6 +194,25 @@ if require("@lune/process").args[1] == "visee" then -- images de la lunette, d'u
 	local ici = corps.HumanoidRootPart.CFrame
 	F.env.CAMERA.CFrame = CF.lookAt((ici * CF.new(3.4, 1.4, -5.4)).Position, (ici * CF.new(0, -0.3, 0)).Position); photo("corps")
 	F.env.CAMERA.CFrame = CF.lookAt((ici * CF.new(-4, 3, 8)).Position, (ici * CF.new(0, 0, 0)).Position); photo("corps_dos")
+	charger("src/client/Corps").remplacer(corps); local hm = corps:FindFirstChildOfClass("Humanoid"); hm.FloorMaterial = roblox.Enum.Material.Grass; hm.MoveDirection = V3.new(0, 0, -1)
+	local function filer(n, vy) for _ = 1, n do ici = ici * CF.new(0, vy / 30, -Config.VITESSE / 30); corps:PivotTo(ici); F.avancer(1 / 30) end; F.env.CAMERA.CFrame = CF.lookAt((ici * CF.new(9, 0, -7)).Position, ici.Position) end
+	trouver("Jeu").Visible = false
+	for i, n in { 40, 2, 2, 2 } do filer(n, 0); photo("c_course" .. i) end
+	hm.FloorMaterial = roblox.Enum.Material.Air; filer(6, 30); photo("c_saut"); filer(7, -30); photo("c_chute")
+	hm.FloorMaterial = roblox.Enum.Material.Grass; filer(2, 0); photo("c_atterrit"); hm.MoveDirection = V3.zero; ici = base * CF.new(0, 3.5, 34); corps:PivotTo(ici); trouver("Jeu").Visible = true; F.avancer(1)
+	if require("@lune/process").args[2] == "corps" then ecrirePhotos(); require("@lune/process").exit(0) end
+	if require("@lune/process").args[2] == "attaques" then -- chaque attaque filmée à trois instants : a_<nom>1 à 3
+		local P, S, Fx, T = charger("src/client/Poing"), charger("src/client/Spectacle"), charger("src/client/Effets"), charger("src/partage/Attaques")
+		trouver("Jeu").Visible = false; local sol = base * CF.new(0, 0, 3.4); corps:PivotTo(sol * CF.new(0, 3, 0)); F.avancer(0.5)
+		for _, n in T.ordre do
+			local a, r = T.attaques[n], S.rythme(n); local tc = a.touches[#a.touches] / r
+			S.jouer(corps, n, sol, nil, function() return true end); P.frapper(corps, n, function() end, function() end, r)
+			Fx.filmer(sol, 1, a.camera, function() return P.temps(corps) end)
+			local fait = 0; for i, u in { 0.3, 0.72, 0.98 } do F.avancer(tc * u - fait); fait = tc * u; photo("a_" .. n .. i) end
+			F.avancer(3)
+		end
+		ecrirePhotos(); require("@lune/process").exit(0)
+	end
 	tirer(0, "tir"); finir("tir")
 	ecrirePhotos()
 	require("@lune/process").exit(0)
@@ -360,11 +408,11 @@ do
 	end
 	-- mort pendant la visée, puis pendant le voyage
 	UIS.InputBegan:Fire(clic, false); F.avancer(0.5); moi.CharacterAdded:Fire(corps); UIS.InputEnded:Fire(clic, false); F.avancer(1)
-	assert(not trouver("Lunette").Enabled and trouver("Jeu").Visible); corps:PivotTo(base * CF.new(0, 3.5, 20)); F.avancer(3)
+	assert(not trouver("Lunette").Enabled and trouver("Jeu").Visible); corps:PivotTo(base * CF.new(0, 3.5, 34)); F.avancer(3)
 	tirer(0); moi.CharacterAdded:Fire(corps); F.avancer(1); assert(not trouver("Bandes").Visible and trouver("Jeu").Visible)
 	-- l'onde d'un autre joueur
 	local autre = F.joueur(8); autre.Character = corps; table.insert(F.services.Players.joueurs, autre)
-	corps:PivotTo(base * CF.new(0, 3.5, 20)); F.avancer(3)
+	corps:PivotTo(base * CF.new(0, 3.5, 34)); F.avancer(3)
 	local copie = table.clone(d); copie.joueur, copie.emplacement = 8, "5"
 	F.evenements.Onde:FireAllClients(copie); F.avancer(3); assert(not F.monde:FindFirstChild("Onde"))
 	-- loin de chez soi : bouton de retour, pas de tir

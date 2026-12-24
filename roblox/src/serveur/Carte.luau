@@ -98,8 +98,8 @@ local function limites(parent: Instance)
 	terre.Transparency = 0
 	terre.Color = TERRE
 	terre.Material = Enum.Material.Ground
-	invisible(parent, "Sol", CFrame.new(0, SOL - 2, 25), Vector3.new(420, 4, 540))
-	for _, m in { { 178, 25, 2, 470 }, { -178, 25, 2, 470 }, { 0, -208, 360, 2 }, { 0, 256, 360, 2 } } do
+	invisible(parent, "Sol", CFrame.new(0, SOL - 2, -40), Vector3.new(800, 4, 760))
+	for _, m in { { 352, -22, 2, 560 }, { -352, -22, 2, 560 }, { 0, -302, 706, 2 }, { 0, 256, 706, 2 } } do
 		invisible(parent, "Limite", CFrame.new(m[1], 40, m[2]), Vector3.new(m[3], 80, m[4])).CanQuery = false
 	end
 end

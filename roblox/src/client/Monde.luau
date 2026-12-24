@@ -49,7 +49,7 @@ function Monde.biome(n: number, entree: CFrame): Folder
 
 	-- sol en damier
 	local pas = LARG / 4
-	local rangees = 8
+	local rangees = 7
 	local long = L / rangees
 	for i = 0, 3 do
 		for k = 0, rangees - 1 do
@@ -61,24 +61,24 @@ function Monde.biome(n: number, entree: CFrame): Folder
 		local z = 0
 		local i = 0
 		while z < L - 1 do
-			local l = math.min(L - z, 20 + a() * 12)
-			if L - z - l < 10 then
+			local l = math.min(L - z, 34 + a() * 18)
+			if L - z - l < 18 then
 				l = L - z
 			end
-			local h = 20 + a() * 12
-			local x = s * (BORD + 7 + a() * 2.5)
-			local grotte = i % 3 == 1 and l > 16
+			local h = 34 + a() * 22
+			local x = s * (BORD + 12 + a() * 4)
+			local grotte = i % 3 == 1
 			local modele = if grotte then "falaise-grotte" else `falaise-{1 + (i + n) % 3}`
-			if not Maillages.poser(p, modele, CF(x, -1, -(z + l / 2)) * A(0, if s == 1 then 0 else math.pi, 0), V(1, (h + 1) / 27, (l + 0.6) / 24), { roche = { b.roche:Lerp(NOIR, a() * 0.1), b.matieres[2] }, mousse = { b.mousse, b.matieres[3] } }) then
-				piece(p, V(17, h, l), CF(x, h / 2 - 1, -(z + l / 2)), b.roche:Lerp(NOIR, a() * 0.14), "bloc").Material = b.matieres[2]
-				piece(p, V(17.8, h * 0.34, l * 0.7), CF(x - s * 1.6, h * 0.17 - 1, -(z + l * 0.42)), b.roche:Lerp(BLANC, 0.1), "bloc").Material = b.matieres[2] -- pied de falaise
-				piece(p, V(18.4, 2.6, l + 0.8), CF(x, h - 0.4, -(z + l / 2)), b.mousse, "bloc").Material = b.matieres[3]
+			if not Maillages.poser(p, modele, CF(x, -1, -(z + l / 2)) * A(0, if s == 1 then 0 else math.pi, 0), V(1.7, (h + 1) / 27, (l + 0.6) / 24), { roche = { b.roche:Lerp(NOIR, a() * 0.1), b.matieres[2] }, mousse = { b.mousse, b.matieres[3] } }) then
+				piece(p, V(29, h, l), CF(x, h / 2 - 1, -(z + l / 2)), b.roche:Lerp(NOIR, a() * 0.14), "bloc").Material = b.matieres[2]
+				piece(p, V(30.4, h * 0.34, l * 0.7), CF(x - s * 1.6, h * 0.17 - 1, -(z + l * 0.42)), b.roche:Lerp(BLANC, 0.1), "bloc").Material = b.matieres[2] -- pied de falaise
+				piece(p, V(31.2, 3.4, l + 0.8), CF(x, h - 0.4, -(z + l / 2)), b.mousse, "bloc").Material = b.matieres[3]
 				for k = 0, 2 do -- mousse qui coule sur la paroi
-					piece(p, V(2.2, 3 + a() * 5, l * 0.24), CF(x - s * 8.5, h - 2.4, -(z + l * (0.2 + k * 0.3))), b.mousse).Material = b.matieres[3]
+					piece(p, V(2.2, 3 + a() * 5, l * 0.24), CF(x - s * 14.5, h - 2.4, -(z + l * (0.2 + k * 0.3))), b.mousse).Material = b.matieres[3]
 				end
-				piece(p, V(6, 5 + a() * 5, 9), CF(x - s * 8, 1, -(z + l * a())), b.roche:Lerp(BLANC, 0.08)).Material = b.matieres[2]
+				piece(p, V(6, 5 + a() * 5, 9), CF(x - s * 13.6, 1, -(z + l * a())), b.roche:Lerp(BLANC, 0.08)).Material = b.matieres[2]
 				if grotte then -- grotte d'où sortent les créatures
-					local g = CF(x - s * 8.6, 0, -(z + l / 2))
+					local g = CF(x - s * 14.7, 0, -(z + l / 2))
 					piece(p, V(1.4, 15, 11), g * CF(0, 1.6, 0), NOIR)
 					for k = 0, 6 do
 						local t = k / 6 * math.pi
@@ -86,19 +86,22 @@ function Monde.biome(n: number, entree: CFrame): Folder
 					end
 				end
 			end
-			Flore.planter(p, CF(x + s * 2, h + 0.6, -(z + l / 2)) * A(0, a() * 6, 0), 0.75 + a() * 0.35, b, a)
+			Flore.planter(p, CF(x + s * 2, h + 0.6, -(z + l / 2)) * A(0, a() * 6, 0), 1.3 + a() * 0.6, b, a)
+			Flore.planter(p, CF(x - s * 5, h + 0.6, -(z + l * 0.15)) * A(0, a() * 6, 0), 0.8 + a() * 0.4, b, a)
 			z += l
 			i += 1
 		end
 	end
 	-- végétation le long des bords : le milieu reste libre pour l'onde et les créatures
-	for i = 1, 8 do
+	-- grandes plantes au pied des falaises, plus petites vers le milieu
+	for i = 1, 18 do
 		local s = if i % 2 == 0 then 1 else -1
-		Flore.planter(p, CF(s * (BORD - 4.5 - a() * 8), SOL, -(i - 0.3 - a() * 0.4) * L / 8) * A(0, a() * 6, 0), 0.8 + a() * 0.4, b, a)
+		local pres = i % 3 == 0
+		Flore.planter(p, CF(s * (BORD - (if pres then 19 + a() * 8 else 5 + a() * 9)), SOL, -(i - 0.2 - a() * 0.6) * L / 18) * A(0, a() * 6, 0), if pres then 0.6 + a() * 0.3 else 1.25 + a() * 0.75, b, a)
 	end
 	local g = SEMIS[b.decor]
-	for _ = 1, 16 do
-		piece(sol, g[2] * (0.7 + a() * 0.7), CF((a() * 2 - 1) * (BORD - 4), SOL + 0.05, -a() * L) * A(0, a() * 6, 0), g[1], nil, g[3])
+	for _ = 1, 30 do
+		piece(sol, g[2] * (0.9 + a() * 1.1), CF((a() * 2 - 1) * (BORD - 4), SOL + 0.05, -a() * L) * A(0, a() * 6, 0), g[1], nil, g[3])
 	end
 	local h = Instance.new("Highlight")
 	h.Name = "Encre"
@@ -138,19 +141,19 @@ function Monde.construire(base: CFrame)
 	-- seuil de bois sous le torii
 	local p = { parent = dossier, origine = base, pieces = {} }
 	for i = 0, 5 do
-		piece(p, V(LARG, 0.7, 1.9), CF(0, SOL - 0.3, 1.6 - i * 2), if i % 2 == 0 then rgb(150, 92, 60) else rgb(132, 78, 52), "bloc")
+		piece(p, V(58, 0.7, 2.5), CF(0, SOL - 0.3, 2.2 - i * 2.6), if i % 2 == 0 then rgb(150, 92, 60) else rgb(132, 78, 52), "bloc")
 	end
 	-- entrée : les deux falaises vues du village finissent en rochers et en mousse, pas en mur plat
 	local b, a = Biomes.liste[1], hasard(11)
 	for _, s in { -1, 1 } do
 		for i = 0, 9 do
-			local h = 3 + (i % 5) * 5 + a() * 3
-			piece(p, V(9 + a() * 5, 8 + a() * 4, 5), CF(s * (BORD + 1 + (i // 5) * 9 + a() * 3), h - 2, -Config.DEPART_COULOIR - 0.6), b.roche:Lerp(BLANC, a() * 0.12)).Material = b.matieres[2]
+			local h = 4 + (i % 5) * 9 + a() * 4
+			piece(p, V(16 + a() * 8, 14 + a() * 6, 8), CF(s * (BORD + 2 + (i // 5) * 15 + a() * 5), h - 2, -Config.DEPART_COULOIR - 0.6), b.roche:Lerp(BLANC, a() * 0.12)).Material = b.matieres[2]
 		end
 		for i = 0, 5 do
-			piece(p, V(4, 5 + a() * 7, 2.4), CF(s * (BORD + i * 3.2), 19 - a() * 2, -Config.DEPART_COULOIR + 1), b.mousse:Lerp(BLANC, i % 2 * 0.15)).Material = b.matieres[3]
+			piece(p, V(7, 8 + a() * 11, 3), CF(s * (BORD + i * 5.4), 35 - a() * 3, -Config.DEPART_COULOIR + 1), b.mousse:Lerp(BLANC, i % 2 * 0.15)).Material = b.matieres[3]
 		end
-		Flore.planter(p, CF(s * (BORD + 7), SOL, -Config.DEPART_COULOIR + 7), 1.1, b, a)
+		Flore.planter(p, CF(s * (BORD + 7), SOL, -Config.DEPART_COULOIR + 9), 1.9, b, a)
 	end
 	for n in Biomes.liste do
 		local entree = base * CF(0, 0, -Config.DEPART_COULOIR - (n - 1) * L)
@@ -159,13 +162,13 @@ function Monde.construire(base: CFrame)
 	end
 	-- fond du monde
 	local fin = base * CF(0, 0, -Config.DEPART_COULOIR - #Biomes.liste * L)
-	piece({ parent = couloir.biomes[#couloir.biomes].dossier, origine = fin, pieces = {} }, V(LARG + 40, 26, 8), CF(0, 12, -3), Biomes.liste[#Biomes.liste].roche, "bloc")
+	piece({ parent = couloir.biomes[#couloir.biomes].dossier, origine = fin, pieces = {} }, V(LARG + 70, 52, 12), CF(0, 24, -5), Biomes.liste[#Biomes.liste].roche, "bloc")
 	for n, v in couloir.biomes do
 		local a = hasard(n * 31 + 5)
-		for i = 1, 4 do
+		for i = 1, 5 do
 			local m = Instance.new("Model")
-			local pieces, places = Bestiaire.construire({ id = Biomes.liste[n].creatures[if i == 4 then 4 else i].id, taille = 1, teinte = 1 }, CF(0, -500, 0), m)
-			table.insert(v.betes, { modele = m, pieces = pieces, places = places, x = (a() * 2 - 1) * 17, z = -(i - 0.5) * L / 4, cap = a() * 6, phase = a() * 10, vitesse = 2.5 + a() * 3 })
+			local pieces, places = Bestiaire.construire({ id = Biomes.liste[n].creatures[i % 5 + 1].id, taille = 1, teinte = 1 }, CF(0, -500, 0), m)
+			table.insert(v.betes, { modele = m, pieces = pieces, places = places, x = (a() * 2 - 1) * 32, z = -(i - 0.5) * L / 5, cadres = {}, cap = a() * 6, tourne = a() * 6, fuite = 0, pas = a() * 6, phase = a() * 10, vitesse = 4 + a() * 4 })
 			m.Parent = v.dossier
 		end
 		task.wait()
@@ -184,13 +187,13 @@ local function trier(camera: Vector3)
 	local change = false
 	for n, v in (couloir :: any).biomes do
 		local d = (v.centre - camera).Magnitude
-		local voulu = d < (if entier then 900 else 330)
+		local voulu = d < (if entier then 1000 else 560)
 		if voulu ~= (visibles[n] == true) and not change then -- un biome à la fois : pas de saccade
 			change = true
 			visibles[n] = voulu
 			v.dossier.Parent = if voulu then (couloir :: any).dossier else nil
 		end
-		v.proche = d < 260
+		v.proche = d < 330
 	end
 end
 
@@ -233,22 +236,23 @@ RunService.Heartbeat:Connect(function(dt)
 			continue
 		end
 		for _, b in v.betes do
-			local cap = b.cap + math.sin(t * 0.35 + b.phase) * 1.4
-			local vite = b.vitesse
-			local ici = v.entree * CF(b.x, SOL, b.z)
-			if onde and (ici.Position - onde).Magnitude < 38 then
-				vite = 26
-				cap = if b.x > 0 then -math.pi / 2 else math.pi / 2
+			local ici = (v.entree * CF(b.x, SOL, b.z)).Position
+			local peur = onde ~= nil and (ici - onde :: Vector3).Magnitude < 70
+			b.fuite += ((if peur then 1 else 0) - b.fuite) * math.min(1, dt * (if peur then 14 else 2))
+			local but = b.cap + math.sin(t * 0.35 + b.phase) * 1.4
+			if peur then -- vers la falaise la plus proche, un peu dans le sens de l'onde
+				but = if b.x > 0 then -1.2 else 1.2
+			elseif math.abs(b.x) > 34 or b.z > -14 or b.z < -L + 14 then
+				but = math.atan2(b.x, b.z + L / 2) -- demi-tour avant le bord
 			end
-			b.x = math.clamp(b.x - math.sin(cap) * vite * dt, -21, 21)
-			b.z = math.clamp(b.z - math.cos(cap) * vite * dt, -L + 6, -6)
-			local saut = math.abs(math.sin(t * vite * 1.3 + b.phase)) * 0.35
-			local cf = v.entree * CF(b.x, SOL + saut, b.z) * A(0, cap, 0)
-			local cadres = {}
-			for i, l in b.places do
-				cadres[i] = cf * l
-			end
-			workspace:BulkMoveTo(b.pieces, cadres, Enum.BulkMoveMode.FireCFrameChanged)
+			local ecart = (but - b.tourne + math.pi) % (2 * math.pi) - math.pi
+			b.tourne += ecart * math.min(1, dt * (2.2 + 9 * b.fuite)) -- elle tourne sans à-coup
+			local vite = b.vitesse + (46 - b.vitesse) * b.fuite
+			b.x = math.clamp(b.x - math.sin(b.tourne) * vite * dt, -40, 40)
+			b.z = math.clamp(b.z - math.cos(b.tourne) * vite * dt, -L + 8, -8)
+			b.pas += dt * (3.2 + vite * 0.62)
+			local marche, etire = Bestiaire.marche(b.pas, b.fuite)
+			Bestiaire.poser(b, v.entree * CF(b.x, SOL, b.z) * A(0, b.tourne, 0) * marche, etire)
 		end
 	end
 end)

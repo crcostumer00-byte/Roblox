@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Partage = ReplicatedStorage:WaitForChild("Partage")
 local Biomes = require(Partage.Biomes)
+local Config = require(Partage.Config)
 local Creatures = require(Partage.Creatures)
 local Maillages = require(script.Parent.Maillages)
 
@@ -709,7 +710,8 @@ local function teinter(pieces: { BasePart }, origine: CFrame, numero: number, mo
 end
 
 -- Construit une créature dans parent, posée sur cf. Renvoie ses pièces et leur place par rapport à cf (pour l'animer).
-function Bestiaire.construire(c: Creatures.Creature, cf: CFrame, parent: Instance): ({ BasePart }, { CFrame })
+-- grossir : taille dans le monde (Config.ECHELLE_CREATURES par défaut).
+function Bestiaire.construire(c: Creatures.Creature, cf: CFrame, parent: Instance, grossir: number?): ({ BasePart }, { CFrame })
 	local d = FICHES[c.id]
 	local p: Pinceau = { parent = parent, origine = cf, pieces = {} }
 	local sculptee = Maillages.poser(p, c.id, CFrame.identity, V(1, 1, 1))
@@ -717,7 +719,7 @@ function Bestiaire.construire(c: Creatures.Creature, cf: CFrame, parent: Instanc
 		FAMILLES[d[1]](p, d)
 	end
 	teinter(p.pieces, cf, c.teinte, if sculptee then c.id else nil)
-	local e = Creatures.tailles[c.taille].echelle
+	local e = Creatures.tailles[c.taille].echelle * (grossir or Config.ECHELLE_CREATURES)
 	local places = {}
 	for i, o in p.pieces do
 		local l = cf:ToObjectSpace(o.CFrame)
@@ -731,21 +733,81 @@ function Bestiaire.construire(c: Creatures.Creature, cf: CFrame, parent: Instanc
 	return p.pieces, places
 end
 
--- Quatre façons de bouger sur place, une par créature : bonds, dandinement, toupie, tremblote.
-function Bestiaire.danse(id: string, t: number): CFrame
+-- Mouvements : tout est continu (aucun saut d'une image à l'autre), avec élan, étirement et écrasement comme en dessin animé.
+local function doux(u: number): number
+	u = math.clamp(u, 0, 1)
+	return u * u * u * (u * (u * 6 - 15) + 10)
+end
+Bestiaire.doux = doux
+
+-- Danse sur place, une des quatre par créature : bonds, dandinement, toupie, curieux. e : taille dans le monde.
+-- Renvoie la place et l'étirement en hauteur (1 = normal).
+function Bestiaire.danse(id: string, t: number, e: number?): (CFrame, number)
 	local c = Biomes.parId[id]
+	local g = e or Config.ECHELLE_CREATURES
 	local genre = (c.biome + c.rarete) % 4
-	if genre == 0 then
-		return CF(0, math.max(0, math.sin(t * 5.2)) ^ 2 * 0.9, 0) * A(0, math.sin(t * 0.9) * 0.6, math.sin(t * 5.2) * 0.05)
-	elseif genre == 1 then
-		local s = math.sin(t * 6)
-		return CF(s * 0.35, math.abs(s) * 0.24, 0) * A(0, math.sin(t * 3) * 0.3, -s * 0.17)
-	elseif genre == 2 then -- un tour complet sur lui-même toutes les trois secondes
-		local u = math.clamp((t % 3 - 2) / 0.7, 0, 1)
-		return CF(0, math.sin(u * math.pi) * 1.5 + math.abs(math.sin(t * 5)) * 0.16, 0) * A(0, u * u * (3 - 2 * u) * math.pi * 2, 0)
+	local souffle = 1 + 0.018 * math.sin(t * 2.6)
+	if genre == 0 then -- il se ramasse, bondit, s'écrase en retombant
+		local u = t % 1.3 / 1.3
+		local cap = math.sin(t * 0.7) * 0.55
+		if u < 0.24 then
+			return A(0, cap, 0), 1 - 0.2 * math.sin(u / 0.24 * math.pi / 2)
+		elseif u < 0.68 then
+			local v = (u - 0.24) / 0.44
+			local depart = 1 - doux(v * 6) -- encore ramassé au décollage
+			return CF(0, 4 * v * (1 - v) * 1.15 * g, 0) * A(0.16 * (v - 0.5), cap, 0), 1 - 0.2 * depart + 0.15 * math.sin(v * math.pi) ^ 0.5 * math.abs(1 - 2 * v)
+		end
+		local v = (u - 0.68) / 0.32
+		return A(0, cap, 0), 1 - 0.24 * math.sin(math.min(1, v * 4) * math.pi / 2) * math.exp(-v * 5.5) * math.cos(v * 9) * (1 - v)
+	elseif genre == 1 then -- d'un pied sur l'autre
+		local s, k = math.sin(t * 4.4), (1 - math.cos(t * 8.8)) / 2
+		return CF(s * 0.26 * g, k * 0.17 * g, 0) * A(0, math.sin(t * 2.2) * 0.38, -s * 0.2), 0.95 + 0.09 * k
+	elseif genre == 2 then -- il prend son élan à l'envers, tourne en sautant, se rétablit
+		local u = t % 3.6
+		local elan = doux(u / 0.5) - doux((u - 0.5) / 0.16)
+		local v = math.clamp((u - 0.52) / 0.8, 0, 1)
+		local r = math.max(0, u - 1.32)
+		local rebond = if u > 1.32 then math.exp(-r * 5) * math.sin(r * 13) else 0
+		return CF(0, 4 * v * (1 - v) * 1.25 * g, 0) * A(0, -0.55 * elan + doux(v) * math.pi * 2 + rebond * 0.2, math.sin(t * 1.7) * 0.04), souffle - 0.17 * elan + 0.1 * math.sin(v * math.pi) - 0.16 * rebond
 	end
-	local fort = if t % 2.4 < 1.5 then 1 else 0 -- secoue la tête, puis se fige d'un coup
-	return CF(math.sin(t * 31) * 0.05 * fort, 0, 0) * A(math.sin(t * 12.5) * 0.09 * fort, (if t % 4.8 < 2.4 then 0.4 else -0.4) + math.sin(t * 25) * 0.05 * fort, 0)
+	-- curieux : il regarde à gauche, puis à droite, penche la tête et sursaute
+	local u = t % 5
+	local cap = -0.55 + 1.1 * (doux((u - 0.4) / 0.5) - doux((u - 2.9) / 0.5))
+	local penche = doux((u - 1.2) / 0.35) - doux((u - 2.4) / 0.35)
+	local s = math.clamp((u - 3.7) / 0.5, 0, 1)
+	return CF(0, 4 * s * (1 - s) * 0.45 * g, 0) * A(-0.05 * penche, cap, 0.2 * penche), souffle + 0.1 * math.sin(s * math.pi) - 0.06 * penche
+end
+
+-- Marche ou course : pas = phase (radians, un pas tous les pi), fort = 0 (pas) à 1 (fuite).
+function Bestiaire.marche(pas: number, fort: number, e: number?): (CFrame, number)
+	local g = e or Config.ECHELLE_CREATURES
+	local s, k = math.sin(pas), (1 - math.cos(pas * 2)) / 2
+	return CF(0, k * (0.16 + 0.34 * fort) * g, 0) * A(-0.05 - 0.2 * fort, s * 0.07, s * (0.13 - 0.05 * fort)), 0.95 + (0.08 + 0.1 * fort) * k
+end
+
+-- Place une créature. b : { pieces, places, cadres, tailles } ; etire : étirement en hauteur, elle s'affine quand elle grandit.
+function Bestiaire.poser(b, cf: CFrame, etire: number)
+	local large = 1 / math.sqrt(etire)
+	local forme = V(large, etire, large)
+	if not b.tailles then
+		b.tailles, b.droites, b.forme = {}, {}, 1
+		for i, o in b.pieces do
+			b.tailles[i] = o.Size
+			b.droites[i] = b.places[i].RightVector.X > 0.999 and b.places[i].UpVector.Y > 0.999
+		end
+	end
+	if math.abs(etire - b.forme) > 0.006 then
+		b.forme = etire
+		for i, o in b.pieces do
+			if b.droites[i] then
+				o.Size = b.tailles[i] * forme
+			end
+		end
+	end
+	for i, l in b.places do
+		b.cadres[i] = cf * (CF(l.Position * forme) * l.Rotation)
+	end
+	workspace:BulkMoveTo(b.pieces, b.cadres, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 -- Hauteur et largeur occupées (pour les caméras et les étiquettes).

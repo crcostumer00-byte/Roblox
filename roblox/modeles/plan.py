@@ -65,13 +65,16 @@ for k in range(16):
 pose("ToriiGeant", 0, 84, S)
 for s in (-1, 1):
     pose("LanternePierre", s*14, 62, S)
-    for y in (104, 121, 138): pose("LanternePierre", s*8, y, S)
-YM = 170; XT = (-145, -91, -37, 37, 91, 145)      # les 6 toriis, une allee au milieu ; memes valeurs dans outils/generer_carte.py
+    for y in range(128, 250, 24): pose("LanternePierre", s*10, y, S, 0, 1.2); pose(("Buisson", "RocherC")[y//24 % 2], s*16, y+12, S, y*7, 1.4)
+YM = 260; XT = (-290, -182, -74, 74, 182, 290)      # les 6 toriis, une allee au milieu ; memes valeurs dans outils/generer_carte.py
 for i, x in enumerate(XT):
-    pose("Torii", x, YM, S); pose("Socle", x, YM, S-.08); pose("Tatami", x, YM-15.4, S-.02)
-    if i:
+    pose("Torii", x, YM, S, 0, 2); pose("Socle", x, YM, S-.08, 0, 2); pose("Tatami", x, YM-30.8, S-.02, 0, 2)
+    if i:   # entre deux toriis : un jardin
         c = (x+XT[i-1])/2
-        for d in ((0,) if c else (-7, 7)): pose("LanternePierre", c+d, YM-14, S); pose("Banniere", c+d-1, YM+1, S)
+        for d in ((0,) if c else (-34, 34)):
+            pose("LanternePierre", c+d-13, YM-52, S, 0, 1.8); pose("LanternePierre", c+d+13, YM-52, S, 0, 1.8); b = 22 if c else 12; pose("Banniere", c+d-b, YM-4, S, 0, 1.7); pose("Banniere", c+d+b, YM-4, S, 0, 1.7)
+            pose(("SakuraA", "SakuraC", "SakuraB")[i % 3], c+d, YM-26, S, 60*i, 1.25); pose("Bambous", c+d-15, YM-14, S, 90*i, 1.2); pose("RocherB", c+d+13, YM-16, S, 40*i, 1.6)
+            for m, a, b in (("Buisson", -9, -40), ("Buisson", 10, -37), ("HerbeTouffe", -4, -46), ("Buisson", 16, -30), ("Roseaux", -17, -30)): pose(m, c+d+a, YM+b, S, a*31, 1.3)
 for k in range(9):
     x = (k-4)*40; pose(("SakuraA", "SakuraC", "SakuraB")[k % 3], x+R.uniform(-6, 6), YM+104+R.uniform(-8, 8), S, R.randint(0, 359), 1.7)
 for x in range(-160, 161, 32): pose(R.choice(("RocherA", "Buisson", "RocherB", "HerbeTouffe")), x+R.uniform(-8, 8), YM+88, S, R.randint(0, 359), 1.6)
@@ -83,10 +86,12 @@ for k in range(46):
 for k in range(26): pose("PetalesSol"+R.choice("ABCD"), R.uniform(-13, 13), R.uniform(-230, -80), S+.03, R.randint(0, 359))
 pose("BambouSol", -14, -114, S, 25)
 # --- ciel et lointain
-pose("Fuji", 40, 560, -6, 0, 1.7); pose("Soleil", -120, 700, 20, 0, 1.0)
+pose("Fuji", 60, 800, -6, 0, 2.3); pose("Soleil", -120, 860, 20, 0, 1.0)
 for x, y, m, e in ((-300, 430, "MontagneA", 1.7), (-200, 500, "MontagneB", 1.6), (290, 440, "MontagneB", 1.8), (380, 330, "MontagneA", 1.6), (-390, 250, "MontagneB", 1.6), (-400, 20, "MontagneA", 1.5), (410, 60, "MontagneB", 1.6), (-370, -210, "MontagneA", 1.5), (370, -230, "MontagneA", 1.6), (-160, -440, "MontagneB", 1.7), (120, -460, "MontagneA", 1.8)):
+    x *= 1.5; y *= 1.5; e *= 1.35
     pose(m, x, y, -4, -math.degrees(math.atan2(x, y)), e)
 for x, y, z, m, e in ((-210, 420, 120, "NuageA", 2.2), (90, 470, 190, "NuageC", 2.4), (270, 380, 130, "NuageB", 2.6), (-60, 520, 84, "NuageC", 1.8), (-330, 160, 120, "NuageC", 2), (340, 120, 140, "NuageA", 2.2), (-260, -260, 130, "NuageB", 2.6), (240, -320, 120, "NuageC", 2.2), (0, -420, 150, "NuageA", 2.4)):
+    x *= 1.35; y *= 1.35; z *= 1.15; e *= 1.3
     pose(m, x, y, z, -math.degrees(math.atan2(x, y)), e)
 for k in range(26):
     a, r = R.uniform(0, math.tau), R.uniform(26, 95); pose("LanterneCiel", r*math.sin(a), r*math.cos(a), R.uniform(30, 70), R.randint(0, 359), 1.3)

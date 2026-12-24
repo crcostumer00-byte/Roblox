@@ -2,7 +2,7 @@
 
 Un coup de poing envoie une onde de choc. Plus le curseur est bien placé au centre de la cible, plus l'onde traverse
 de biomes (10 en tout). Elle s'arrête sur un œuf : la créature qui en sort rejoint l'enclos et rapporte de l'argent.
-Village japonais au coucher de soleil : place et grand arbre, rue du marché, boutique, pavillon VIP, 8 torii.
+Village japonais au coucher de soleil : place et grand arbre, rue du marché, boutique, pavillon VIP, 6 torii et leurs grands abris.
 
 ## Commandes
 
@@ -29,7 +29,9 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
 - `client/Geants` : le dragon, l'oni et la tortue-île, décor animé par le code. Morceaux dans `outils/sculpture/monstres.py` (`python3 modeles.py geant-`).
 - `modeles/scripts_abris/` : abris des créatures (étable, portail, murets, socles), allégés par `ville.py`. `python3 outils/plan.py` réécrit les objets de `src/partage/Plan.luau` d'après `modeles/plan.py`.
 - `outils/sculpture/cubes.py` : style du jeu, « faces plates, cubique mais réaliste ». Toutes les sculptures y passent : boîtes aux arêtes vives (`cubiser`, `batir`), petits cubes (`cailler`), dessins à la main (`caisses`, par exemple `lion`, `chat`, `lanterne_rue` dans `ville.py`).
-- `client/Corps` : corps en blocs et marche de secours, seulement si Roblox refuse les modèles 3D de l'avatar (erreur 403).
+- `client/Energie` : poing géant de charge et explosion du contact. `client/Fluidite` : mesure les images par seconde (relevé dans la console de Studio) et allège le décor si l'appareil peine.
+- Tailles : `ECHELLE_BASE`, `ECHELLE_CREATURES`, `DEPART_COULOIR` (zone de lancer), `LONGUEUR_BIOME` dans `Partage/Config` ; les x des torii sont aussi dans `modeles/plan.py` et `outils/generer_carte.py`.
+- `client/Corps` : corps en blocs, marche, course et saut de secours, seulement si Roblox refuse les modèles 3D de l'avatar (erreur 403).
 - `partage/Premium` : toutes les offres de la boutique Robux (prix conseillés, bonus, recharges). Pour vendre : publier le jeu, créer chaque produit sur le tableau de bord de Roblox, recopier son numéro dans `produit`. À 0 : gratuit dans Studio, « BIENTÔT » en ligne.
 - `serveur/Ventes` : passes, reçus, achats en cristaux, pouvoirs. Tout ce qui touche au hasard est caché si Roblox l'interdit au joueur (`PolicyService`). Écran : `client/BoutiquePremium`, auras et couronne : `client/Cosmetiques`. Pouvoir équipé : touche R.
 - `client/Revelation` : animations LEGENDARIO (3,8 s) et DIVINO (7 s). Dans Studio : Boutique > Dés > VOIR LEGENDARIO ou VOIR DIVINO, puis donner un coup.

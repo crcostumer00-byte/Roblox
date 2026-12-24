@@ -98,7 +98,10 @@ local ROUTE = {
 	V(-165, 78, -135), V(-50, 104, -205), V(75, 82, -190), V(185, 104, -90), V(150, 70, 30), V(178, 98, 170), V(40, 128, 235), V(-110, 92, 205),
 	V(-186, 118, 90), V(-95, 66, 34), V(20, 56, 66), V(96, 84, -20), V(24, 74, -92), V(-70, 92, -60),
 }
-local E, NB, VITESSE = 6.4, 30, 30
+for i, p in ROUTE do
+	ROUTE[i] = V(p.X * 1.75, p.Y * 1.2, p.Z * 1.25 - 20)
+end
+local E, NB, VITESSE = 9.6, 30, 46
 local trace: { Vector3 }, longueurs: { number } = {}, { 0 }
 do
 	local n = #ROUTE
@@ -132,7 +135,7 @@ local function corps(s: number, t: number): Vector3 -- la route, plus l'ondulati
 	local p, d = surRoute(s), surRoute(s + 6) - surRoute(s - 6)
 	local cote = d:Cross(Vector3.yAxis)
 	cote = if cote.Magnitude > 0.01 then cote.Unit else Vector3.xAxis
-	return p + cote * math.sin(s / 21 + t * 0.9) * 7 + V(0, math.sin(s / 27 - t * 0.7) * 5, 0)
+	return p + cote * math.sin(s / 32 + t * 0.9) * 10 + V(0, math.sin(s / 40 - t * 0.7) * 7, 0)
 end
 
 local TETE, MACHOIRE, QUEUE, PERLE, PATTES = NB + 1, NB + 2, NB + 3, NB + 4, NB + 4
@@ -179,7 +182,7 @@ local function dragon(): (Geant, (number) -> ())
 			devant = p
 		end
 		g.os[QUEUE] = g.os[NB] * CF(0, 0, echelles[NB] * 1.2) * A(0, 0.25 * math.sin(t * 2), 0)
-		g.os[PERLE] = CF(corps(avance + 46, t) + V(0, 3 * math.sin(t * 2.2), 0)) * A(0, t, 0)
+		g.os[PERLE] = CF(corps(avance + 69, t) + V(0, 3 * math.sin(t * 2.2), 0)) * A(0, t, 0)
 		for i, q in GRIFFES do
 			local e = echelles[q[1]]
 			g.os[PATTES + i] = g.os[q[1]] * CF(q[2] * e * 0.78, -e * 0.45, 0) * A(-0.75 + 0.3 * math.sin(t * 1.7 + i * 1.6), 0, q[2] * 0.62)
@@ -188,7 +191,7 @@ local function dragon(): (Geant, (number) -> ())
 end
 
 ---------------------------------------------------------------- oni : debout devant les montagnes de l'ouest ; il suit le joueur du regard et frappe le sol de sa massue
-local O, ONI = 10.5, CF(-291, 0.4, -95) * A(0, -PI / 2, 0)
+local O, ONI = 16, CF(-520, 0.4, -150) * A(0, -PI / 2, 0)
 -- buste, épaule droite, coude droit, massue, épaule gauche, coude gauche
 local REPOS, LEVE, FRAPPE = { -0.04, 0.55, 1.15, -0.15, 0.15, 0.55 }, { 0.16, 2.55, 0.7, 0.2, 0.3, 0.8 }, { -0.56, 1.05, 0.05, -0.85, -0.5, 0.9 }
 local function oni(): (Geant, (number) -> ())
@@ -201,8 +204,8 @@ local function oni(): (Geant, (number) -> ())
 		morceau(g, "oni-avant", 5 + i * 2, O)
 	end
 	morceau(g, "oni-massue", 8, O)
-	accrocher(g, "Pin", 1, CF(-1.55 * O, 4.25 * O, 0.75 * O) * A(0, 0, 0.12), 1.7) -- des pins ont poussé sur ses épaules
-	accrocher(g, "Pin", 1, CF(1.6 * O, 4.2 * O, 0.7 * O) * A(0, 2, -0.1), 1.3)
+	accrocher(g, "Pin", 1, CF(-1.55 * O, 4.25 * O, 0.75 * O) * A(0, 0, 0.12), 2.6) -- des pins ont poussé sur ses épaules
+	accrocher(g, "Pin", 1, CF(1.6 * O, 4.2 * O, 0.7 * O) * A(0, 2, -0.1), 2)
 	-- l'onde du coup de massue
 	local choc = Bestiaire.piece({ parent = g.modele, origine = CFrame.identity, pieces = {} }, V(1, 1, 1), CF(0, -60, 0), rgb(255, 226, 170), "tube", true)
 	choc.CastShadow, choc.Transparency = false, 1
@@ -227,7 +230,7 @@ local function oni(): (Geant, (number) -> ())
 		local u = (k - 19.1) / 1.1
 		choc.Transparency = if u > 0 and u < 1 then 0.35 + 0.65 * u else 1
 		if u > 0 and u < 1 then
-			local d = 12 + 130 * (1 - (1 - u) ^ 2)
+			local d = 18 + 200 * (1 - (1 - u) ^ 2)
 			choc.Size = V(0.8, d, d) -- tube : l'axe est x
 			choc.CFrame = CF(impact.Position) * A(0, 0, PI / 2)
 		end
@@ -252,8 +255,8 @@ local function oni(): (Geant, (number) -> ())
 end
 
 ---------------------------------------------------------------- tortue-île : elle marche de long en large à l'est, une pagode et des arbres sur le dos
-local T = 9.5
-local NORD, SUD, X_TORTUE = -150, -72, 278
+local T = 14
+local NORD, SUD, X_TORTUE = -250, -110, 480
 local MARCHE, VIRAGE = 30, 16 -- secondes
 local function tortue(): (Geant, (number) -> ())
 	local g = geant("Tortue")
@@ -263,12 +266,12 @@ local function tortue(): (Geant, (number) -> ())
 	for i = 4, 7 do
 		morceau(g, "tortue-patte", i, T * 1.05)
 	end
-	accrocher(g, "Pagode", 1, CF(-0.5 * T, 2.85 * T, 0.5 * T) * A(0, PI / 2, 0), 0.72)
-	accrocher(g, "SakuraA", 1, CF(1.5 * T, 2.75 * T, -1.5 * T), 1.15)
-	accrocher(g, "SakuraC", 1, CF(-1.6 * T, 2.65 * T, -1.7 * T), 0.95)
-	accrocher(g, "Pin", 1, CF(1.7 * T, 2.65 * T, 1.4 * T), 1)
-	accrocher(g, "Pin", 1, CF(-1.5 * T, 2.55 * T, 2.4 * T), 0.8)
-	accrocher(g, "LanternePierre", 1, CF(0.9 * T, 2.95 * T, 0.2 * T), 1.2)
+	accrocher(g, "Pagode", 1, CF(-0.5 * T, 2.85 * T, 0.5 * T) * A(0, PI / 2, 0), 1.06)
+	accrocher(g, "SakuraA", 1, CF(1.5 * T, 2.75 * T, -1.5 * T), 1.7)
+	accrocher(g, "SakuraC", 1, CF(-1.6 * T, 2.65 * T, -1.7 * T), 1.4)
+	accrocher(g, "Pin", 1, CF(1.7 * T, 2.65 * T, 1.4 * T), 1.5)
+	accrocher(g, "Pin", 1, CF(-1.5 * T, 2.55 * T, 2.4 * T), 1.2)
+	accrocher(g, "LanternePierre", 1, CF(0.9 * T, 2.95 * T, 0.2 * T), 1.8)
 	return g, function(t: number)
 		local k = t % (2 * (MARCHE + VIRAGE))
 		local retour = k >= MARCHE + VIRAGE

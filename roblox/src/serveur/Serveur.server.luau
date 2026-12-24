@@ -62,7 +62,7 @@ local function preparerPersonnage(joueur: Player, personnage: Model)
 	local etat = etats[joueur]
 	if etat and etat.emplacement then -- on arrive chez soi, face à son torii
 		task.wait() -- Roblox place d'abord le personnage au point de départ
-		personnage:PivotTo(repere(etat.emplacement).CFrame * CFrame.new(0, 3.5, 20))
+		personnage:PivotTo(repere(etat.emplacement).CFrame * CFrame.new(0, 3.5, 34))
 	end
 	local h = personnage:WaitForChild("Humanoid", 10)
 	if h then

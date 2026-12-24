@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Partage").Config)
 local Effets = require(script.Parent.Effets)
+local Energie = require(script.Parent.Energie)
 local C = Config.COULEURS
 
 local rgb = Color3.fromRGB
@@ -113,11 +114,10 @@ end
 -- Avant le coup : l'énergie se rassemble sur le personnage.
 function Spectacle.concentrer(nom: string, sol: CFrame, duree: number)
 	local couleur = COULEURS[nom]
-	for i = 0, 3 do
-		task.delay(i * duree / 4, Effets.onde, sol * CFrame.new(0, 0.3 + i * 0.9, 0) * PLAT, 11 - i, 0.8, if i % 2 == 0 then couleur else BLANC, duree * 0.55)
+	for i = 0, 4 do
+		task.delay(i * duree / 5, Effets.onde, sol * CFrame.new(0, 0.3 + i * 0.7, 0) * PLAT, 15 - i * 2, 0.8, couleur, duree * 0.5)
 	end
 	Effets.particules("paillettes", 16 + RANGS[nom] * 8, sol * CFrame.new(0, 0.6, 0), couleur)
-	Effets.nuages((sol * CFrame.new(0, 0.3, 0)).Position, Vector3.yAxis * 3, 6 + RANGS[nom] * 2, C.papier, 1)
 end
 
 function Spectacle.couleur(nom: string): Color3
@@ -129,20 +129,16 @@ function Spectacle.rang(nom: string): number
 end
 
 -- Contact avec l'air : l'onde part d'ici. face : point d'impact, +z vers le joueur.
-function Spectacle.contact(nom: string, face: CFrame, sol: CFrame)
+function Spectacle.contact(nom: string, face: CFrame, sol: CFrame, force: number?)
 	local couleur, rang = COULEURS[nom], RANGS[nom]
+	Energie.impact(face, sol, couleur, rang, force or 0.6)
 	local devant = face * CFrame.new(0, 0, 0.4)
-	Effets.onde(devant, 0.5, 4 + rang * 3, couleur, 0.35)
-	task.delay(0.05, Effets.onde, devant, 0.5, 7 + rang * 4, couleur:Lerp(BLANC, 0.35), 0.45)
-	for i = 1, 2 + rang do
-		task.delay(i * 0.05, Effets.onde, face * CFrame.new(0, 0, -i * 4), 1, 6 + i * 3, if i % 2 == 0 then couleur:Lerp(BLANC, 0.35) else couleur, 0.5)
-	end
+	Effets.solFendu(sol * CFrame.new(0, 0, -0.5), if nom == "Seisme" then 12 else 5 + rang * 1.5, TERRE)
 	if nom == "Meteore" then
 		Effets.particules("braises", 45, devant, couleur)
-		Effets.onde(sol * CFrame.new(0, 0.3, -2) * PLAT, 1, 15, couleur, 0.6)
+		Effets.onde(sol * CFrame.new(0, 0.3, -2) * PLAT, 1, 24, couleur, 0.7)
 	elseif nom == "Seisme" then
-		Effets.solFendu(sol * CFrame.new(0, 0, -0.5), 8, TERRE)
-		Effets.onde(sol * CFrame.new(0, 0.3, 0) * PLAT, 1, 18, BLANC, 0.6)
+		Effets.onde(sol * CFrame.new(0, 0.3, 0) * PLAT, 1, 26, couleur, 0.7)
 	elseif nom == "Final" then
 		Effets.particules("etincelles", 50, devant, couleur)
 	end

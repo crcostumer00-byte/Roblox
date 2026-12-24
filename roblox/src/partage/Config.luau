@@ -1,8 +1,11 @@
 -- Tous les réglages du jeu. C'est ici qu'on équilibre.
 return {
 	NB_EMPLACEMENTS = 6,
-	TORIIS = { -145, -91, -37, 37, 91, 145 }, -- leur x ; z = -170 (mêmes valeurs dans modeles/plan.py et outils/generer_carte.py)
-	VITESSE = 24, -- marche, en studs par seconde (16 dans Roblox par défaut)
+	TORIIS = { -290, -182, -74, 74, 182, 290 }, -- leur x (mêmes valeurs dans modeles/plan.py et outils/generer_carte.py)
+	Z_TORII = -260,
+	ECHELLE_BASE = 2, -- taille des enclos, des toriis et de leurs abris
+	ECHELLE_CREATURES = 2, -- taille des créatures partout dans le jeu
+	VITESSE = 32, -- marche, en studs par seconde (16 dans Roblox par défaut)
 
 	-- Visée : le curseur doit être au centre de la cible quand on relâche.
 	RAYON_CIBLE = 0.2, -- rayon de la cible, en part de la hauteur d'écran
@@ -16,14 +19,14 @@ return {
 	PORTEE_ECART = 150,
 
 	-- Parcours des biomes (studs)
-	LONGUEUR_BIOME = 130,
-	LARGEUR_COULOIR = 64,
-	DEPART_COULOIR = 140, -- du torii au premier biome : la grand-rue du village
+	LONGUEUR_BIOME = 180,
+	LARGEUR_COULOIR = 112,
+	DEPART_COULOIR = 270, -- du torii au premier biome : la zone de lancer
 
 	PORTEE_DEPART = 10,
 	DELAI_ENTRAINEMENT = 0.3, -- entre deux coups sur le mannequin
 	DELAI_TIR = 2.5, -- entre deux ondes
-	DISTANCE_SERVEUR = 60, -- tolérance du serveur autour de son torii
+	DISTANCE_SERVEUR = 135, -- tolérance du serveur autour de son torii
 
 	-- Enclos et sac
 	PLACES_DEPART = 6,

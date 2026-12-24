@@ -104,7 +104,11 @@ function Effets.champ(decalage: number)
 	champ = decalage
 end
 
-function Effets.cadrer(vue: (number) -> (CFrame, number))
+-- fondu : secondes pour glisser de la vue actuelle à celle-ci (0 : coupe franche, comme dans un anime).
+local fondu, ageFondu, vueAvant = 0, 0, nil
+function Effets.cadrer(vue: (number) -> (CFrame, number), duree: number?)
+	local camera = workspace.CurrentCamera
+	fondu, ageFondu, vueAvant = duree or 0, 0, { cf = camera.CFrame, champ = camera.FieldOfView }
 	prise = { vue = vue }
 end
 
@@ -133,7 +137,14 @@ RunService:BindToRenderStep("CameraManga", Enum.RenderPriority.Camera.Value + 1,
 	local champBase = CHAMP_NORMAL
 	local t = prise and prise.horloge and prise.horloge()
 	if prise and prise.vue then
-		camera.CFrame, champBase = prise.vue(dt)
+		local cf, c = prise.vue(dt)
+		if ageFondu < fondu and vueAvant then
+			ageFondu += dt
+			local u = math.clamp(ageFondu / fondu, 0, 1)
+			u = u * u * (3 - 2 * u)
+			cf, c = vueAvant.cf:Lerp(cf, u), vueAvant.champ + (c - vueAvant.champ) * u
+		end
+		camera.CFrame, champBase = cf, c
 		derniereVue = { cf = camera.CFrame, champ = champBase }
 	elseif prise and t then
 		local position, cible, roulis, c = Plans.a(prise.plans, t)
@@ -152,8 +163,9 @@ RunService:BindToRenderStep("CameraManga", Enum.RenderPriority.Camera.Value + 1,
 	end
 	if secousse > 0.01 then
 		local s = secousse
-		camera.CFrame *= CFrame.new((math.random() - 0.5) * s, (math.random() - 0.5) * s, 0) * CFrame.Angles(0, 0, (math.random() - 0.5) * s * 0.03)
-		secousse *= math.exp(-dt * 9)
+		local h = os.clock() * 15 -- bruit continu : la caméra vibre sans sauter d'une image à l'autre
+		camera.CFrame *= CFrame.new(math.noise(h, 0.3) * s * 1.2, math.noise(h, 7.7) * s * 1.2, 0) * CFrame.Angles(math.noise(h, 3.1) * s * 0.012, 0, math.noise(h, 5.9) * s * 0.045)
+		secousse *= math.exp(-dt * 7)
 	end
 	camera.FieldOfView = math.clamp(champBase + champLisse, 15, 110)
 
@@ -205,7 +217,7 @@ function Effets.imageImpact(contours: { Highlight }, duree: number, teintes: { C
 			h.FillColor, h.FillTransparency, h.OutlineColor = if clair then C.encre else C.papier, 0, if clair then C.papier else C.encre
 		end
 		correction.TintColor = teinte
-		correction.Brightness = if clair then 0.35 else -0.1
+		correction.Brightness = if clair then 0.08 else -0.12
 		Effets.lignes(1, duree, if clair then C.encre else C.papier)
 		task.wait(duree / #teintes)
 	end
@@ -214,6 +226,72 @@ function Effets.imageImpact(contours: { Highlight }, duree: number, teintes: { C
 	for i, h in contours do
 		h.FillColor, h.FillTransparency, h.OutlineColor = anciens[i][1], anciens[i][2], anciens[i][3]
 	end
+end
+
+---------------------------------------------------------------- fond d'anime
+-- Pendant un gros plan, le décor disparaît derrière un fond de couleur strié de traits qui filent.
+local fond: any = nil
+function Effets.fond(couleur: Color3, distance: number)
+	Effets.finFond()
+	local h, s = couleur:ToHSV()
+	local m = Instance.new("Model")
+	m.Name = "FondAnime"
+	local toile = Instance.new("Part")
+	toile.Color = Color3.fromHSV(h, math.max(s, 0.75), 0.3)
+	local pieces, traits = { toile }, {}
+	for i = 1, 30 do
+		local p = Instance.new("Part")
+		p.Color = Color3.fromHSV((h + (i % 3 - 1) * 0.035) % 1, 0.85, ({ 0.5, 0.72, 0.95 })[i % 3 + 1])
+		traits[i] = { y = (i / 30 * 2 - 1), l = 0.35 + math.random() * 0.8, v = 1.6 + math.random() * 2.6, d = math.random() * 3 }
+		pieces[i + 1] = p
+	end
+	local demi = distance * 1.25
+	for i, p in pieces do
+		p.Material = Enum.Material.Neon
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+		p.Size = if i == 1 then Vector3.new(demi * 4.4, demi * 2.4, 0.2) else Vector3.new(demi * traits[i - 1].l, demi * (0.012 + (i % 4) * 0.011), 0.2)
+		p.Parent = m
+	end
+	m.Parent = dossier
+	fond = { modele = m, pieces = pieces, traits = traits, distance = distance, demi = demi, t = 0, cadres = {} }
+end
+function Effets.finFond()
+	if fond then
+		fond.modele:Destroy()
+		fond = nil
+	end
+end
+RunService:BindToRenderStep("FondManga", Enum.RenderPriority.Camera.Value + 2, function(dt)
+	if not fond then
+		return
+	end
+	fond.t += dt
+	local cf = workspace.CurrentCamera.CFrame
+	fond.cadres[1] = cf * CFrame.new(0, 0, -fond.distance - 1)
+	for i, q in fond.traits do
+		local x = (q.d + fond.t * q.v) % 3.2 - 1.6
+		fond.cadres[i + 1] = cf * CFrame.new(x * fond.demi, q.y * fond.demi, -fond.distance)
+	end
+	workspace:BulkMoveTo(fond.pieces, fond.cadres, Enum.BulkMoveMode.FireCFrameChanged)
+end)
+
+-- Volet d'encre : l'écran est couvert, puis des bandes en biais s'ouvrent. Cache le retour du bout du monde au village.
+function Effets.volet(couleur: Color3)
+	if calme() then
+		return
+	end
+	local g = Instance.new("ScreenGui")
+	g.Name, g.IgnoreGuiInset, g.DisplayOrder, g.ResetOnSpawn = "Volet", true, 60, false
+	for i = 0, 6 do
+		local f = Instance.new("Frame")
+		f.BorderSizePixel, f.AnchorPoint = 0, Vector2.new(0.5, 0.5)
+		f.BackgroundColor3 = if i % 2 == 0 then C.encre else couleur:Lerp(C.encre, 0.35)
+		f.Rotation, f.Size, f.Position = 14, UDim2.fromScale(0.24, 1.7), UDim2.fromScale(-0.05 + i / 6 * 1.1, 0.5)
+		f.Parent = g
+		TweenService:Create(f, TweenInfo.new(0.34, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0, false, 0.05 + i * 0.03), { Size = UDim2.fromScale(0, 1.7) }):Play()
+	end
+	g.Parent = ecran.Parent
+	task.delay(0.7, g.Destroy, g)
 end
 
 ---------------------------------------------------------------- étoile sur le poing

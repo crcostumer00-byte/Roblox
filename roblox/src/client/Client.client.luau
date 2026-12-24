@@ -22,6 +22,7 @@ while not carte:GetAttribute("Prete") do -- le serveur pose le village
 end
 local finirChargement = require(script.Parent.Chargement)() -- avant les autres modules : ils se servent des modèles
 
+local Bestiaire = require(script.Parent.Bestiaire)
 local Boutique = require(script.Parent.Boutique)
 local BoutiquePremium = require(script.Parent.BoutiquePremium)
 local Corps = require(script.Parent.Corps)
@@ -29,6 +30,8 @@ local Cosmetiques = require(script.Parent.Cosmetiques)
 local Decor = require(script.Parent.Decor)
 local Effets = require(script.Parent.Effets)
 local Enclos = require(script.Parent.Enclos)
+local Energie = require(script.Parent.Energie)
+local Fluidite = require(script.Parent.Fluidite)
 local Gants = require(script.Parent.Gants)
 local Geants = require(script.Parent.Geants)
 local Promeneurs = require(script.Parent.Promeneurs)
@@ -53,8 +56,8 @@ local emplacements = carte:WaitForChild("Emplacements")
 local moi = Players.LocalPlayer
 local C, K = Config.COULEURS, Interface.COULEURS
 
-local DISTANCE_EFFETS = 180
-local CHEZ_SOI = 58 -- jusqu'au bout de l'enclos
+local DISTANCE_EFFETS = 300
+local CHEZ_SOI = 128 -- jusqu'au bout de l'enclos
 local RECUL = 3.4 -- le joueur frappe à cette distance du torii
 local TAP = 0.12 -- un appui plus court n'est pas une visée
 local BREF = 0.4 -- sur le gros bouton : relâché avant, la lunette reste ouverte et le clic suivant frappe
@@ -195,7 +198,7 @@ local function viser(touche: InputObject?)
 	changer("visee")
 	Interface.objectif("")
 	Visee.ouvrir(base, touche, porteePour, moi:GetAttribute("PouvoirArme") == "temps")
-	Effets.cadrer(Visee.camera)
+	Effets.cadrer(Visee.camera, 0.22)
 end
 
 local function annuler()
@@ -213,7 +216,6 @@ Visee.surAnnuler = annuler
 
 ---------------------------------------------------------------- 2. frapper
 local BLANC = Color3.new(1, 1, 1)
-local TEINTES = { { BLANC }, { BLANC, BLANC }, { BLANC, C.jaune, C.rouge } }
 
 -- Coup intermédiaire d'une rafale : petit choc dans l'air.
 local function toucheLegere(base: CFrame, personnage: Model, cestMoi: boolean)
@@ -234,18 +236,19 @@ end
 local function contact(base: CFrame, personnage: Model, nom: string, precision: number, cestMoi: boolean): number
 	local rang = Spectacle.rang(nom)
 	local force = 0.35 + precision * 0.65
-	local gel = 0.08 + rang * 0.03
+	local gel = 0.1 + rang * 0.035
 	local main = Poing.main(personnage, nom)
 	local point = (if main then main.Position else personnage:GetPivot().Position) + base.LookVector * 0.8
 	local face = CFrame.lookAt(point, point + base.LookVector) -- +z vers le joueur
 	local sol = base * CFrame.new(base:PointToObjectSpace(point).X, 0, RECUL)
 	Poing.figer(personnage, gel)
 	Effets.etoile(point, -base.LookVector, 0.8 + force * 1.2, if precision >= Config.PARFAIT then C.jaune else C.rouge)
-	Spectacle.contact(nom, face, sol)
+	Spectacle.contact(nom, face, sol, force)
 	Effets.nuages((sol * CFrame.new(0, 0.5, -2)).Position, base.LookVector * 9, 6, C.papier, 1.1)
 	Sons.depart(rang)
 	if cestMoi then
-		task.spawn(Effets.imageImpact, { contours[personnage] }, gel, TEINTES[rang])
+		local teinte = Spectacle.couleur(nom)
+		task.spawn(Effets.imageImpact, { contours[personnage] }, gel, ({ { teinte }, { C.jaune, teinte }, { C.jaune, teinte, C.rouge } })[rang])
 		task.delay(gel, function()
 			Effets.champ(22 * force)
 			Effets.secouer(1 + force * 1.6)
@@ -257,27 +260,65 @@ local function contact(base: CFrame, personnage: Model, nom: string, precision: 
 	return gel
 end
 
--- Plan d'anime avant le coup : gros plan sur le visage, puis sur le poing qui se charge.
+-- Plans d'anime avant le coup : le corps entier qui se charge, le regard sur fond de couleur, puis le poing qui devient géant.
+local energie: any = nil
+local function lacher(explose: boolean?)
+	if energie then
+		if explose then
+			energie.exploser()
+		else
+			energie.finir()
+		end
+		energie = nil
+	end
+	Effets.finFond()
+end
 local function prendreElan(personnage: Model, nom: string, sol: CFrame, suite: () -> ())
 	local tete, main = personnage:FindFirstChild("Head"), Poing.main(personnage, nom)
-	if Effets.calme() or not Reglages.gros or not tete or not main then
+	lacher()
+	if Effets.calme() or not tete or not main then
 		return suite()
 	end
-	local duree = 0.7 + 0.12 * Spectacle.rang(nom)
-	local depart, tour = os.clock(), sol.Rotation
+	local rang, couleur = Spectacle.rang(nom), Gants.sillage(moi) or Spectacle.couleur(nom)
+	energie = Energie.charger(main, sol, couleur, rang)
+	if not Reglages.gros then
+		energie.poing(0.4)
+		return suite()
+	end
+	local duree = 1.05 + 0.15 * rang
+	local depart, tour, plan = os.clock(), sol.Rotation, 0
 	Spectacle.concentrer(nom, sol, duree)
 	Sons.jouer("charge", 1.3)
-	Effets.lignes(0.62, duree)
+	Effets.lignes(0.4, duree * 0.42, couleur)
 	Effets.cadrer(function()
 		local u = math.clamp((os.clock() - depart) / duree, 0, 1)
-		if u < 0.55 then
-			local v = u / 0.55
-			local but = tete.Position
-			return CFrame.lookAt(but + tour * Vector3.new(2.3 - v * 0.8, -0.5, -4.4 + v * 0.7), but) * CFrame.Angles(0, 0, -0.12), 46 - 12 * v
+		if u < 0.42 then -- 1. en contre-plongée, la caméra tourne autour de lui pendant que les pierres montent
+			local v = Bestiaire.doux(u / 0.42)
+			local milieu = (sol * CFrame.new(0, 3.1 + v * 0.5, 0)).Position
+			return CFrame.lookAt(milieu + tour * CFrame.Angles(0, 0.95 - v * 0.75, 0) * Vector3.new(0, -2.2 + v * 0.9, -12.5 + v * 3), milieu) * CFrame.Angles(0, 0, 0.1 - 0.16 * v), 62 - 8 * v
+		elseif u < 0.68 then -- 2. le regard
+			if plan < 2 then
+				plan = 2
+				Effets.fond(couleur, 13)
+				Sons.jouer("tic", 0.7)
+			end
+			local v = (u - 0.42) / 0.26
+			local but = tete.Position + Vector3.new(0, 0.1, 0)
+			return CFrame.lookAt(but + tour * Vector3.new(1.7 - v * 0.7, -0.2, -5.4 + v * 1.1), but) * CFrame.Angles(0, 0, -0.1), 40 - 10 * v
 		end
-		local v = (u - 0.55) / 0.45
-		local but = main.Position
-		return CFrame.lookAt(but + tour * Vector3.new(3.4 - v, 0.9, 2.6 - v * 0.8), but) * CFrame.Angles(0, 0, 0.16), 52 - 16 * v
+		if plan < 3 then -- 3. le poing
+			plan = 3
+			Effets.finFond()
+			Effets.lignes(0.7, duree * 0.32, couleur)
+			Effets.secouer(0.5)
+			Sons.jouer("charge", 1.7)
+			if energie then
+				energie.poing(0.34 + rang * 0.05)
+			end
+		end
+		local v = Bestiaire.doux((u - 0.68) / 0.32)
+		local but = main.Position + tour * Vector3.new(0, 0.2, -0.8)
+		return CFrame.lookAt(but + tour * Vector3.new(6.4 - v * 1.6, 1.4 + v * 0.4, -5.4 + v * 1.6), but) * CFrame.Angles(0, 0, 0.14 - 0.1 * v), 56 - 8 * v
 	end)
 	task.delay(duree, suite)
 end
@@ -326,6 +367,15 @@ local function relacher()
 			end)
 		end
 		Effets.finPrise(true)
+		if energie then -- le poing géant grossit encore pendant le geste
+			energie.serrer()
+			energie.poing(0.2)
+			task.delay(math.max(0, tContact - 0.2), function()
+				if energie and coup == numero then
+					energie.poing(0.3)
+				end
+			end)
+		end
 		Poing.frapper(personnage, nom, function()
 			if coup == numero then
 				toucheLegere(base, personnage, true)
@@ -342,18 +392,21 @@ local function relacher()
 			end
 			local d = recu
 			if not d then -- coup refusé par le serveur
+				lacher()
 				Effets.finPrise(true)
 				Poing.arreter(personnage)
 				return liberer()
 			end
 			local gel = contact(base, personnage, nom, precision, true)
-			task.wait(gel + 0.16)
+			lacher(true)
+			task.wait(gel + 0.34) -- le temps de voir le choc et la fin du geste
 			if coup ~= numero then
 				return
 			end
 			changer("voyage")
 			local couleur, style = Cosmetiques.onde(moi, Gants.sillage(moi) or Spectacle.couleur(nom))
 			Voyage.jouer(d, base, couleur, style, function()
+				Effets.volet(couleur)
 				Effets.finPrise(true)
 				Poing.arreter(personnage)
 				liberer()
@@ -443,7 +496,7 @@ local function entrainer()
 	Interface.objectif(if UserInputService.TouchEnabled then "TOUCHE LE POING POUR FRAPPER" else "CLIQUE POUR FRAPPER")
 	Effets.cadrer(function()
 		return CFrame.lookAt((ici * CFrame.new(8.5, 6.4, 9)).Position, (ici * CFrame.new(0.2, 3.4, 1)).Position), 58
-	end)
+	end, 0.4)
 end
 
 local function quitter()
@@ -618,7 +671,7 @@ end
 Interface.surRetour = function()
 	local base = maBase()
 	if base and moi.Character and etat == "libre" then
-		moi.Character:PivotTo(base * CFrame.new(0, 4, 20))
+		moi.Character:PivotTo(base * CFrame.new(0, 4, 34))
 	end
 end
 ProximityPromptService.PromptTriggered:Connect(function(invite)
@@ -723,6 +776,7 @@ moi.CharacterAdded:Connect(function()
 		Visee.fermer()
 	end
 	Voyage.arreter()
+	lacher()
 	Effets.finPrise(true)
 	liberer()
 end)
@@ -809,3 +863,6 @@ finirChargement()
 Geants.demarrer()
 Promeneurs.demarrer()
 Decor.demarrer()
+Fluidite.demarrer(function()
+	return etat
+end)
