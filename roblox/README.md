@@ -15,7 +15,7 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
 - `dist/PoingFinal.rbxl` : le jeu, à ouvrir avec Roblox Studio.
 - `src/partage` : règles sans objet Roblox. `Config` (réglages), `Economie` (précision, portée, dés, mannequins),
   `Biomes`, `Creatures`, `Objets` (attaques et gants), `Quetes` (quêtes du jour, gains hors ligne),
-  `Paliers` (avancement de 0 à 100 % dans chaque monde, 4 paliers avec récompenses), `Attaques` (poses et caméras, écrit par `outils/attaques/attaques.py`).
+  `Paliers` (avancement de 0 à 100 % dans chaque monde, 4 paliers avec récompenses), `Attaques` (poses, écrit par `outils/attaques/attaques.py`).
 - `src/serveur` : `Serveur` décide de tout, `Sauvegarde`, `Classement` (scores de tous les joueurs), `Carte` (sol, limites et collisions du village selon `Plan`).
 - `src/client` : `Client` (déroulé), `Visee` (lunette), `Voyage` (onde, dés, révélation), `Monde` (couloir des biomes),
   `Ville` (village, grand-rue, montagnes, cascades et ciel ; modèles sculptés `v-*`, pièces simples si Roblox les refuse),
@@ -35,6 +35,12 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
 - `partage/Premium` : toutes les offres de la boutique Robux (prix conseillés, bonus, recharges). Pour vendre : publier le jeu, créer chaque produit sur le tableau de bord de Roblox, recopier son numéro dans `produit`. À 0 : gratuit dans Studio, « BIENTÔT » en ligne.
 - `serveur/Ventes` : passes, reçus, achats en cristaux, pouvoirs. Tout ce qui touche au hasard est caché si Roblox l'interdit au joueur (`PolicyService`). Écran : `client/BoutiquePremium`, auras et couronne : `client/Cosmetiques`. Pouvoir équipé : touche R.
 - `client/Revelation` : animations LEGENDARIO (3,8 s) et DIVINO (7 s). Dans Studio : Boutique > Dés > VOIR LEGENDARIO ou VOIR DIVINO, puis donner un coup.
+- Style du jeu : briques à plots, couleurs mates, une seule caméra lente par coup, aucun flash plein écran.
+  - `client/Maillages.brique(nx, nz, taille, couleur)` : une brique à plots (1x1 à 8x8). `client/Plaques` : le tapis de plots qui suit la caméra sur tous les sols (`Plaques.zone`, `Plaques.fond`).
+  - `outils/sculpture/briques.py` : ajoute les plots aux sculptures et adoucit leurs couleurs (`python3 briques.py [préfixe…]`, à relancer après `modeles.py`, `brainrot.py` ou `ville.py`). Les plots lointains sont masqués.
+  - `client/Effets` : fondu, briques qui volent, couronne, onde, sol soulevé. `client/Energie.poing` : le poing en briques.
+  - `client/Chargement` et `client/Maquette` : écran de chargement, une maquette en briques montée au rythme du chargement.
+- `lune run tests/chargement` : images de l'écran de chargement (`g_debut`, `g_milieu`, `g_plein`).
 - `lune run tests/partie premium` : images de la boutique Robux et des deux animations (environ 40 s).
 - `lune run tests/partie visee` : images de la lunette, d'un coup, des fenêtres et du corps de secours (environ 15 s).
 - `lune run tests/vues` : images rapides du village, des abris et des géants (environ 5 s).

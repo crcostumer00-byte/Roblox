@@ -27,7 +27,7 @@ local COULEURS = {
 local RANGS = { Eclair = 1, Toupie = 2, Dragon = 2, Pluie = 2, Meteore = 3, Seisme = 3, Final = 3 }
 
 -- Ralenti d'anime des coups trop rapides pour être vus
-local RYTHMES = { Eclair = 0.34, Toupie = 0.62, Dragon = 0.56, Pluie = 0.75, Meteore = 0.85, Seisme = 0.85, Final = 0.85 }
+local RYTHMES = { Eclair = 0.34, Toupie = 0.62, Dragon = 0.56, Pluie = 0.75, Meteore = 0.85, Seisme = 0.85, Final = 0.98 }
 
 local Spectacle = {}
 

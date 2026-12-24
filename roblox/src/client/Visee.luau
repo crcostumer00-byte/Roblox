@@ -185,8 +185,8 @@ end
 local tubePrecision, dansPrecision, curseurPrecision = tube("TubePrecision", 1)
 local fondPrecision = cadre({ Size = part(1, 1), BackgroundColor3 = BLANC }, dansPrecision, 8)
 local COULEURS_PRECISION = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, rgb(74, 226, 110)), ColorSequenceKeypoint.new(1 - Config.SUPER, rgb(176, 236, 70)), ColorSequenceKeypoint.new(1 - Config.BIEN, rgb(255, 196, 56)),
-	ColorSequenceKeypoint.new(1, rgb(240, 52, 48)),
+	ColorSequenceKeypoint.new(0, rgb(110, 196, 120)), ColorSequenceKeypoint.new(1 - Config.SUPER, rgb(186, 210, 104)), ColorSequenceKeypoint.new(1 - Config.BIEN, rgb(240, 192, 98)),
+	ColorSequenceKeypoint.new(1, rgb(214, 84, 72)),
 })
 local degradePrecision = creer("UIGradient", { Rotation = 90, Color = COULEURS_PRECISION }, fondPrecision)
 for _, v in { Config.BIEN, Config.SUPER } do
@@ -325,7 +325,7 @@ local function avancer(dt: number)
 	local limite = RAYON * 0.96
 	vise = if vise.Magnitude > limite then vise.Unit * limite else vise
 	-- le bras fatigue si on attend trop : la croix se met à trembler
-	curseur = vise + Vector2.new(math.sin(t * 23), math.sin(t * 31)) * math.clamp((t - 4) * 0.006, 0, 0.03)
+	curseur = vise + Vector2.new(math.sin(t * 7), math.sin(t * 9)) * math.clamp((t - 4) * 0.006, 0, 0.025)
 	tempsCible += if figee then 0 else dt
 	but = chemin(tempsCible)
 	cible.Position = part(0.5 + but.X / (2 * RAYON), 0.5 + but.Y / (2 * RAYON))
@@ -333,7 +333,7 @@ local function avancer(dt: number)
 	local p = Visee.precision()
 	local mot, couleur = niveauDe(p)
 	-- cible : arcs qui tournent plus vite et pointes qui se resserrent quand on vise juste
-	tour += dt * (26 + 150 * p * p)
+	tour += dt * (10 + 26 * p * p)
 	for _, a in arcs do
 		a.g.Rotation = a.a + tour * a.sens
 		a.t.Color = couleur
@@ -344,7 +344,7 @@ local function avancer(dt: number)
 		r.f.BackgroundColor3 = couleur
 	end
 	voile.BackgroundColor3 = couleur
-	local pouls = 1 + 0.12 * math.sin(t * 9)
+	local pouls = 1 + 0.05 * math.sin(t * 3)
 	coeur.Size = part((1 - Config.PARFAIT) * 1.35 * pouls, (1 - Config.PARFAIT) * 1.35 * pouls)
 	if verdict.Text ~= mot then
 		verdict.Text, verdict.TextColor3 = mot, couleur
@@ -365,9 +365,8 @@ local function avancer(dt: number)
 	-- tubes
 	local parfait = p >= Config.PARFAIT
 	curseurPrecision.Position = part(0.5, 1 - p)
-	arcBout.Offset = V2((t * 0.6) % 1 * 0.4 - 0.2, 0)
+	arcBout.Offset = V2((t * 0.15) % 1 * 0.4 - 0.2, 0)
 	degradePrecision.Color = if parfait then ColorSequence.new(ARC) else COULEURS_PRECISION
-	tubePrecision.Rotation = if parfait then math.sin(t * 40) * 1.2 else 0 -- il tremble de joie
 	tMot.Text, tMot.TextColor3 = if mot == "" then "VISE !" else mot .. " !", if parfait then BLANC else couleur:Lerp(BLANC, if mot == "" then 1 else 0.2)
 	arcMot.Enabled = parfait
 	tPrecision.Text = `{math.round(p * 100)} %`

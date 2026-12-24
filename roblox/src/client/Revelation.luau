@@ -219,7 +219,7 @@ local function divino(scene: Instance, sol: CFrame, poser, e: number, onde)
 	local NOIR, COUP = 1.1, 4.7 -- la nuit est tombée ; le poing touche l'œuf
 	preparerMot("DIVINO", BLANC, 150, 1.75)
 	penombre.Enabled = true
-	local ciel = sol * CF(0, 90, 0) -- tout se passe dans une chambre noire, loin au-dessus du décor
+	local ciel = sol * CF(0, 200, 0) -- tout se passe dans une chambre noire, loin au-dessus du décor
 	local boite = atelier(scene)
 	for _, q in { { V(150, 2, 150), 0, 62, 0 }, { V(150, 2, 150), 0, -62, 0 }, { V(2, 126, 150), 74, 0, 0 }, { V(2, 126, 150), -74, 0, 0 }, { V(150, 126, 2), 0, 0, 74 }, { V(150, 126, 2), 0, 0, -74 } } do
 		Bestiaire.piece(boite, q[1], ciel * CF(q[2], q[3], q[4]), NUIT, "bloc").CastShadow = false

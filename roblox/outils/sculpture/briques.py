@@ -86,7 +86,7 @@ def briques(v, t, k, pas, mini=1.7, joint=.045, ton=.035, graine=1):
 
 # ---------------------------------------------------------------- réglages : écart entre deux plots, en studs du modèle
 PAS = dict(MontagneA=7., MontagneB=7., Fuji=18., NuageA=2.6, NuageB=2.6, NuageC=2.6, GrandArbre=2.4, SakuraA=1.5, SakuraB=1.35, SakuraC=1.25, Erable=1.35, Buisson=1., RocherA=.9, RocherB=1.4, RocherC=.5, Dragon=.5, Bonsai=.6)
-SANS = {"PaveA", "PaveB", "PaveC", "LanterneCiel", "PetalesSolA", "PetalesSolB", "PetalesSolC", "PetalesSolD", "Tatami", "TapisVIP", "Guirlande", "HerbeTouffe", "Roseaux", "Paravent"}
+SANS = {"Socle", "PaveA", "PaveB", "PaveC", "LanterneCiel", "PetalesSolA", "PetalesSolB", "PetalesSolC", "PetalesSolD", "Tatami", "TapisVIP", "Guirlande", "HerbeTouffe", "Roseaux", "Paravent"}
 SANS_MUR = {"Dragon", "Bonsai", "ChatFortune", "LionA", "LionB", "Banniere", "PanneauVIP", *SANS}
 
 def doux(c, force):

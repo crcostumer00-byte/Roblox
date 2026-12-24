@@ -1,50 +1,68 @@
--- Écran montré pendant que le jeu fabrique les modèles sculptés puis pose le village (une seule fois).
--- Rend une fonction : à appeler quand le village est là.
+-- Écran montré pendant que le jeu fabrique les modèles sculptés puis pose le village (une seule fois) : la maquette en
+-- briques (voir Maquette) se monte au rythme du chargement. Rend une fonction : à appeler quand le village est là.
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 
 local Interface = require(script.Parent.Interface)
 local Maillages = require(script.Parent.Maillages)
 local creer = Interface.creer
 
-local MOTS = { "RÉVEIL DES BESTIOLINI", "ON LACE 200 BASKETS", "CUISSON DES SPAGHETTI", "GONFLAGE DES POINGS", "ON CHERCHE LE CERVEAU", "CERVEAU PAS TROUVÉ", "TANT PIS, ON LANCE" }
+local MOTS = {
+	"Réveil des bestiolini", "On lace deux cents baskets", "Cuisson des spaghetti", "Montage du torii, brique par brique",
+	"On cherche le cerveau", "Cerveau introuvable", "Tant pis, on lance",
+}
+local VOILE = Color3.fromRGB(58, 44, 66)
 
 return function(): () -> ()
-	local fini = false
-	local ecran = creer("ScreenGui", { Name = "Chargement", IgnoreGuiInset = true, DisplayOrder = 100, ResetOnSpawn = false }, Players.LocalPlayer:WaitForChild("PlayerGui"))
-	local K, cadre, texte = Interface.COULEURS, Interface.cadre, Interface.texte
 	local px, part = UDim2.fromOffset, UDim2.fromScale
-	local fond = creer("Frame", { Size = part(1, 1), BackgroundColor3 = Color3.fromRGB(255, 150, 44), BorderSizePixel = 0 }, ecran)
-	creer("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(190, 90, 150)) }, fond)
-	-- plots géants, décalés une rangée sur deux
-	for i = 0, 11 do
-		for j = 0, 6 do
-			cadre({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new((i + 0.5) / 12, 0, (j + 0.5) / 7, 0), Size = px(46, 46), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.9 }, fond, 11)
-		end
+	local ecran = creer("ScreenGui", { Name = "Chargement", IgnoreGuiInset = true, DisplayOrder = 100, ResetOnSpawn = false }, Players.LocalPlayer:WaitForChild("PlayerGui"))
+	local voile = creer("Frame", { Name = "Voile", Size = part(1, 1), BackgroundColor3 = VOILE, BorderSizePixel = 0, ZIndex = 5 }, ecran)
+	local function voiler(transparence: number, duree: number)
+		TweenService:Create(voile, TweenInfo.new(duree, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = transparence }):Play()
 	end
-	local milieu = creer("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = part(0.5, 0.5), Size = px(760, 380), BackgroundTransparency = 1 }, fond)
-	Interface.redimensionnable(milieu)
-	local gant = Interface.icone("gant", { AnchorPoint = Vector2.new(0.5, 0.5), Position = px(380, 90), Size = px(190, 190) }, milieu)
-	texte({ Position = px(0, 180), Size = px(760, 74), Text = "POING FINAL" }, milieu, 7)
-	local titre = texte({ Position = px(80, 268), Size = px(600, 30), Text = MOTS[1], TextColor3 = K.jaune }, milieu, 3.4)
-	local rail = cadre({ Position = px(120, 316), Size = px(520, 40), BackgroundColor3 = K.fond }, milieu, 9, 4.5)
-	local barre = cadre({ Size = part(0, 1), BackgroundColor3 = K.vert }, rail, 9)
-	Interface.degrade(barre, 180)
-	local pct = texte({ Position = px(160, 8), Size = px(200, 24), Text = "0 %", ZIndex = 3 }, rail, 3)
+	Interface.cacher(true)
+	Maillages.preparerBriques()
+
+	local pied = creer("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = part(0.5, 0.965), Size = px(560, 26), BackgroundTransparency = 1 }, ecran)
+	Interface.redimensionnable(pied)
+	local mot = Interface.texte({ Size = part(1, 1), Text = MOTS[1], TextColor3 = Color3.fromRGB(255, 240, 218) }, pied, 0)
+	mot.Font = Enum.Font.GothamMedium
+
+	local ok, avancer, ranger = pcall(require(script.Parent.Maquette).monter)
+	if not ok then
+		warn(`[PoingFinal] maquette : {avancer}`)
+		avancer, ranger = function() end, function() end
+	else
+		voiler(1, 0.5)
+	end
+	local fini = false
 	task.spawn(function()
 		while not fini do
-			barre.Size = part(math.max(0.03, Maillages.avancee), 1)
-			pct.Text = `{math.floor(Maillages.avancee * 100)} %`
-			gant.Rotation = math.sin(os.clock() * 5) * 12
-			titre.Text = MOTS[math.min(#MOTS, 1 + math.floor(Maillages.avancee * #MOTS))]
-			task.wait()
+			(avancer :: any)(Maillages.avancee * 0.94)
+			mot.Text = `{MOTS[math.min(#MOTS, 1 + math.floor(Maillages.avancee * (#MOTS - 1)))]}, {math.floor(Maillages.avancee * 94)} %`
+			task.wait(0.1)
 		end
 	end)
 	Maillages.preparerTout(45)
-	fini = true
-	barre.Size, pct.Text = part(1, 1), "100 %"
-	titre.Text = "ON POSE LE VILLAGE"
+	fini = true;
+	(avancer :: any)(1)
+	mot.Text = "On pose le village"
+
+	local sorti = false
 	local function finir()
-		ecran:Destroy()
+		if sorti then
+			return
+		end
+		sorti = true
+		voiler(0, 0.35)
+		task.delay(0.4, function()
+			(ranger :: any)()
+			pied.Visible = false
+			Interface.cacher(false)
+			voiler(1, 0.6)
+			task.wait(0.65)
+			ecran:Destroy()
+		end)
 	end
 	task.delay(25, finir) -- une erreur ailleurs ne doit jamais laisser le joueur devant cet écran
 	return finir

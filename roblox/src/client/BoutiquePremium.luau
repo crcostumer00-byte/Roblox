@@ -76,19 +76,19 @@ local function dessinerAura(o, f)
 	for i = 1, 26 do
 		local t = 0.2 + i % 4 * 0.11
 		local p = Instance.new("Part")
-		p.Anchored, p.Material, p.Size = true, Enum.Material.Neon, Vector3.new(t, t * (if o.effets[1] == "eclairs" then 4 else 1.4), t)
+		p.Anchored, p.Material, p.Size = true, Enum.Material.SmoothPlastic, Vector3.new(t, t * (if o.effets[1] == "eclairs" then 4 else 1.4), t)
 		p.Color = if i % 3 == 0 then BLANC:Lerp(o.accent, 0.35) else o.accent:Lerp(o.couleur, i % 2 * 0.6)
 		p.Parent = v
 		grains[i] = p
 	end
 	local function animer(t: number)
 		for i, p in grains do
-			local u = (t * (0.35 + i % 3 * 0.12) + i * 0.29) % 1
-			local a, r = i * 2.4 + t * 0.9, 1.7 + i % 4 * 0.3
-			p.CFrame = CFrame.new(math.cos(a) * r, 0.2 + u * 5.8, math.sin(a) * r) * CFrame.Angles(t * 2 + i, a, i)
+			local u = (t * (0.16 + i % 3 * 0.05) + i * 0.29) % 1
+			local a, r = i * 2.4 + t * 0.35, 1.7 + i % 4 * 0.3
+			p.CFrame = CFrame.new(math.cos(a) * r, 0.2 + u * 5.8, math.sin(a) * r) * CFrame.Angles(t * 0.6 + i, a, i)
 			p.Transparency = math.max(0, u - 0.7) * 3
 			if o.arc then
-				p.Color = Color3.fromHSV((t * 0.3 + i * 0.07) % 1, 0.75, 1)
+				p.Color = Color3.fromHSV((t * 0.06 + i * 0.07) % 1, 0.5, 0.95)
 			end
 		end
 	end

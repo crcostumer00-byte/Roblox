@@ -218,7 +218,7 @@ F.services = {
 			return p
 		end,
 	},
-	RunService = { studio = true, IsStudio = function(s) return s.studio end, rendu = {}, BindToRenderStep = function(s, _, _, f) table.insert(s.rendu, f) end, PreSimulation = signal(), Heartbeat = signal(), RenderStepped = signal() },
+	RunService = { studio = true, IsStudio = function(s) return s.studio end, rendu = {}, BindToRenderStep = function(s, nom, _, f) s.rendu[nom] = f end, UnbindFromRenderStep = function(s, nom) s.rendu[nom] = nil end, PreSimulation = signal(), Heartbeat = signal(), RenderStepped = signal() },
 }
 
 -- ReplicatedStorage : les modules d'un côté, les vrais objets de l'autre
@@ -265,7 +265,7 @@ for _, d in { "src/partage", "src/client", "src/serveur" } do
 	for _, f in fs.readDir(d) do sources[d .. "/" .. f] = fs.readFile(d .. "/" .. f) end
 end
 function F.source(chemin)
-	return (assert(sources[chemin], chemin):gsub("[%w_]+%.AbsoluteSize", "TAILLE_ECRAN"):gsub("%.Parent = ReplicatedStorage", ".Parent = RESERVE"):gsub("workspace%.Terrain", "TERRAIN"):gsub("workspace%.CurrentCamera", "CAMERA"):gsub("%.Parent = joueur\n", ".Parent = RESERVE\n"))
+	return (assert(sources[chemin], chemin):gsub("[%w_]+%.AbsoluteSize", "TAILLE_ECRAN"):gsub("camera%.ViewportSize", "TAILLE_ECRAN"):gsub("%.Parent = ReplicatedStorage", ".Parent = RESERVE"):gsub("workspace%.Terrain", "TERRAIN"):gsub("workspace%.CurrentCamera", "CAMERA"):gsub("%.Parent = joueur\n", ".Parent = RESERVE\n"))
 end
 local function charger(d)
 	local c = if type(d) == "string" then d else d.chemin:gsub("^RS/Partage", "src/partage")

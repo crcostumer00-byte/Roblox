@@ -22,9 +22,9 @@ local Interface = {
 	POLICE = Enum.Font.GothamBlack,
 	COULEURS = {
 		noir = NOIR, blanc = BLANC, fond = rgb(24, 23, 32), fond2 = rgb(50, 49, 66),
-		vert = rgb(104, 212, 40), rouge = rgb(232, 48, 52), bleu = rgb(54, 146, 246), violet = rgb(152, 66, 238),
-		orange = rgb(255, 162, 36), jaune = rgb(255, 208, 64), gris = rgb(128, 130, 150), argent = rgb(124, 236, 62), portee = rgb(255, 138, 48), cristal = rgb(96, 208, 255),
-		turquoise = rgb(48, 156, 150),
+		vert = rgb(96, 176, 82), rouge = rgb(206, 74, 68), bleu = rgb(72, 134, 200), violet = rgb(136, 96, 188),
+		orange = rgb(232, 154, 70), jaune = rgb(242, 202, 98), gris = rgb(128, 130, 150), argent = rgb(140, 208, 104), portee = rgb(236, 144, 82), cristal = rgb(122, 192, 226),
+		turquoise = rgb(66, 146, 142),
 	},
 }
 local K = Interface.COULEURS
@@ -155,9 +155,9 @@ function Interface.bouton(props, parent, couleur: Color3, legende: string, optio
 	local t = texte(q, f, if h < 40 then 2 elseif h < 70 then 2.6 else 3.4)
 
 	b.MouseEnter:Connect(function()
-		vers(taille, 0.2, Enum.EasingStyle.Back, { Scale = 1.06 })
+		vers(taille, 0.18, Enum.EasingStyle.Quad, { Scale = 1.03 })
 		if icone then
-			vers(icone, 0.25, Enum.EasingStyle.Back, { Rotation = -10 })
+			vers(icone, 0.2, Enum.EasingStyle.Quad, { Rotation = -4 })
 		end
 	end)
 	b.MouseLeave:Connect(function()
@@ -170,7 +170,7 @@ function Interface.bouton(props, parent, couleur: Color3, legende: string, optio
 		vers(taille, 0.06, Enum.EasingStyle.Quad, { Scale = 0.92 })
 	end)
 	b.MouseButton1Up:Connect(function()
-		vers(taille, 0.2, Enum.EasingStyle.Back, { Scale = 1.03 })
+		vers(taille, 0.18, Enum.EasingStyle.Quad, { Scale = 1.02 })
 	end)
 	return b, t
 end
@@ -482,6 +482,10 @@ function Interface.fenetre(nom: string, titre: string, couleur: Color3, largeur:
 	return fenetres[nom]
 end
 -- Réduction des fenêtres sur l'écran du joueur (CanvasPosition se compte en vrais pixels).
+-- Tout l'écran de jeu, caché pendant le chargement.
+function Interface.cacher(oui: boolean)
+	racine.Visible = not oui
+end
 function Interface.echelle(): number
 	return echelles[1].Scale
 end
@@ -539,7 +543,7 @@ function Interface.ouvrir(nom: string?)
 				f.maj()
 			end
 			f.cadre.Position = f.place + (if f.droite then px(60, 0) else px(0, 26)) -- elle arrive en glissant
-			vers(f.cadre, 0.18, Enum.EasingStyle.Back, { Position = f.place })
+			vers(f.cadre, 0.22, Enum.EasingStyle.Quad, { Position = f.place })
 		end
 	end
 	voile.Visible = ouverte ~= nil and not ouverte.droite
@@ -819,10 +823,10 @@ function Interface.chezSoi(oui: boolean)
 	appliquer()
 end
 appliquer()
--- Petits mouvements permanents : la flèche du guide rebondit.
+-- Petits mouvements permanents : la flèche du guide flotte.
 function Interface.animer(t: number)
 	if guide.Visible then
-		iGuide.Position = px(260, 52 + math.abs(math.sin(t * 4)) * 10)
+		iGuide.Position = px(260, 55 + math.sin(t * 1.8) * 3)
 	end
 end
 
@@ -834,9 +838,10 @@ function Interface.envoler(contenu: string, couleur: Color3, x: number, y: numbe
 		Interface.icone(icone, { Size = px(36, 36), Position = px(20, 2) }, f)
 	end
 	local t = texte({ Size = px(130, 40), Position = px(if icone then 60 else 30, 0), Text = contenu, TextColor3 = couleur, TextXAlignment = if icone then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center }, f, 3)
-	TweenService:Create(f, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = part(x + (math.random() - 0.5) * 0.06, y - 0.13) }):Play()
+	TweenService:Create(f, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = part(x + (math.random() - 0.5) * 0.03, y - 0.08) }):Play()
 	task.delay(0.45, function()
-		TweenService:Create(t, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
+		vers(t, 0.25, Enum.EasingStyle.Quad, { TextTransparency = 1 })
+		vers(t:FindFirstChildOfClass("UIStroke"), 0.2, Enum.EasingStyle.Quad, { Transparency = 1 })
 		task.wait(0.25)
 		f:Destroy()
 	end)
@@ -854,8 +859,8 @@ function Interface.bulle(piece: BasePart, haut: number, parent: Instance): (stri
 		g.Enabled = contenu ~= nil
 		if contenu then
 			t.Text = contenu
-			e.Scale = 0.2
-			TweenService:Create(e, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+			e.Scale = 0.92
+			TweenService:Create(e, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 		end
 	end
 end
@@ -864,13 +869,16 @@ end
 local annonceLibre = 0
 local function montrerAnnonce(contenu: string, couleur: Color3)
 	local f = creer("Frame", { Name = "Annonce", AnchorPoint = CENTRE, Position = part(0.5, 0.29), Size = px(760, 60), BackgroundTransparency = 1, ZIndex = 9 }, racine)
-	local e = creer("UIScale", { Scale = 0.2 }, f)
+	local e = creer("UIScale", { Scale = echelles[1].Scale * 0.92 }, f)
 	local t = texte({ Size = part(1, 1), Text = contenu, TextColor3 = BLANC, ZIndex = 9 }, f, 5.5)
 	creer("UIGradient", { Rotation = 90, Color = ColorSequence.new(couleur:Lerp(BLANC, 0.45), couleur) }, t)
-	vers(e, 0.3, Enum.EasingStyle.Back, { Scale = echelles[1].Scale })
+	vers(e, 0.3, Enum.EasingStyle.Quad, { Scale = echelles[1].Scale })
+	t.TextTransparency = 1
+	vers(t, 0.3, Enum.EasingStyle.Quad, { TextTransparency = 0 })
 	task.delay(1.8, function()
-		TweenService:Create(e, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 0 }):Play()
-		task.wait(0.2)
+		vers(t, 0.25, Enum.EasingStyle.Quad, { TextTransparency = 1 })
+		vers(t:FindFirstChildOfClass("UIStroke"), 0.2, Enum.EasingStyle.Quad, { Transparency = 1 })
+		task.wait(0.25)
 		f:Destroy()
 	end)
 end
