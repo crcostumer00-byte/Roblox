@@ -1,8 +1,9 @@
--- Gants, sculptés dans Blender (outils/sculpture/gants.py) ou à défaut dessinés par le code : mêmes pièces sur les poings des joueurs et dans les vitrines de la boutique.
+-- Gants, sculptés dans Blender (outils/sculpture/gants.py) ou à défaut dessinés par le code : mêmes pièces sur les poings des joueurs et dans les vitrines de la boutique. Ce qui bouge autour : EffetsGants.
 -- Repère d'une main R15 : bras pendant, les phalanges sont vers -y et le pouce vers -z.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local EffetsGants = require(script.Parent.EffetsGants)
 local Maillages = require(script.Parent.Maillages)
 local Objets = require(ReplicatedStorage:WaitForChild("Partage").Objets)
 
@@ -126,43 +127,27 @@ local FORMES: { [string]: () -> { Piece } } = {
 	end,
 }
 
-local TEXTURES = { feu = "rbxasset://textures/particles/fire_main.dds", etincelles = "rbxasset://textures/particles/sparkles_main.dds" }
-local function particules(g, main: BasePart)
-	local e = Instance.new("ParticleEmitter")
-	local feu = g.particules == "feu"
-	e.Texture = TEXTURES[g.particules]
-	e.Color = ColorSequence.new(g.accent, g.couleur:Lerp(g.accent, 0.5))
-	e.Size = if feu then NumberSequence.new(0.9, 0) else NumberSequence.new(0.28, 0)
-	e.Transparency = NumberSequence.new(0.2, 1)
-	e.Lifetime = NumberRange.new(0.25, 0.5)
-	e.Rate = if feu then 22 else 9
-	e.Speed = NumberRange.new(0.5, 1.6)
-	e.SpreadAngle = Vector2.new(180, 180)
-	e.LightEmission = 0.8
-	e.LightInfluence = 0
-	e.Parent = main
-end
-
 -- Construit un gant autour d'une main et d'un avant-bras déjà placés. pose(piece, membre, decalage) règle la position.
-function Gants.construire(g, main: BasePart, bras: BasePart, parent: Instance, pose: (BasePart, BasePart, CFrame) -> ())
-	local premiere = nil
-	local modele = Maillages.modele("gant-" .. g.id)
-	for _, m in modele or {} do -- gant sculpté : le côté gauche a ses propres pièces
-		local membre = if m.nom:sub(1, 4) == "bras" then bras else main
-		if (m.nom:sub(-1) == "G") == (main.Name:sub(1, 4) == "Left") then
+-- pret : appelé plus tard si le modèle sculpté n'est pas encore fabriqué (en attendant, dessin simple).
+function Gants.construire(g, main: BasePart, bras: BasePart, parent: Instance, pose: (BasePart, BasePart, CFrame) -> (), pret: (() -> ())?): { EffetsGants.Piece }
+	local pieces: { EffetsGants.Piece } = {}
+	local modele = Maillages.gant(g.id, main.Name:sub(1, 4) == "Left", pret)
+	if modele then
+		for _, m in modele do
+			local membre = if m.nom:sub(1, 4) == "bras" then bras else main
 			local e = (if membre == bras then LARGE_BRAS else LARGE_MAIN) * membre.Size.X
 			local p = m.piece:Clone()
 			p.Name = "PieceGant"
 			p.Size = m.piece.Size * e
 			p.Massless, p.Anchored = true, false
-			pose(p, membre, CFrame.new(m.cadre.Position * e))
+			local decalage = CFrame.new(m.cadre.Position * e)
+			pose(p, membre, decalage)
 			p.Parent = parent
-			premiere = premiere or p
+			table.insert(pieces, { piece = p, membre = membre, decalage = decalage, arc = tonumber(m.nom:match("Arc(%d+)")), tourne = m.nom:sub(1, 4) == "halo" })
 		end
-	end
-	if modele then
 		main.Transparency = 1 -- le poing sculpté prend la place de la main
-		return premiere
+		EffetsGants.peindre(pieces, 0)
+		return pieces
 	end
 	for _, d in FORMES[g.forme]() do
 		local membre = if d.bras then bras else main
@@ -179,9 +164,9 @@ function Gants.construire(g, main: BasePart, bras: BasePart, parent: Instance, p
 		p.Massless, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
 		pose(p, membre, CFrame.new(d.cf.Position * e) * (d.cf - d.cf.Position))
 		p.Parent = parent
-		premiere = premiere or p
+		table.insert(pieces, { piece = p, membre = membre, decalage = CFrame.new(), arc = nil, tourne = false })
 	end
-	return premiere
+	return pieces
 end
 
 -- Met le gant sur les deux poings (ou l'enlève si id est vide).
@@ -205,15 +190,17 @@ function Gants.mettre(personnage: Model, id: string?)
 	for _, cote in { "Right", "Left" } do
 		local main, bras = personnage:FindFirstChild(cote .. "Hand"), personnage:FindFirstChild(cote .. "LowerArm")
 		if main and bras and main:IsA("BasePart") and bras:IsA("BasePart") then
-			local p = Gants.construire(g, main, bras, dossier, function(piece, membre, decalage)
+			local pieces = Gants.construire(g, main, bras, dossier, function(piece, membre, decalage)
 				piece.CFrame = membre.CFrame * decalage
 				local w = Instance.new("Weld")
 				w.Part0, w.Part1, w.C0 = membre, piece, decalage
 				w.Parent = piece
+			end, function() -- le modèle sculpté vient d'arriver
+				if dossier.Parent == personnage then
+					Gants.mettre(personnage, id)
+				end
 			end)
-			if g.particules and p then
-				particules(g, p)
-			end
+			EffetsGants.allumer(g, pieces, main, bras)
 		end
 	end
 	dossier.Parent = personnage
@@ -246,7 +233,7 @@ end
 -- Couleur de la traînée du poing (nil : celle de l'attaque).
 function Gants.sillage(joueur: Player?): Color3?
 	local g = joueur and Objets.parId.gant[joueur:GetAttribute("Gant") or ""]
-	return g and g.sillage
+	return if not g then nil elseif g.arc then EffetsGants.teinte(1) else g.sillage
 end
 
 return Gants

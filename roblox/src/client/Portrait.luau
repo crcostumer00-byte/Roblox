@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Partage = ReplicatedStorage:WaitForChild("Partage")
 local Creatures = require(Partage.Creatures)
 local Bestiaire = require(script.Parent.Bestiaire)
+local EffetsGants = require(script.Parent.EffetsGants)
 local Gants = require(script.Parent.Gants)
 local creer = require(script.Parent.Interface).creer
 
@@ -37,7 +38,8 @@ function Portrait.creature(c: Creatures.Creature, props, parent: Instance, silho
 	return v
 end
 
-function Portrait.gant(g, props, parent: Instance): ViewportFrame
+-- actif() : vrai quand la vignette est à l'écran, pour ne pas animer le reste.
+function Portrait.gant(g, props, parent: Instance, actif: () -> boolean): ViewportFrame
 	local v, camera = vitrine(props, parent)
 	local function peau(taille: Vector3): Part
 		return creer("Part", { Color = Color3.fromRGB(240, 180, 138), Material = Enum.Material.SmoothPlastic, Anchored = true, Size = taille }, v)
@@ -45,13 +47,20 @@ function Portrait.gant(g, props, parent: Instance): ViewportFrame
 	local main, bras = peau(Vector3.new(1, 0.3, 1)), peau(Vector3.new(1, 1.052, 1))
 	main.CFrame = CFrame.Angles(math.pi, 0, 0) -- le poing vers le haut
 	bras.CFrame = main.CFrame * CFrame.new(0, 0.676, 0)
-	if g then
-		Gants.construire(g, main, bras, v, function(p, membre, decalage)
+	local function monter()
+		for _, p in v:GetChildren() do
+			if p.Name == "PieceGant" then
+				p:Destroy()
+			end
+		end
+		local pieces = Gants.construire(g, main, bras, v, function(p, membre, decalage)
 			p.Anchored = true
 			p.CFrame = membre.CFrame * decalage
-		end)
+		end, monter)
+		EffetsGants.animer(pieces, actif)
 	end
-	camera.CFrame = CFrame.lookAt(Vector3.new(2.6, 1.8, 4.2), Vector3.new(0, -0.38, 0))
+	monter()
+	camera.CFrame = CFrame.lookAt(Vector3.new(4.55, 1.9, 2.55), Vector3.new(0, -0.28, 0))
 	return v
 end
 

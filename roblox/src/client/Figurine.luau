@@ -59,11 +59,16 @@ function Figurine.habiller(self, gant)
 		g.piece:Destroy()
 	end
 	table.clear(self.gants)
+	self.gant = gant
 	if gant then
 		for _, cote in { "Right", "Left" } do
 			Gants.construire(gant, self.corps[cote .. "Hand"], self.corps[cote .. "LowerArm"], self.vitrine, function(p, membre, decalage)
 				p.Anchored = true
 				table.insert(self.gants, { piece = p, membre = membre.Name, decalage = decalage })
+			end, function()
+				if self.gant == gant then
+					self:habiller(gant)
+				end
 			end)
 		end
 	end

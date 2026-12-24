@@ -1,5 +1,5 @@
 """python3 montrer.py sortie.png id… : rendu Blender (Cycles) d'une planche de modèles."""
-import sys, os, math, numpy as np, bpy
+import colorsys, sys, os, math, numpy as np, bpy
 from mathutils import Vector
 ICI = os.path.dirname(os.path.abspath(__file__)); sortie, ids = sys.argv[1], sys.argv[2:]
 bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene
@@ -15,13 +15,15 @@ for i, n in enumerate(ids):
     for k in range(int(d["n"])):
         v, t, neon = d[f"v_{k}"], d[f"t_{k}"], str(d[f"mat_{k}"]) == "Neon"
         if n.startswith("gant"):
-            if str(d[f"nom_{k}"])[-1] == "G": continue
-            v = v + [0, .8 if str(d[f"nom_{k}"]) == "main" else 1.476, 0]
+            v = (v * [1.45, 1, 1.45] + [0, .676, 0]) if str(d[f"nom_{k}"])[:4] == "bras" else v * [1.26, 1.2, 1.26]
+            v = v * [1, -1, -1] + [0, 1.25, 0]  # comme dans la boutique : poing vers le haut
         v = np.stack([-v[:, 0], v[:, 2], v[:, 1]], 1) * float(os.environ.get("ECHELLE", 1))  # Roblox (y en haut, face -z) vers Blender
         R = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]])
         v = v @ R.T + np.array([(i % col - (col - 1) / 2) * e, (i // col) * e * 1.15, 0])
         me = bpy.data.meshes.new(n); me.from_pydata(v.tolist(), [], t.tolist()); me.shade_smooth()
-        c = d[f"s_{k}"] * d[f"c_{k}"]; A = me.color_attributes.new("c", "FLOAT_COLOR", "POINT")
+        c = d[f"s_{k}"] * d[f"c_{k}"]
+        if "Arc" in str(d[f"nom_{k}"]): c = c * colorsys.hsv_to_rgb((int(str(d[f"nom_{k}"]).split("Arc")[1]) * .13) % 1, .62, 1)
+        A = me.color_attributes.new("c", "FLOAT_COLOR", "POINT")
         lin = np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); A.data.foreach_set("color", np.hstack([lin, np.ones((len(c), 1))]).ravel())
         o = bpy.data.objects.new(n, me); me.materials.append(M[neon]); S.collection.objects.link(o)
 def lampe(genre, pos, force, coul, taille=8):

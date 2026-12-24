@@ -346,6 +346,10 @@ function Interface.redimensionnable(f: GuiObject)
 end
 local grandir = Interface.redimensionnable
 ecran:GetPropertyChangedSignal("AbsoluteSize"):Connect(ajuster)
+-- Réduction des fenêtres sur l'écran du joueur (CanvasPosition se compte en vrais pixels).
+function Interface.echelle(): number
+	return echelles[1].Scale
+end
 
 ---------------------------------------------------------------- fenêtres
 local fenetres: { [string]: any } = {}

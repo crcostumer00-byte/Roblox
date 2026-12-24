@@ -35,13 +35,21 @@ do
 	for h = 0, 600, 7 do local _, reste = Eco.evenement(h); assert(reste > 0 and reste <= 300) end
 	assert(Eco.bonusIndex("1a,1b,1c,1d,1e,2a") == 1.1)
 	print("format", Eco.format(9.5), Eco.format(999), Eco.format(1530), Eco.format(2e6), Eco.format(3.2e12))
+	-- 25 gants : quatre par rareté et un suprême, prix et bonus qui montent
+	local n = {}
+	for i, g in Obj.gants do
+		n[g.rarete] = (n[g.rarete] or 0) + 1
+		local avant = Obj.gants[i - 1]
+		assert(not avant or g.prix > avant.prix and g.portee >= avant.portee and g.des >= avant.des and g.rarete >= avant.rarete and Obj.raretes[g.rarete], g.id)
+	end
+	assert(#Obj.gants == 25 and table.concat(n, ",") == "4,4,4,4,4,4,1")
 	-- achats
 	local a = { Pieces = 100, Attaques = "", Attaque = "Eclair", Gants = "", Gant = "" }
 	assert(not Obj.acheter("attaque", "Final", a) and not Obj.acheter("x", "Toupie", a) and not Obj.acheter("gant", 5, a))
 	local r = Obj.acheter("gant", "bandes", a); assert(r.Pieces == 0 and r.Gant == "bandes")
 	for c, v in r do a[c] = v end
 	assert(Obj.acheter("gant", "bandes", a).Gant == "" and Obj.acheter("attaque", "Eclair", a).Attaque == "Eclair")
-	local bonus, nb = Obj.bonus("Eclair,Toupie", "cuir"); assert(math.abs(bonus - 1.2 * 1.1) < 1e-9 and nb == 3)
+	local bonus, nb = Obj.bonus("Eclair,Toupie", "cuir"); assert(math.abs(bonus - 1.2 * 1.05) < 1e-9 and nb == 2)
 end
 do -- quêtes du jour, série, gains hors ligne, classement
 	local Q = M("Quetes")

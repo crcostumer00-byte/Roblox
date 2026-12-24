@@ -9,6 +9,7 @@ from mathutils.bvhtree import BVHTree
 from skimage.measure import marching_cubes
 
 OMBRE = np.array([0.66, 0.56, 0.82])  # teinte des ombres : violet doux du couchant
+NEUTRE = np.array([0.62, 0.58, 0.68])  # ombres des gants : leurs matières restent reconnaissables
 CHAUD = np.array([0.84, 0.56, 0.58])  # ombres de la peau et des couleurs vives
 
 
@@ -72,11 +73,11 @@ def boule(f, fin):
     return (v * (f.t / 2)) @ f.R.T + f.o, t
 
 
-def mailler(g, bruit=None):
+def mailler(g, bruit=None, fin=False):
     if len(g) == 1 and g[0].f == "Sphere" and not bruit:
         return boule(g[0], 2 if g[0].t.max() < .75 else 3)
     bas, haut = np.min([f.bas for f in g], 0), np.max([f.haut for f in g], 0)
-    pas = float(np.clip(min(f.mince for f in g) / 4, .03, .09))
+    pas = float(np.clip(min(f.mince for f in g) / (4 if not fin else 5), .03 if not fin else .012, .09 if not fin else .04))
     pas = max(pas, float(((haut - bas + .3).prod() / 2.2e6) ** (1 / 3)))
     bas, haut = bas - pas * 3, haut + pas * 3
     axes = [np.arange(bas[i], haut[i] + pas, pas) for i in range(3)]
@@ -85,12 +86,12 @@ def mailler(g, bruit=None):
     return v + bas, t
 
 
-def alleger(v, t, but):
+def alleger(v, t, but, lisse=3):
     if len(t) <= but:
         return v, t
     m = bpy.data.meshes.new("m"); m.from_pydata(v.tolist(), [], t.tolist())
     o = bpy.data.objects.new("m", m); bpy.context.scene.collection.objects.link(o)
-    s = o.modifiers.new("s", "SMOOTH"); s.factor, s.iterations = .5, 3
+    s = o.modifiers.new("s", "SMOOTH"); s.factor, s.iterations = .5, lisse
     d = o.modifiers.new("d", "DECIMATE"); d.ratio = but / len(t)
     r = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
     r.calc_loop_triangles()
@@ -139,14 +140,14 @@ def sculpter(formes, budget=2600, sol=True, portee=None, bruit=None, membres=Fal
     blocs = []
     for cle, fs in groupes.items():
         for g in amas(fs):
-            blocs.append([cle, g, *mailler(g, bruit and bruit(g))])
+            blocs.append([cle, g, *mailler(g, bruit and bruit(g), membres)])
     # ce qui est caché dans une autre couleur disparaît
     for i, b in enumerate(blocs):
         v, t = b[2], b[3]
         cache = np.zeros(len(v), bool)
         lo, hi = v.min(0), v.max(0)
         for j, a in enumerate(blocs):
-            if i != j and not (membres and a[0][0] != b[0][0]):
+            if i != j and not (membres and a[0][0][:4] != b[0][0][:4]):
                 pres = [f for f in a[1] if np.all(f.bas < hi) and np.all(f.haut > lo)]
                 if pres:
                     cache |= union(pres, v) < -marge
@@ -154,7 +155,7 @@ def sculpter(formes, budget=2600, sol=True, portee=None, bruit=None, membres=Fal
     blocs = [b for b in blocs if len(b[3])]
     S = [aire(b[2], b[3]) ** .75 for b in blocs]
     for b, s in zip(blocs, S):
-        b[2], b[3] = alleger(b[2], b[3], max(28 if s < .3 else 60, int(budget * s / sum(S))))
+        b[2], b[3] = alleger(b[2], b[3], max(28 if s < .3 else 60, int(budget * s / sum(S))), 1 if membres else 3)
     tous_v, tous_t = [], []
     for b in blocs:
         tous_t += (b[3] + len(tous_v)).tolist(); tous_v += b[2].tolist()
@@ -185,7 +186,7 @@ def sculpter(formes, budget=2600, sol=True, portee=None, bruit=None, membres=Fal
             ao = np.clip((ao - .25) / .7, 0, 1) ** .85
             h = (v[:, 1] - bas) / max(haut - bas, .1)
             lum = np.clip(.5 + .5 * n[:, 1], 0, 1)
-            ombre = 1 - (1 - (CHAUD if base[0] > .85 and base[0] - base[2] > .3 else OMBRE)) * ((1 - ao) * .85 + (1 - lum) * .22 + (1 - h) * .16)[:, None]
+            ombre = 1 - (1 - (CHAUD if base[0] > .85 and base[0] - base[2] > .3 else NEUTRE if membres else OMBRE)) * ((1 - ao) * .85 + (1 - lum) * .22 + (1 - h) * .16)[:, None]
             coul = base * np.clip(ombre, 0, 1)
             clair = np.clip(lum * ao - .62, 0, 1)[:, None] * .55
             coul += (np.array([1, .95, .8]) - coul) * clair * (.35 + .3 * base.max())

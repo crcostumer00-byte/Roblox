@@ -8,6 +8,7 @@ local Attaques = require(Partage.Attaques)
 local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
 local Objets = require(Partage.Objets)
+local EffetsGants = require(script.Parent.EffetsGants)
 local Figurine = require(script.Parent.Figurine)
 local Interface = require(script.Parent.Interface)
 local Portrait = require(script.Parent.Portrait)
@@ -47,12 +48,19 @@ end
 local LARGEUR, HAUTEUR = 184, 314
 type Carte = { objet: any, genre: string, bouton: TextButton, legende: TextLabel, animer: ((number) -> ())? }
 local cartes: { Carte } = {}
+local arcs: { UIGradient } = {} -- dégradés qui tournent sans arrêt
 
 local function carte(genre: string, objet, i: number, page): (Carte, Frame)
-	local r = Creatures.raretes[objet.rarete]
+	local r = if genre == "gant" then Objets.raretes[objet.rarete] else Creatures.raretes[objet.rarete]
 	local f = cadre({ Name = objet.id, Position = px(4 + (i - 1) * (LARGEUR + 12), 4), Size = px(LARGEUR, HAUTEUR), BackgroundColor3 = r.couleur:Lerp(Color3.new(0, 0, 0), 0.12) }, page, 12, 3.5)
-	creer("UIGradient", { Rotation = 70, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(130, 120, 150)) }, f)
-	texte({ Size = px(LARGEUR - 14, 30), Position = px(7, 7), Text = objet.nom }, f)
+	local degrade = creer("UIGradient", { Rotation = 70, Color = if r.arc then EffetsGants.ARC else ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(130, 120, 150)) }, f)
+	if r.arc then
+		table.insert(arcs, degrade)
+	end
+	local titre = texte({ Size = px(LARGEUR - 14, 30), Position = px(7, 7), Text = objet.nom }, f)
+	if objet.arc and not r.arc then -- nom aux couleurs de l'arc-en-ciel
+		table.insert(arcs, creer("UIGradient", { Color = EffetsGants.ARC }, titre))
+	end
 	texte({ Size = px(LARGEUR - 14, 18), Position = px(7, 37), Text = r.nom, TextColor3 = r.couleur:Lerp(Color3.new(1, 1, 1), 0.55) }, f, 2)
 	local b, legende = Interface.penche({ Name = "Acheter", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = px(LARGEUR - 20, 42) }, f, K.vert, "")
 	b.Activated:Connect(function()
@@ -73,7 +81,13 @@ end
 local facesDes = {} -- dés dessinés, repeints quand on achète un dé doré
 for i, g in Objets.gants do
 	local _, f = carte("gant", g, i, pages.Gants)
-	Portrait.gant(g, { Position = px(12, 56), Size = px(160, 148) }, f)
+	Portrait.gant(g, { Position = px(4, 52), Size = px(LARGEUR - 8, 158) }, f, function()
+		if not fenetre.cadre.Visible or active ~= "Gants" then
+			return false
+		end
+		local x = f.Position.X.Offset - pages.Gants.CanvasPosition.X / Interface.echelle()
+		return x > -LARGEUR and x < 752
+	end)
 	local b = bandeau(f)
 	for k = 1, g.des do
 		local t = 15
@@ -169,12 +183,28 @@ function Boutique.page(nom: string)
 end
 
 RunService.RenderStepped:Connect(function()
-	if not fenetre.cadre.Visible or active ~= "Attaques" then
+	if not fenetre.cadre.Visible or active == "Dés" then
+		return
+	end
+	if active == "Gants" then
+		for i, g in arcs do
+			g.Rotation = (os.clock() * 90 + i * 40) % 360
+		end
 		return
 	end
 	for _, c in cartes do
 		if c.animer then
 			c.animer(os.clock())
+		end
+	end
+end)
+-- À l'ouverture, la page des gants s'arrête sur le prochain à acheter.
+fenetre.cadre:GetPropertyChangedSignal("Visible"):Connect(function()
+	local possedes = Objets.lire("gant", moi:GetAttribute("Gants"))
+	for i, g in Objets.gants do
+		if not possedes[g.id] then
+			pages.Gants.CanvasPosition = Vector2.new(math.max(0, (i - 2) * (LARGEUR + 12)) * Interface.echelle(), 0)
+			break
 		end
 	end
 end)

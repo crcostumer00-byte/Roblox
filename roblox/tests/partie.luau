@@ -156,7 +156,9 @@ do
 	touche("Seven"); F.avancer(0.3); assert(UI.ouverte() == "Boutique" and trouver("Attaques", trouver("Boutique")).Visible)
 	photo("attaques")
 	local B = charger("src/client/Boutique")
-	B.page("Gants"); F.avancer(0.1); photo("gants"); B.page("Dés"); F.avancer(0.1); photo("des")
+	B.page("Gants"); F.avancer(3); photo("gants")
+	for i = 2, 7 do trouver("Gants", trouver("Boutique")).CanvasPosition = roblox.Vector2.new(((i - 1) * 4 * 196 - (if i == 7 then 392 else 0)) * UI.echelle(), 0); F.avancer(0.1); photo("gants" .. i) end
+	B.page("Dés"); F.avancer(0.1); photo("des")
 	F.signalDe(trouver("AcheterDe"), "Activated"):Fire(); F.avancer(0.3); assert(moi:GetAttribute("Des") == 3)
 	-- classement : la carte reçoit les scores enregistrés et les joueurs présents
 	F.avancer(12)
@@ -188,6 +190,23 @@ do
 	UI.ouvrir(nil)
 	F.avancer(1)
 	d = tirer(0.02, "tir"); assert(d.biome >= 5, "biome " .. d.biome); finir("tir"); F.avancer(3)
+	-- les 25 gants se portent : modèle sculpté des deux côtés, effets allumés, arc-en-ciel et ronde qui bougent
+	for _, g in Obj.gants do
+		moi:SetAttribute("Gant", g.id); F.avancer(1.5)
+		local pieces, emetteurs, couleurs, poses = corps:FindFirstChild("Gants"):GetChildren(), 0, {}, {}
+		for _, p in pieces do
+			assert(p:IsA("MeshPart"), g.id .. " : dessin simple"); couleurs[p], poses[p] = p.Color, p:FindFirstChildOfClass("Weld").C0
+			for _, e in p:GetChildren() do if e:IsA("ParticleEmitter") then emetteurs += 1 end end
+		end
+		assert(#pieces % 2 == 0 and emetteurs == 2 * #g.effets, g.id .. " : " .. emetteurs .. " effets")
+		F.avancer(0.4)
+		local change, tourne = false, false
+		for _, p in pieces do change = change or p.Color ~= couleurs[p]; tourne = tourne or p:FindFirstChildOfClass("Weld").C0 ~= poses[p] end
+		assert(change or not g.arc, g.id .. " : arc-en-ciel figé"); if g.id == "supreme" then assert(tourne, "anneau figé") end
+	end
+	do
+		local c = F.env.CAMERA.CFrame; F.env.CAMERA.CFrame = CF.lookAt((corps:GetPivot() * CF.new(-2, 1.5, -7)).Position, corps:GetPivot().Position); photo("porte"); F.env.CAMERA.CFrame = c
+	end
 	-- chaque attaque va jusqu'au bout
 	for _, a in Obj.attaques do
 		moi:SetAttribute("Attaques", "Eclair,Toupie,Dragon,Pluie,Meteore,Seisme,Final"); moi:SetAttribute("Attaque", a.id); F.avancer(0.1)

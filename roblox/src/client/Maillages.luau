@@ -34,7 +34,7 @@ local function decoder(texte: string): buffer
 end
 
 type Brut = { nom: string, matiere: string, couleur: Color3, centre: Vector3, taille: Vector3, sommets: { Vector3 }, teintes: { Color3 }, faces: { number } }
-local function lire(nom: string): { Brut }
+local function lire(nom: string, miroir: boolean?): { Brut }
 	local source = ReplicatedStorage:WaitForChild("Modeles", 5)
 	local valeur = source and source:FindFirstChild(nom) :: StringValue?
 	if not valeur then
@@ -70,6 +70,15 @@ local function lire(nom: string): { Brut }
 		end
 		for i = 1, f * 3 do
 			m.faces[i] = u16() + 1
+		end
+		if miroir then -- gant gauche : même modèle retourné, et ses faces avec lui
+			m.centre *= Vector3.new(-1, 1, 1)
+			for i, v in m.sommets do
+				m.sommets[i] = v * Vector3.new(-1, 1, 1)
+			end
+			for i = 1, #m.faces, 3 do
+				m.faces[i], m.faces[i + 1] = m.faces[i + 1], m.faces[i]
+			end
 		end
 		table.insert(r, m)
 	end
@@ -126,12 +135,69 @@ local function fabriquer(m: Brut, teinte: ((number) -> Color3)?): MeshPart
 	return p
 end
 
-local function preparer(nom: string)
+local function preparer(nom: string, miroir: boolean?)
 	local r = {}
-	for i, m in lire(nom) do
+	for i, m in lire(nom, miroir) do
+		if miroir ~= nil then
+			task.wait() -- gant : une pièce par image, le joueur est déjà en train de jouer
+		end
 		r[i] = { nom = m.nom, piece = fabriquer(m), cadre = CFrame.new(m.centre) }
 	end
-	modeles[nom] = r
+	modeles[if miroir then nom .. "/gauche" else nom] = r
+end
+
+---------------------------------------------------------------- gants : fabriqués à la demande, un par un, pour ne pas allonger le chargement
+type Commande = { nom: string, miroir: boolean, prets: { () -> () } }
+local file: { Commande } = {}
+local commandes: { [string]: Commande } = {}
+local actif, rates, gantsFaits, raison = false, 0, 0, "aucune erreur"
+local function travailler()
+	actif = true
+	while #file > 0 do
+		local c = table.remove(file, 1) :: Commande
+		local ok, e = pcall(preparer, c.nom, c.miroir)
+		if ok then
+			gantsFaits += 1
+			for _, f in c.prets do
+				task.spawn(f)
+			end
+		else
+			rates += 1
+			raison = `{c.nom} : {e}`
+			if rates >= 3 then
+				table.clear(file) -- Roblox refuse : les gants gardent leurs formes simples
+			end
+		end
+		task.wait()
+	end
+	actif = false
+	print(`[PoingFinal] gants : {gantsFaits} fabriqués, {rates} refusés | {raison}`)
+end
+
+-- Le modèle s'il est prêt ; sinon il est commandé, et pret() est appelé quand il arrive.
+function Maillages.gant(id: string, gauche: boolean, pret: (() -> ())?): { Gabarit }?
+	local nom = "gant-" .. id
+	local cle = if gauche then nom .. "/gauche" else nom
+	if modeles[cle] or Maillages.erreur or rates >= 3 then
+		return modeles[cle]
+	end
+	local c = commandes[cle]
+	if not c then
+		c = { nom = nom, miroir = gauche, prets = {} }
+		commandes[cle] = c
+		table.insert(file, if gauche then 1 else #file + 1, c) -- un gant porté passe avant les vitrines
+	end
+	if pret then
+		table.insert(c.prets, pret)
+	end
+	if not actif then
+		task.defer(function()
+			if not actif then
+				travailler()
+			end
+		end)
+	end
+	return nil
 end
 
 -- Fabrique tous les modèles, un peu à chaque image. Rend la main quand tout est prêt, ou au bout de `limite` secondes.
@@ -139,18 +205,20 @@ function Maillages.preparerTout(limite: number)
 	local dossier = ReplicatedStorage:FindFirstChild("Modeles")
 	local noms = {}
 	for _, v in if dossier then dossier:GetChildren() else {} do
-		table.insert(noms, v.Name)
+		if v.Name:sub(1, 5) ~= "gant-" then
+			table.insert(noms, v.Name)
+		end
 	end
 	table.sort(noms)
-	local faits, fini, rates, depart = 0, false, 0, os.clock()
+	local faits, fini, manques, depart = 0, false, 0, os.clock()
 	task.spawn(function()
 		local debut = os.clock()
 		for i, nom in noms do
 			local ok, e = pcall(preparer, nom)
 			if not ok then
 				Maillages.erreur = Maillages.erreur or `{nom} : {e}`
-				rates += 1
-				if rates >= 3 then
+				manques += 1
+				if manques >= 3 then
 					break -- Roblox refuse : inutile d'insister
 				end
 			else
