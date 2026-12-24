@@ -13,6 +13,7 @@ local Economie = require(Partage.Economie)
 local Repliques = require(Partage.Repliques)
 local Bestiaire = require(script.Parent.Bestiaire)
 local Effets = require(script.Parent.Effets)
+local EffetsMonstres = require(script.Parent.EffetsMonstres)
 local Energie = require(script.Parent.Energie)
 local Frise = require(script.Parent.Frise)
 local Interface = require(script.Parent.Interface)
@@ -346,7 +347,12 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 	local rare: any = nil -- animation d'une créature très rare
 	local socle, estrade, bete, parle = nil, arrivee, nil, false
 	local prochainEclat = 99
-		local tOuvert = 0
+	local tOuvert = 0
+	local reveil: any, conclure: any = nil, nil -- réveil d'un monstre géant
+	Bestiaire.pret(gagnee.id) -- un monstre pas encore sculpté passe devant les autres pendant le vol
+	if seconde then
+		Bestiaire.pret(seconde.id)
+	end
 
 	local function terminer()
 		Voyage.arreter()
@@ -380,21 +386,52 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 		Sons.jouer("de", 0.8 + math.log(chance, 2) * 0.08)
 	end
 
+	-- Le modèle de la créature gagnée, posé sur lieu.
+	local function naitre(lieu: CFrame)
+		local m = creer("Model", { Name = "Creature" }, scene)
+		local pieces, places = Bestiaire.construire(gagnee, lieu, m)
+		local haut, large = Bestiaire.mesure(places, pieces)
+		bete = { modele = m, pieces = pieces, places = places, cadres = {}, haut = haut, large = large, rayon = math.max(haut * 0.62, large * 0.9, 2), monstre = Bestiaire.geant(gagnee.id) }
+	end
+	-- Un monstre sort de terre avant sa fiche. Seule la nuit des DIVINO reste de la scène d'avant.
+	local function reveiller()
+		phase, t = "reveil", 0
+		for _, o in scene:GetChildren() do
+			if o.Name ~= "Nuit" then
+				o:Destroy()
+			end
+		end
+		fOeuf.Visible, fBiome.Visible, fChance.Visible = false, false, false
+		estrade = Revelation.lieu(fiche.rarete, arrivee)
+		naitre(estrade)
+		Monde.passage(arrivee.Position) -- les animaux du coin s'enfuient
+		reveil, conclure = Revelation.reveiller(fiche.rarete, scene, estrade, gagnee.id, bete)
+	end
+
 	local function eclore()
 		phase, tOuvert = "carte", t
-		scene:ClearAllChildren()
-		Revelation.finir()
 		parle, prochainEclat = false, 0.6
 		fOeuf.Visible, fBiome.Visible, fChance.Visible = false, false, false
-		local m = creer("Model", { Name = "Creature" }, scene)
-		local pieces, places = Bestiaire.construire(gagnee, arrivee, m)
-		local haut, large = Bestiaire.mesure(places, pieces)
-		bete = { pieces = pieces, places = places, cadres = {}, haut = haut, rayon = math.max(haut * 0.62, large * 0.9, 2) }
+		if conclure then
+			conclure()
+			conclure = nil
+		else
+			scene:ClearAllChildren()
+			Revelation.finir()
+			estrade = arrivee
+			naitre(arrivee)
+			if bete.monstre then
+				EffetsMonstres.allumer(bete, gagnee.id, 3)
+			end
+		end
+		local haut = bete.haut
 		-- elle apparaît sur un socle tournant, trois plaques à plots à la couleur de sa rareté
 		socle = {}
 		local r = math.max(4, bete.rayon * 1.5)
-		estrade = arrivee * CF(0, r * 0.32, 0)
-		for i = 1, 3 do
+		if not bete.monstre then
+			estrade = arrivee * CF(0, r * 0.32, 0)
+		end
+		for i = 1, if bete.monstre then 0 else 3 do
 			local l = r * (2.6 - i * 0.4)
 			for q = 0, 1 do -- deux plaques croisées : un socle à huit côtés
 				local o = Maillages.brique(8, 8, V(l, r * 0.12, l), if i % 2 == 0 then BLANC:Lerp(rarete.couleur, 0.25) else rarete.couleur:Lerp(K.noir, 0.12))
@@ -403,8 +440,10 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 			end
 		end
 		local centre = estrade * CF(0, haut * 0.5, 0)
-		Effets.particules("confettis", 40, centre, rarete.couleur)
-		Effets.particules("paillettes", 24, centre, K.jaune)
+		if not bete.monstre then
+			Effets.particules("confettis", 40, centre, rarete.couleur)
+			Effets.particules("paillettes", 24, centre, K.jaune)
+		end
 		Sons.revelation(fiche.rarete)
 		local taille = Creatures.tailles[gagnee.taille].nom
 		tNom.Text = Economie.majuscules(Creatures.nom(gagnee))
@@ -418,7 +457,9 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 		arcNom.Enabled = fiche.rarete == 5 or gagnee.teinte == 4
 		tNom.MaxVisibleGraphemes = 0 -- le nom s'écrit pendant que la créature le dit
 		surgir(tNom)
-		Sons.parler(tNom.Text, 1.9 - haut * 0.09)
+		if not bete.monstre then
+			Sons.parler(tNom.Text, 1.9 - haut * 0.09)
+		end
 		tSuite.Text = "CLIQUE POUR CONTINUER"
 		if seconde then
 			tSuite.Text = "CLIQUE POUR OUVRIR LE SECOND ŒUF"
@@ -544,11 +585,20 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 			if t < 0.5 then
 				passer = false
 			end
-			if passer or t >= Revelation.duree(fiche.rarete) then
+			local fini3 = t >= Revelation.duree(fiche.rarete)
+			if (passer or fini3) and (Bestiaire.pret(gagnee.id) or t > Revelation.duree(fiche.rarete) + 6) then
+				Revelation.voile(Color3.fromRGB(7, 5, 18), 0.95, 0.5) -- un battement de nuit entre les deux scènes
+				passer = false -- le premier clic mène au réveil, le second à la fiche
+				reveiller()
+			end
+			return cf, champ
+		elseif phase == "reveil" then
+			local cf, champ = reveil(t)
+			if t < 0.6 then
 				passer = false
-				if t < Revelation.duree(fiche.rarete) - 0.1 or fiche.rarete == 4 then
-					Revelation.voile(rarete.couleur, 0.5, 0.7)
-				end
+			end
+			if passer or t >= Revelation.dureeReveil(fiche.rarete) then
+				passer = false
 				eclore()
 			end
 			return cf, champ
@@ -556,16 +606,18 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 		-- révélation : la créature se pose sur son socle, qui tourne lentement
 		local s = t - tOuvert
 		local angle = -0.45 + s * 0.12
-		local r = bete.rayon * 4.7
-		local milieu = estrade * CF(0, bete.haut * 0.55, 0)
-		local vue = CFrame.lookAt((milieu * CF(math.sin(angle) * r, bete.haut * 0.35, math.cos(angle) * r)).Position, milieu.Position)
+		if bete.monstre then
+			angle = 0.05 + 0.35 * math.sin(s * 0.16) -- il fait face : la caméra ne passe jamais derrière lui
+		end
+		local r = if bete.monstre then math.min(math.max(bete.haut * 2.3, bete.large * 2.6), 104) else bete.rayon * 4.7
+		local milieu = estrade * CF(0, bete.haut * (if bete.monstre then 0.74 else 0.55), 0)
+		local vue = CFrame.lookAt((milieu * CF(math.sin(angle) * r, bete.haut * (if bete.monstre then -0.3 else 0.35), math.cos(angle) * r)).Position, milieu.Position)
 		if s > 0.5 and not tRevenu.Visible then
 			tRevenu.Visible, fNouvelle.Visible = true, inedite
 		end
-		if fiche.rarete >= 4 and s > prochainEclat then -- pluie de confettis tant qu'on admire une créature très rare
-			prochainEclat = s + (if fiche.rarete == 5 then 0.7 else 1.1)
-			local c = if fiche.rarete == 5 then Color3.fromHSV(s * 0.1 % 1, 0.6, 0.95) else rarete.couleur
-			Effets.particules("confettis", 14, milieu * CF((math.random() - 0.5) * r, bete.haut * 0.6, 0) * A(-1.2, 0, 0), c)
+		if fiche.rarete == 3 and s > prochainEclat then -- pluie de confettis tant qu'on admire une EPICO
+			prochainEclat = s + 1.3
+			Effets.particules("confettis", 10, milieu * CF((math.random() - 0.5) * r, bete.haut * 0.6, 0) * A(-1.2, 0, 0), rarete.couleur)
 		end
 		tNom.MaxVisibleGraphemes = if s > 1 then -1 else math.floor(s * 26)
 		arcNom.Rotation = s * 20 % 360
@@ -574,25 +626,33 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 			tReplique.Text = Repliques[gagnee.id]
 			fReplique.Visible = true
 			surgir(bulle)
-			Sons.parler(tReplique.Text, 1.7 - bete.haut * 0.08)
+			if not bete.monstre then
+				Sons.parler(tReplique.Text, 1.7 - bete.haut * 0.08)
+			end
 		end
 		-- elle jaillit, rebondit comme un ressort, puis se met à danser
-		local danse, etire = Bestiaire.danse(gagnee.id, s, Creatures.tailles[gagnee.taille].echelle * Config.ECHELLE_CREATURES)
-		local w = Bestiaire.doux((s - 1.1) / 0.5)
-		local ressort = 1 + 0.16 * math.exp(-s * 3.6) * math.sin(s * 8 + 0.6)
-		Bestiaire.poser(bete, estrade * CF(0, math.max(0, 1 - s * 3) * bete.haut * 0.5, 0) * A(0, math.pi + 0.25, 0) * CFrame.identity:Lerp(danse, w), ressort + (etire - ressort) * w)
+		if bete.monstre then
+			Bestiaire.poser(bete, estrade * A(0, math.pi + 0.25, 0), 1)
+		else
+			local danse, etire = Bestiaire.danse(gagnee.id, s, Creatures.tailles[gagnee.taille].echelle * Config.ECHELLE_CREATURES)
+			local w = Bestiaire.doux((s - 1.1) / 0.5)
+			local ressort = 1 + 0.16 * math.exp(-s * 3.6) * math.sin(s * 8 + 0.6)
+			Bestiaire.poser(bete, estrade * CF(0, math.max(0, 1 - s * 3) * bete.haut * 0.5, 0) * A(0, math.pi + 0.25, 0) * CFrame.identity:Lerp(danse, w), ressort + (etire - ressort) * w)
+		end
 		for _, q in socle do
 			q.o.CFrame = arrivee * A(0, s * 0.2, 0) * q.cf
 		end
 		if s < 0.35 then
 			passer = false
-		elseif passer or s > 9 then
+		elseif passer or s > (if bete.monstre then 14 else 9) then
 			passer = false
 			if seconde then -- second œuf
 				gagnee, inedite, seconde = seconde, d.doubleNouvelle, nil
 				fiche = Biomes.parId[gagnee.id]
 				rarete = Creatures.raretes[fiche.rarete]
 				scene:ClearAllChildren()
+				Revelation.finir()
+				estrade = arrivee
 				for _, f in { fCarte, fNouvelle, fReplique, fSuite } do
 					f.Visible = false
 				end

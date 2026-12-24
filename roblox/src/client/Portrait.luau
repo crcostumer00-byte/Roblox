@@ -24,17 +24,28 @@ end
 -- silhouette : créature jamais attrapée, toute noire.
 function Portrait.creature(c: Creatures.Creature, props, parent: Instance, silhouette: boolean?): ViewportFrame
 	local v, camera = vitrine(props, parent)
-	local pieces, places = Bestiaire.construire({ id = c.id, taille = 1, teinte = c.teinte }, CFrame.identity, v)
-	if silhouette then
-		for _, p in pieces do
-			p.Color = Color3.fromRGB(16, 12, 22)
-			p.Material = Enum.Material.Neon -- sans ombre
+	local function dessiner()
+		local pieces, places = Bestiaire.construire({ id = c.id, taille = 1, teinte = c.teinte }, CFrame.identity, v)
+		if silhouette then
+			for _, p in pieces do
+				p.Color = Color3.fromRGB(16, 12, 22)
+				p.Material = Enum.Material.Neon -- sans ombre
+			end
 		end
+		local haut, large = Bestiaire.mesure(places, pieces)
+		local geant = Bestiaire.geant(c.id)
+		local r = if geant then math.max(haut * 0.5, large * 0.68) else math.max(haut * 0.56, large * 0.8)
+		local centre = Vector3.new(0, haut * (if geant then 0.56 else 0.5), 0)
+		camera.CFrame = CFrame.lookAt(centre + Vector3.new(-0.62, if geant then 0.05 else 0.32, -1).Unit * r * 4.1, centre)
 	end
-	local haut, large = Bestiaire.mesure(places, pieces)
-	local r = math.max(haut * 0.56, large * 0.8)
-	local centre = Vector3.new(0, haut * 0.5, 0)
-	camera.CFrame = CFrame.lookAt(centre + Vector3.new(-0.62, 0.32, -1).Unit * r * 4.1, centre)
+	-- un monstre encore à la sculpture se dessine dès qu'il est prêt, si la vignette existe toujours
+	if Bestiaire.pret(c.id, function()
+		if v.Parent then
+			dessiner()
+		end
+	end) then
+		dessiner()
+	end
 	return v
 end
 

@@ -8,11 +8,11 @@ local Creatures = {}
 -- taux : % de base, sans chance (le premier rang prend le reste) ; pente : force de la chance sur ce rang.
 -- Le poids d'un rang est multiplié par chance ^ pente : les raretés montent sans jamais devenir automatiques.
 Creatures.raretes = {
-	{ nom = "COMMUNO", taux = 75.48, pente = 0, mult = 1, couleur = rgb(214, 220, 232) },
+	{ nom = "COMMUNO", taux = 75.69, pente = 0, mult = 1, couleur = rgb(214, 220, 232) },
 	{ nom = "RARINO", taux = 20, pente = 0.26, mult = 4, couleur = rgb(70, 168, 255) },
 	{ nom = "EPICO", taux = 4, pente = 0.46, mult = 16, couleur = rgb(186, 92, 255) },
-	{ nom = "LEGENDARIO", taux = 0.5, pente = 0.62, mult = 90, couleur = rgb(255, 176, 32) },
-	{ nom = "DIVINO", taux = 0.02, pente = 0.8, mult = 800, couleur = rgb(255, 72, 108) },
+	{ nom = "LEGENDARIO", taux = 0.3, pente = 0.58, mult = 400, couleur = rgb(255, 176, 32) },
+	{ nom = "DIVINO", taux = 0.01, pente = 0.7, mult = 10000, couleur = rgb(255, 72, 108) },
 }
 Creatures.tailles = {
 	{ nom = "", taux = 83.3, pente = 0, mult = 1, echelle = 1 },
@@ -27,7 +27,14 @@ Creatures.teintes = {
 	{ nom = "ARCOBALENO", taux = 0.04, pente = 0.48, mult = 25, couleur = rgb(255, 120, 220) },
 }
 
+-- Les monstres (LEGENDARIO et DIVINO) sont déjà immenses : leurs tailles montent moins vite.
+local GEANTS = { 1, 1.12, 1.25, 1.42 }
+
 export type Creature = { id: string, taille: number, teinte: number }
+
+function Creatures.echelle(c: Creature): number
+	return if Biomes.parId[c.id].rarete >= 4 then GEANTS[c.taille] else Creatures.tailles[c.taille].echelle
+end
 
 function Creatures.lire(texte: string?): { Creature }
 	local r = {}

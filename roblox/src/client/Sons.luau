@@ -86,6 +86,15 @@ function Sons.revelation(rarete: number)
 	end
 end
 
+-- Rugissement d'un monstre géant : trois couches graves, d'autant plus graves qu'il est grand. force : 0 à 1.
+function Sons.rugir(haut: number, force: number)
+	local g = math.clamp(34 / haut, 0.7, 1.5) * varie()
+	Sons.jouer("tremblement", 0.75 * g, force * 0.8)
+	Sons.jouer("grave", 0.42 * g, force)
+	Sons.jouer("souffle", 0.45 * g, force * 0.9)
+	task.delay(0.25, Sons.jouer, "grave", 0.55 * g, force * 0.7)
+end
+
 -- Voix de robot : une note par syllabe, aiguë pour les petites créatures.
 function Sons.parler(contenu: string, aigu: number)
 	local n = math.clamp(#contenu // 3, 3, 11)

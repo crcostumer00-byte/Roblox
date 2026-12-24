@@ -359,7 +359,10 @@ Evenements.Onde.OnClientEvent:Connect(function(d)
 	for _, c in { d.creature, d.double } do
 		local rarete = Biomes.parId[c.id].rarete
 		if joueur and rarete >= 4 then
-			task.delay(Voyage.duree(d.biome) + 11, Interface.annoncer, `{joueur.Name} : {Creatures.raretes[rarete].nom} ! {Creatures.nom(c)}`, Creatures.raretes[rarete].couleur)
+			task.delay(Voyage.duree(d.biome) + (if rarete == 5 then 16 else 11), function() -- tout le serveur l'entend
+				Interface.annoncer(`{joueur.Name} A RÉVEILLÉ {Economie.majuscules(Creatures.nom(c))} !`, Creatures.raretes[rarete].couleur)
+				Sons.rugir(if rarete == 5 then 46 else 34, if rarete == 5 then 0.5 else 0.3)
+			end)
 		end
 	end
 	-- les autres : l'attaque, puis l'onde qui s'éloigne

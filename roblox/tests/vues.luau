@@ -30,7 +30,7 @@ if fs.isFile("src/client/Geants.luau") then charger("src/client/Geants").demarre
 local B = bases[3].Position
 charger("src/client/Plaques").demarrer()
 local VUES = {
-	s_haut = { B.X + 70, 100, -40, B.X, 0, -165 }, s_entree = { B.X, 9, -82, B.X, 9, -150 }, s_dedans = { B.X + 1, 9, -196, B.X - 16, 6, -150 }, s_droite = { B.X - 6, 9, -124, B.X + 28, 6, -165 },
+	s_base = { B.X, 150, -175, B.X, 0, -205 }, s_haut = { B.X + 70, 100, -40, B.X, 0, -165 }, s_entree = { B.X, 9, -82, B.X, 9, -150 }, s_dedans = { B.X + 1, 9, -196, B.X - 16, 6, -150 }, s_droite = { B.X - 6, 9, -124, B.X + 28, 6, -165 },
 	s_torii = { B.X + 8, 14, -190, B.X, 12, -260 }, s_rue = { 6, 8, 236, 0, 12, 100 }, s_place = { -30, 9, 62, 14, 14, -20 }, s_tout = { 250, 230, 300, 0, 0, -90 }, s_allee = { 0, 10, -60, 0, 10, -200 },
 	s_lancer = { B.X, 9, -238, B.X, 9, -330 }, s_zone = { B.X + 60, 70, -262, B.X - 6, 0, -390 }, s_zone2 = { B.X - 12, 7, -330, B.X + 40, 12, -400 }, s_zone3 = { B.X + 8, 10, -450, B.X, 16, -530 }, s_canal = { B.X + 36, 6, -300, B.X + 42, 5, -380 },
 	s_dragon = { 20, 12, 60, -60, 90, -40 }, s_oni = { -330, 30, -100, -500, 70, -150 }, s_tortue = { 330, 26, -100, 480, 40, -170 }, s_pre = { 120, 10, -60, 220, 10, 60 }, s_pre2 = { -100, 40, 60, -260, 4, 120 },

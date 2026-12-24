@@ -12,9 +12,11 @@ local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
 local Repliques = require(Partage.Repliques)
 local Bestiaire = require(script.Parent.Bestiaire)
+local EffetsMonstres = require(script.Parent.EffetsMonstres)
 local Interface = require(script.Parent.Interface)
 local Maillages = require(script.Parent.Maillages)
 local Plaques = require(script.Parent.Plaques)
+local Squelette = require(script.Parent.Squelette)
 local Ville = require(script.Parent.Ville)
 local K = Interface.COULEURS
 local creer, texte = Interface.creer, Interface.texte
@@ -50,7 +52,7 @@ local MANNEQUINS = {
 	{ rgb(112, 84, 226), rgb(255, 240, 130), true },
 }
 
-type Parcelle = { nom: string, base: CFrame, dossier: Folder, proprio: Player?, betes: { any }, cleBetes: string, mannequin: any, niveau: number, retenu: boolean, panneaux: any, liens: { RBXScriptConnection } }
+type Parcelle = { nom: string, base: CFrame, dossier: Folder, proprio: Player?, betes: { [number]: any }, liste: { any }, cleBetes: string, mannequin: any, niveau: number, retenu: boolean, panneaux: any, liens: { RBXScriptConnection } }
 local parcelles: { [string]: Parcelle } = {}
 
 ---------------------------------------------------------------- mannequin
@@ -141,7 +143,15 @@ local function majPanneaux(p: Parcelle)
 	prix(b.lignes[3], b.invite, Economie.places[places])
 end
 
----------------------------------------------------------------- créatures : de chaque côté de l'allée, quatre socles d'herbe puis cinq stalles
+---------------------------------------------------------------- créatures
+-- De chaque côté de l'allée, quatre socles d'herbe puis cinq stalles. Les deux monstres qui rapportent le plus montent la garde
+-- à leur vraie taille de chaque côté du tatami ; les autres se font plus petits pour tenir sur leur socle ou dans leur stalle.
+local GARDES = 2
+local GRANDEUR = 0.92 -- taille des gardiens, par rapport à la révélation
+local function garde(i: number): CFrame
+	local cote = if i == 1 then 1 else -1
+	return CF(cote * 37, 0.9, 37) * A(0, cote * 1.12, 0) -- tourné vers le joueur qui vise
+end
 local function socle(cote: number, k: number): CFrame -- k : 0 à 3
 	return CF(cote * (8.4 + k % 2 * 2.6), 0, AVANT + 5 + k * 6.6)
 end
@@ -154,34 +164,91 @@ local function place(i: number): CFrame
 	return CF(cote * (ETABLE - 0.6), 1, (AVANT + ARRIERE) / 2 + (k - 6) * 7.4) * A(0, cote * math.pi / 2, 0)
 end
 
-local function majBetes(p: Parcelle)
+local function poserBete(p: Parcelle, lieu: number, c: Creatures.Creature)
+	local gardien, monstre = lieu > 100, Bestiaire.geant(c.id)
+	local rarete = Creatures.raretes[Biomes.parId[c.id].rarete]
+	local m = creer("Model", { Name = "Creature" }, p.dossier)
+	local cf = p.base * TERRE * (if gardien then garde(lieu - 100) else grand(place(lieu)))
+	local taille = nil
+	if gardien then
+		taille = Config.ECHELLE_CREATURES * GRANDEUR
+	elseif monstre then -- sur un socle il a plus de place que sous le toit de l'étable
+		local haut, large = Bestiaire.gabarit(c.id)
+		local e = Creatures.echelle(c)
+		taille = if lieu <= 8 then math.min(15 / haut, 9 / large) / e ^ 0.5 else math.min(10.5 / haut, 7.4 / large) / e
+	end
+	local pieces, places = Bestiaire.construire(c, cf, m, taille)
+	local haut, large = Bestiaire.mesure(places, pieces)
+	local b = { cle = Creatures.ecrire({ c }), modele = m, pieces = pieces, places = places, cf = cf, cadres = {}, phase = lieu * 1.7, id = c.id, monstre = Bestiaire.squelette(places) }
+	local e = if gardien then 2 elseif monstre and lieu <= 8 then 1.3 else 1
+	local etiquette = creer("BillboardGui", { Size = UDim2.fromScale(12 * e, 4.1 * e), StudsOffsetWorldSpace = V(0, haut + 2.4 * e, 0), MaxDistance = 130 * e, LightInfluence = 0, Adornee = pieces[1] }, m)
+	texte({ Size = UDim2.fromScale(1, 0.46), Text = Creatures.nom(c), TextColor3 = rarete.couleur }, etiquette, 2)
+	texte({ Position = UDim2.fromScale(0, 0.48), Size = UDim2.fromScale(1, 0.52), Text = `+${Economie.format(Creatures.revenu(c))}/s`, TextColor3 = K.argent }, etiquette, 2)
+	;(b :: any).bulle = Interface.bulle(pieces[1], haut + 6.6 * e, m)
+	EffetsMonstres.halo(m, cf, if gardien then large * 0.7 else math.clamp(large, 2.5, 7), Biomes.parId[c.id].rarete, rarete.couleur)
+	if gardien then -- estrade de pierre sombre, en plaques à plots croisées
+		for i, l in { 24, 20 } do
+			for q = 0, 1 do
+				local o = Maillages.brique(8, 8, V(l, 0.8, l), if i == 1 then rgb(74, 64, 82) else rarete.couleur:Lerp(rgb(60, 48, 70), 0.62))
+				o.CFrame, o.Parent = cf * CF(0, -1.3 + i * 0.6 - q * 0.03, 0) * A(0, q * math.pi / 4, 0), m
+			end
+		end
+	end
+	EffetsMonstres.allumer(b, c.id, if gardien then 3 elseif lieu <= 8 then 2 else 1, if gardien then 14.5 else nil)
+	Bestiaire.poser(b, cf, 1)
+	return b
+end
+
+local majBetes
+function majBetes(p: Parcelle)
 	local texteEnclos = p.proprio and p.proprio:GetAttribute("Enclos") or ""
 	if texteEnclos == p.cleBetes or p.retenu then
 		return
 	end
 	p.cleBetes = texteEnclos
-	-- on garde celles qui n'ont pas bougé
+	local lieux = {} -- numéro de place -> créature ; les gardiens ont les places 101 et 102
+	local monstres, rang = {}, 0
 	local liste = Creatures.lire(texteEnclos)
-	for i = 1, math.max(#liste, #p.betes) do
-		local c, b = liste[i], p.betes[i]
-		local cle = c and Creatures.ecrire({ c })
-		if b and b.cle == cle then
+	for i, c in liste do
+		if Bestiaire.geant(c.id) then
+			table.insert(monstres, { c = c, i = i })
+		end
+	end
+	table.sort(monstres, function(a, b)
+		local ra, rb = Creatures.revenu(a.c), Creatures.revenu(b.c)
+		return if ra ~= rb then ra > rb else a.i < b.i
+	end)
+	local gardiens = {}
+	for i = 1, math.min(GARDES, #monstres) do
+		lieux[100 + i], gardiens[monstres[i].i] = monstres[i].c, true
+	end
+	for i, c in liste do
+		if not gardiens[i] then
+			rang += 1
+			lieux[rang] = c
+		end
+	end
+	for lieu, b in p.betes do -- on garde celles qui n'ont pas bougé
+		if not lieux[lieu] or Creatures.ecrire({ lieux[lieu] }) ~= b.cle then
+			b.modele:Destroy()
+			p.betes[lieu] = nil
+		end
+	end
+	for lieu, c in lieux do
+		if p.betes[lieu] then
 			continue
 		end
-		if b then
-			b.modele:Destroy()
-			p.betes[i] = nil
+		local prete = Bestiaire.pret(c.id, function() -- monstre encore à la sculpture : il viendra se poser dès qu'il est prêt
+			p.cleBetes = "?"
+			majBetes(p)
+		end)
+		if prete then
+			p.betes[lieu] = poserBete(p, lieu, c)
 		end
-		if c then
-			local m = creer("Model", { Name = "Creature" }, p.dossier)
-			local cf = p.base * TERRE * grand(place(i))
-			local pieces, places = Bestiaire.construire(c, cf, m)
-			local haut = Bestiaire.mesure(places, pieces)
-			local etiquette = creer("BillboardGui", { Size = UDim2.fromScale(12, 4.1), StudsOffsetWorldSpace = V(0, haut + 2.4, 0), MaxDistance = 130, LightInfluence = 0, Adornee = pieces[1] }, m)
-			texte({ Size = UDim2.fromScale(1, 0.46), Text = Creatures.nom(c), TextColor3 = Creatures.raretes[Biomes.parId[c.id].rarete].couleur }, etiquette, 2)
-			texte({ Position = UDim2.fromScale(0, 0.48), Size = UDim2.fromScale(1, 0.52), Text = `+${Economie.format(Creatures.revenu(c))}/s`, TextColor3 = K.argent }, etiquette, 2)
-			p.betes[i] = { cle = cle, modele = m, pieces = pieces, places = places, cf = cf, cadres = {}, phase = i * 1.7, id = c.id, bulle = Interface.bulle(pieces[1], haut + 6.6, m) }
-		end
+	end
+	p.liste = {}
+	for _, b in p.betes do
+		table.insert(p.liste, b)
 	end
 end
 
@@ -275,7 +342,7 @@ local function proprietaire(p: Parcelle, id: number)
 end
 
 function Enclos.creer(emplacement: Instance, base: CFrame)
-	local p: Parcelle = { nom = emplacement.Name, base = base, dossier = creer("Folder", { Name = "Enclos" }, workspace), proprio = nil, betes = {}, cleBetes = "", mannequin = nil, niveau = 0, retenu = false, panneaux = nil, liens = {} }
+	local p: Parcelle = { nom = emplacement.Name, base = base, dossier = creer("Folder", { Name = "Enclos" }, workspace), proprio = nil, betes = {}, liste = {}, cleBetes = "", mannequin = nil, niveau = 0, retenu = false, panneaux = nil, liens = {} }
 	parcelles[p.nom] = p
 	proprietaire(p, emplacement:GetAttribute("Proprio") or 0)
 	emplacement:GetAttributeChangedSignal("Proprio"):Connect(function()
@@ -290,6 +357,7 @@ function Enclos.retenir(oui: boolean)
 	if p and p.retenu ~= oui then
 		p.retenu = oui
 		if not oui then
+			p.cleBetes = "?" -- un monstre a pu finir d'être sculpté entre-temps
 			majBetes(p)
 		end
 	end
@@ -324,11 +392,11 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 		if p.proprio == moi and t > prochaine then -- chez soi, une créature prise au hasard dit sa réplique
 			prochaine = t + 5
-			local b = p.betes[math.random(1, math.max(1, #p.betes))]
-			if b and (b.cf.Position - camera).Magnitude < 110 then
+			local b = p.liste[math.random(1, math.max(1, #p.liste))]
+			if b and (b.cf.Position - camera).Magnitude < 120 then
 				b.bulle(Repliques[b.id])
 				task.delay(3.4, function()
-					if table.find(p.betes, b) then -- vendue entre-temps : sa bulle est partie avec elle
+					if table.find(p.liste, b) then -- vendue entre-temps : sa bulle est partie avec elle
 						b.bulle(nil)
 					end
 				end)
@@ -338,6 +406,11 @@ RunService.Heartbeat:Connect(function(dt)
 			-- elle se tourne vers le joueur quand il s'approche
 			local vers = b.cf:PointToObjectSpace(camera)
 			local but = if vers.Magnitude < 62 then math.clamp(math.atan2(-vers.X, -vers.Z), -1.1, 1.1) else 0
+			if b.monstre then -- un monstre ne bouge que la tête
+				b.monstre.regard += (math.clamp(math.atan2(-vers.X, -vers.Z), -1, 1) - b.monstre.regard) * math.min(1, dt * 1.6)
+				Bestiaire.poser(b, b.cf, 1)
+				continue
+			end
 			b.regard = (b.regard or 0) + (but - (b.regard or 0)) * math.min(1, dt * 3.5)
 			local danse, etire = Bestiaire.danse(b.id, t + b.phase)
 			Bestiaire.poser(b, b.cf * A(0, b.regard, 0) * danse, if vers.Magnitude < 120 then etire else 1) -- de loin, l'étirement ne se voit pas

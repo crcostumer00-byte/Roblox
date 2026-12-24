@@ -168,7 +168,7 @@ function Monde.construire(base: CFrame)
 		local a = hasard(n * 31 + 5)
 		for i = 1, 5 do
 			local m = Instance.new("Model")
-			local pieces, places = Bestiaire.construire({ id = Biomes.liste[n].creatures[i % 5 + 1].id, taille = 1, teinte = 1 }, CF(0, -500, 0), m)
+			local pieces, places = Bestiaire.construire({ id = Biomes.liste[n].creatures[i % 3 + 1].id, taille = 1, teinte = 1 }, CF(0, -500, 0), m)
 			table.insert(v.betes, { modele = m, pieces = pieces, places = places, x = (a() * 2 - 1) * 32, z = -(i - 0.5) * L / 5, cadres = {}, cap = a() * 6, tourne = a() * 6, fuite = 0, pas = a() * 6, phase = a() * 10, vitesse = 4 + a() * 4 })
 			m.Parent = v.dossier
 		end

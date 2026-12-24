@@ -24,7 +24,12 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
 
 - `outils/sculpture/` : sculptures Blender (gants, plantes, falaises). `lune run outils/sculpture/exporter`, puis `python3 modeles.py [nom…]` dans ce dossier (`pip install bpy numpy scikit-image`) ; image : `python3 montrer.py sortie.png nom…`.
 - `src/modeles/` : les sculptures en texte. `client/Maillages` en fait des maillages au démarrage (aucun import). Si Roblox refuse, le jeu garde ses formes simples et affiche l'erreur dans Studio. Les gants sont fabriqués après le reste, à la demande ; le gant gauche est le miroir du droit. Noms des pièces : `main`, `bras`, `halo` (tourne autour du poing), suffixe `ArcN` = couleur de l'arc-en-ciel décalée de N.
-- `outils/sculpture/brainrot.py` : les 50 créatures, mi-animal mi-objet (`python3 brainrot.py [id ou numéro de biome]`), dessinées avec l'atelier `bete.py` (pelages, écailles, yeux, bouches, baskets). Noms dans `partage/Biomes`, répliques dans `partage/Repliques`, danses dans `Bestiaire.danse`.
+- `outils/sculpture/brainrot.py` : les 30 créatures COMMUNO, RARO et EPICO, mi-animal mi-objet (`python3 brainrot.py [id ou numéro de biome]`), dessinées avec l'atelier `bete.py` (pelages, écailles, yeux, bouches, baskets). Noms dans `partage/Biomes`, répliques dans `partage/Repliques`, danses dans `Bestiaire.danse`.
+- Monstres géants : les 20 créatures LEGENDARIO (`1d` à `10d`) et DIVINO (`1e` à `10e`), un de chaque par monde.
+  - `outils/sculpture/colosse.py` (atelier : os, marques, pièces) et `colosses_*.py` (un dessin par monstre). `python3 colosse.py [id…]`, puis `python3 briques.py id…`. Écrit `src/modeles/<id>.txt` et `src/client/Squelettes.luau`. Image : `python3 montrer_monstre.py`.
+  - `client/Squelette` : animation par os (respiration, regard, ailes, queue, mâchoire, rugissement). `client/EffetsMonstres` : particules, souffles, blocs en orbite, cercle au sol, colonne de lumière, et le halo de toutes les créatures.
+  - Gardiens : les deux monstres qui rapportent le plus se tiennent en grand de chaque côté du tatami (`client/Enclos`).
+  - Rendement et taux : `raretes` dans `partage/Creatures` (LEGENDARIO x400, DIVINO x10 000).
 - `client/Promeneurs` : huit créatures se promènent dans le village.
 - `client/Geants` : le dragon, l'oni et la tortue-île, décor animé par le code. Morceaux dans `outils/sculpture/monstres.py` (`python3 modeles.py geant-`).
 - `modeles/scripts_abris/` : abris des créatures (étable, portail, murets, socles), allégés par `ville.py`. `python3 outils/plan.py` réécrit les objets de `src/partage/Plan.luau` d'après `modeles/plan.py`.
@@ -34,7 +39,7 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
 - `client/Corps` : corps en blocs, marche, course et saut de secours, seulement si Roblox refuse les modèles 3D de l'avatar (erreur 403).
 - `partage/Premium` : toutes les offres de la boutique Robux (prix conseillés, bonus, recharges). Pour vendre : publier le jeu, créer chaque produit sur le tableau de bord de Roblox, recopier son numéro dans `produit`. À 0 : gratuit dans Studio, « BIENTÔT » en ligne.
 - `serveur/Ventes` : passes, reçus, achats en cristaux, pouvoirs. Tout ce qui touche au hasard est caché si Roblox l'interdit au joueur (`PolicyService`). Écran : `client/BoutiquePremium`, auras et couronne : `client/Cosmetiques`. Pouvoir équipé : touche R.
-- `client/Revelation` : animations LEGENDARIO (3,8 s) et DIVINO (7 s). Dans Studio : Boutique > Dés > VOIR LEGENDARIO ou VOIR DIVINO, puis donner un coup.
+- `client/Revelation` : réveil d'un monstre, LEGENDARIO (5,6 s) et DIVINO (7 s) : cercle, ombre qui sort de terre, yeux, rugissement. Dans Studio : Boutique > Dés > VOIR LEGENDARIO ou VOIR DIVINO, puis donner un coup.
 - Style du jeu : briques à plots, couleurs mates, une seule caméra lente par coup, aucun flash plein écran.
   - `client/Maillages.brique(nx, nz, taille, couleur)` : une brique à plots (1x1 à 8x8). `client/Plaques` : le tapis de plots qui suit la caméra sur tous les sols (`Plaques.zone`, `Plaques.fond`).
   - `outils/sculpture/briques.py` : ajoute les plots aux sculptures et adoucit leurs couleurs (`python3 briques.py [préfixe…]`, à relancer après `modeles.py`, `brainrot.py` ou `ville.py`). Les plots lointains sont masqués.
@@ -42,6 +47,7 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
   - `client/Chargement` et `client/Maquette` : écran de chargement, une maquette en briques montée au rythme du chargement.
 - `lune run tests/chargement` : images de l'écran de chargement (`g_debut`, `g_milieu`, `g_plein`).
 - `lune run tests/partie premium` : images de la boutique Robux et des deux animations (environ 40 s).
+- `lune run tests/monstres [id…]` : images des monstres au repos (`m_<id>`) et en plein rugissement (`r_<id>`), et contrôle qu'aucune pièce ne saute. `lune run tests/partie monstres` : gardiens dans la base ; avec `4` ou `5` : réveil LEGENDARIO ou DIVINO. Un seul test à images à la fois : ils écrivent dans le même fichier.
 - `lune run tests/partie visee` : images de la lunette, d'un coup, des fenêtres et du corps de secours (environ 15 s).
 - `lune run tests/vues` : images rapides du village, des abris et des géants (environ 5 s).
 - `client/EffetsGants` : arc-en-ciel, ronde, particules, lumière et traînée des 25 gants (`effets` dans `Objets`). Pour un gant neuf : une ligne dans `Objets.gants`, un dessin dans `outils/sculpture/gants.py`.

@@ -119,7 +119,8 @@ def motif(P, N, c, m, c2, r, H, W):
     return np.clip(K, 0, 1)
 
 PIXEL = .3
-def peindre(L, r):
+def peindre(L, r, pixel=PIXEL, coupe=(.2, .45, .07)):
+    """coupe : demi-taille mini, demi-taille maxi à partir desquelles une boîte a des arêtes coupées, et leur largeur."""
     from mathutils.bvhtree import BVHTree
     from mathutils import Vector
     C, RR, H = np.array([b[0] for b in L]), np.array([b[1] for b in L]), np.array([b[2] for b in L]); V, T, n = [], [], 0
@@ -127,7 +128,7 @@ def peindre(L, r):
     A = BVHTree.FromPolygons(np.vstack(V).tolist(), np.vstack(T).tolist()); sortie = {}
     rayons = np.array([[0, 0, 1], [.75, 0, .66], [-.75, 0, .66], [0, .75, .66], [0, -.75, .66]])
     for i, (o, R, d, c, m, c2, neon, haut, px) in enumerate(L):
-        S = sortie.setdefault(tuple(np.round(c, 3)) if neon else None, [[], [], []]); gros = d.min() > .2 and d.max() > .45 and not neon; e = min(d.min() * .16, .07) if gros else 0
+        S = sortie.setdefault(tuple(np.round(c, 3)) if neon else None, [[], [], []]); gros = d.min() > coupe[0] and d.max() > coupe[1] and not neon; e = min(d.min() * .16, coupe[2]) if gros else 0
         W, F, K = [], [], []
         def forme(q):
             if haut: a, k = haut; f = 1 + (k - 1) * (q[:, a] / d[a] + 1) / 2; b = [x for x in range(3) if x != a]; q = q.copy(); q[:, b] *= f[:, None]
@@ -141,7 +142,7 @@ def peindre(L, r):
             for s in (-1, 1):
                 w = R[:, a] * s; hu, hv = d[u] - e, d[v] - e
                 if w[1] < -.9 and (o[1] - d[1] < .06): continue
-                p = px or max(PIXEL, max(hu, hv) * 2 / 9); nu, nv = (max(1, int(round(2 * hu / p))), max(1, int(round(2 * hv / p)))) if (m or gros) and not neon else (1, 1)
+                p = px or max(pixel, max(hu, hv) * 2 / 9); nu, nv = (max(1, int(round(2 * hu / p))), max(1, int(round(2 * hv / p)))) if (m or gros) and not neon else (1, 1)
                 gu, gv = (np.arange(nu) + .5) / nu * 2 - 1, (np.arange(nv) + .5) / nv * 2 - 1; q = np.zeros((nu * nv, 3)); q[:, a] = s * d[a]; q[:, u] = np.repeat(gu * hu, nv); q[:, v] = np.tile(gv * hv, nu); M = forme(q)
                 # coins et milieu de chaque pixel : caché seulement s'ils le sont tous
                 cache = np.ones(len(q), bool); decal = np.where(np.arange(len(L)) > i, -.008, .012)  # deux faces dans le même plan : la dernière dessinée gagne

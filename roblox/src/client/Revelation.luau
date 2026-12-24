@@ -1,6 +1,8 @@
 -- Animations des créatures très rares, entre l'œuf et la révélation. Un clic les passe.
 -- LEGENDARIO : l'œuf monte au milieu d'une tour de briques d'or qui se construit autour de lui, puis s'ouvre.
 -- DIVINO : la nuit tombe, les dix mondes entrent dans l'œuf un par un, puis un poing géant en briques descend du ciel et l'ouvre.
+-- Puis, pour les deux, le réveil du monstre : un cercle se dessine au sol, une ombre immense en sort, ses yeux s'allument,
+-- et il rugit : ses couleurs, ses effets et son nom arrivent d'un coup.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,10 +13,12 @@ local Biomes = require(Partage.Biomes)
 local Creatures = require(Partage.Creatures)
 local Bestiaire = require(script.Parent.Bestiaire)
 local Effets = require(script.Parent.Effets)
+local EffetsMonstres = require(script.Parent.EffetsMonstres)
 local Frise = require(script.Parent.Frise)
 local Interface = require(script.Parent.Interface)
 local Maillages = require(script.Parent.Maillages)
 local Sons = require(script.Parent.Sons)
+local Squelette = require(script.Parent.Squelette)
 local K = Interface.COULEURS
 local creer, texte = Interface.creer, Interface.texte
 local px, part = UDim2.fromOffset, UDim2.fromScale
@@ -24,6 +28,9 @@ local OR, OR2 = Color3.fromRGB(222, 156, 62), Color3.fromRGB(240, 200, 104)
 
 local Revelation = {}
 local DUREES = { [4] = 3.8, [5] = 7 }
+local REVEILS = { [4] = 5.6, [5] = 7 }
+local CIEL = 200 -- hauteur de la chambre noire des DIVINO, au-dessus du décor
+local SOL_DU_CIEL = -34 -- et de son sol, sous l'œuf
 
 ---------------------------------------------------------------- écran : lettres, voile de couleur, pénombre
 local ecran = creer("ScreenGui", { Name = "Rare", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 6, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, Players.LocalPlayer:WaitForChild("PlayerGui"))
@@ -219,16 +226,16 @@ local function divino(scene: Instance, sol: CFrame, poser, e: number, onde)
 	local NOIR, COUP = 1.1, 4.7 -- la nuit est tombée ; le poing touche l'œuf
 	preparerMot("DIVINO", BLANC, 150, 1.75)
 	penombre.Enabled = true
-	local ciel = sol * CF(0, 200, 0) -- tout se passe dans une chambre noire, loin au-dessus du décor
-	local boite = atelier(scene)
-	for _, q in { { V(150, 2, 150), 0, 62, 0 }, { V(150, 2, 150), 0, -62, 0 }, { V(2, 126, 150), 74, 0, 0 }, { V(2, 126, 150), -74, 0, 0 }, { V(150, 126, 2), 0, 0, 74 }, { V(150, 126, 2), 0, 0, -74 } } do
+	local ciel = sol * CF(0, CIEL, 0) -- tout se passe dans une chambre noire, loin au-dessus du décor
+	local boite = atelier(creer("Model", { Name = "Nuit" }, scene)) -- elle reste jusqu'à la fin de la révélation
+	for _, q in { { V(230, 2, 230), 0, 92, 0 }, { V(230, 2, 230), 0, SOL_DU_CIEL - 1, 0 }, { V(2, 186, 230), 114, 0, 0 }, { V(2, 186, 230), -114, 0, 0 }, { V(230, 186, 2), 0, 0, 114 }, { V(230, 186, 2), 0, 0, -114 } } do
 		Bestiaire.piece(boite, q[1], ciel * CF(q[2], q[3], q[4]), NUIT, "bloc").CastShadow = false
 	end
-	for i = 1, 110 do -- étoiles
-		local h, a = 1 - 2 * (i - 0.5) / 110, i * 2.39996
+	for i = 1, 150 do -- étoiles
+		local h, a = 1 - 1.3 * (i - 0.5) / 150, i * 2.39996
 		local r = math.sqrt(1 - h * h)
-		local s = 0.25 + i % 5 * 0.12
-		local o = Bestiaire.piece(boite, V(s, s, s), ciel * CF(math.cos(a) * r * 58, h * 50, math.sin(a) * r * 58) * A(i, i, 0), if i % 4 == 0 then teinte(i * 0.13) else BLANC, "bloc", true)
+		local s = 0.4 + i % 5 * 0.2
+		local o = Bestiaire.piece(boite, V(s, s, s), ciel * CF(math.cos(a) * r * 98, h * 86, math.sin(a) * r * 98) * A(i, i, 0), if i % 4 == 0 then teinte(i * 0.13) else BLANC, "bloc", true)
 		o.CastShadow = false
 	end
 	local eclats = atelier(scene) -- un cristal par monde
@@ -269,7 +276,6 @@ local function divino(scene: Instance, sol: CFrame, poser, e: number, onde)
 			end
 		end },
 		{ fin - 0.6, function() Sons.jouer("charge", 0.8) end },
-		{ fin - 0.1, function() voile(OR2, 0.5, 0.7) end },
 	}
 	for i = 1, #Biomes.liste do
 		table.insert(temps, { NOIR + 0.5 + i * 0.2, function()
@@ -366,7 +372,182 @@ local function divino(scene: Instance, sol: CFrame, poser, e: number, onde)
 	end
 end
 
+---------------------------------------------------------------- le réveil du monstre
+local OMBRE = Color3.fromRGB(13, 9, 18)
+-- Où se tient le monstre : sur la terre du monde atteint, ou dans la nuit pour un DIVINO.
+function Revelation.lieu(rarete: number, sol: CFrame): CFrame
+	return if rarete == 5 then sol * CF(0, CIEL + SOL_DU_CIEL, 0) else sol
+end
+
+-- b : { modele, pieces, places, cadres, haut, large }, posé sur lieu. Renvoie la caméra à l'instant t, et de quoi conclure tout de suite.
+function Revelation.reveiller(rarete: number, scene: Instance, lieu: CFrame, id: string, b): ((number) -> (CFrame, number), () -> ())
+	local divin = rarete == 5
+	local s = Bestiaire.squelette(b.places)
+	local c1, c2 = EffetsMonstres.couleurs(id)
+	local h, large = b.haut, b.large
+	-- il sort du sol, ses yeux s'allument, il rugit
+	local SORT, YEUX, CRI = 0.7, if divin then 3 else 2.2, if divin then 3.7 else 2.8
+	mot.Visible = false
+	penombre.Enabled = true
+	local vraies = {}
+	for i, o in b.pieces do
+		vraies[i] = { o = o, c = o.Color, neon = o.Material == Enum.Material.Neon }
+		o.Color = OMBRE
+	end
+	if s then
+		s.calme = true
+	end
+	local face = lieu * A(0, math.pi + 0.25, 0)
+
+	-- cercle tracé brique après brique, puis pierres qui se soulèvent
+	local rayon = math.clamp(large, h * 0.35, h * 0.62) * 1.1
+	local trace, pierres = atelier(scene), atelier(scene)
+	for i = 1, 40 do
+		local o = brique(trace, V(rayon * (if i <= 26 then 0.17 else 0.2), 0.4, 0.9), Maillages.neon(if i <= 26 then c1 else c2), 1)
+		o.Material = Enum.Material.Neon
+	end
+	for i = 1, 26 do
+		local e = 0.9 + i % 4 * 0.6
+		brique(pierres, V(e, e * 0.8, e * 1.3), OMBRE:Lerp(c1, 0.12 + i % 3 * 0.07), 0)
+	end
+	-- derrière un DIVINO, une lune sombre à sa couleur se lève : son ombre se découpe dessus
+	local lune = atelier(scene)
+	if divin then
+		local disque = Instance.new("Part")
+		disque.Shape, disque.Material, disque.Color = Enum.PartType.Cylinder, Enum.Material.Neon, NUIT:Lerp(c1, 0.3)
+		disque.Size = V(1, h * 1.8, h * 1.8)
+		disque.Anchored, disque.CanCollide, disque.CanTouch, disque.CanQuery, disque.CastShadow, disque.Parent = true, false, false, false, false, scene
+		table.insert(lune.pieces, disque)
+		for i = 1, 30 do
+			local o = brique(lune, V(h * 0.13, 1.6, h * (if i % 3 == 0 then 0.12 else 0.05)), Maillages.neon(if i % 3 == 0 then c2 else c1), 0.1)
+			o.Material = Enum.Material.Neon
+		end
+	end
+	local function poserLune(t: number)
+		local leve = doux((t - 0.2) / 2.2)
+		local centre = lieu * CF(0, h * (0.66 - 1.8 * (1 - leve)), -58)
+		for i, o in lune.pieces do
+			if i == 1 then
+				o.CFrame = centre * A(0, math.pi / 2, 0)
+			else
+				o.CFrame = centre * A(0, 0, i / 30 * TAU + t * 0.07) * CF(0, h * 0.97, 0) * A(math.pi / 2, 0, 0)
+			end
+		end
+	end
+	local lampe = Instance.new("Part")
+	lampe.Anchored, lampe.CanCollide, lampe.CanTouch, lampe.CanQuery, lampe.Transparency, lampe.Size = true, false, false, false, 1, V(1, 1, 1)
+	lampe.CFrame, lampe.Parent = lieu * CF(0, 3, 0), scene
+	local lueur = Instance.new("PointLight")
+	lueur.Color, lueur.Range, lueur.Brightness, lueur.Shadows, lueur.Parent = c1, 60, 0, false, lampe
+
+	local allume = false
+	local function allumer()
+		if allume then
+			return
+		end
+		allume = true
+		b.modele.Name = "Creature"
+		EffetsMonstres.allumer(b, id, 3)
+	end
+	local temps = {
+		{ 0, function()
+			Sons.jouer("tremblement", 0.6)
+			Sons.jouer("grave", 0.4, 0.8)
+		end },
+		{ 0.75, function() Sons.jouer("grave", 0.4, 0.8) end },
+		{ SORT + 0.1, function()
+			Sons.jouer("tremblement", 0.5)
+			Effets.secouer(0.8)
+			Effets.nuages((lieu * CF(0, 1, 0)).Position, Vector3.yAxis * 6, 14, OMBRE:Lerp(c1, 0.2), 2.2)
+		end },
+		{ SORT + 1, function() Effets.secouer(0.6) end },
+		{ YEUX, function() Sons.jouer("cristal", 0.5) end },
+		{ CRI, function()
+			Sons.jouer("souffle", 0.5)
+			allumer()
+			if s then
+				Squelette.rugir(s)
+			end
+		end },
+		{ CRI + 0.62, function()
+			Sons.jouer("explosion", 0.6)
+			Effets.secouer(1)
+			Effets.particules("confettis", 40, lieu * CF(0, h * 0.5, 0), c1)
+			Effets.particules("etincelles", 40, lieu * CF(0, h * 0.4, 0), c2)
+			voile(c1, if divin then 0.4 else 0.28, 0.9)
+		end },
+	}
+	local jouer = minuterie(temps)
+	local function couleurs(tout: number, yeux: number)
+		for _, q in vraies do
+			q.o.Color = OMBRE:Lerp(q.c, if q.neon then math.max(tout, yeux) else tout)
+		end
+	end
+	local peint = -1
+	local function vue(t: number): (CFrame, number)
+		jouer(t)
+		local sort, cri = doux((t - SORT) / (YEUX - SORT)), doux((t - CRI - 0.5) / 0.35)
+		local yeux = doux((t - YEUX) / 0.5)
+		if peint ~= cri + yeux then
+			peint = cri + yeux
+			couleurs(cri, yeux)
+		end
+		local reste = 1 - doux((t - REVEILS[rarete] + 1) / 0.9) -- la fiche s'ouvre sur des couleurs normales
+		penombre.Brightness = (if divin then -0.04 else -0.2 * doux(t / 0.7)) * (1 - 0.7 * cri) * reste
+		penombre.Contrast = 0.14 * doux(t / 0.7) * (1 - 0.5 * cri) * reste
+		penombre.TintColor = BLANC:Lerp(c1, 0.22 * doux(t / 0.7) * (1 - cri))
+		lueur.Brightness = 2.4 * doux(t / 0.8) + 0.9 * math.sin(t * 4.2) * (1 - cri) * doux(t) + 4 * cri * math.exp(-math.max(0, t - CRI - 0.6))
+		if divin then
+			poserLune(t)
+		end
+		-- le sol le recrache : il monte par à-coups adoucis
+		local pousse = sort + 0.018 * math.sin(sort * 25) * (1 - sort)
+		Bestiaire.poser(b, face * CF(0, -h * 1.04 * (1 - pousse), 0), 1)
+		for i, o in trace.pieces do
+			local dehors = i <= 26
+			local n, k = if dehors then 26 else 14, if dehors then i else i - 26
+			local u = doux((t - k / n * 0.8) / 0.25) * (1 - doux((t - CRI - 0.3) / 0.4)) -- le vrai cercle du monstre prend sa place
+			o.Transparency = 1 - u
+			o.CFrame = lieu * A(0, k / n * TAU + t * (if dehors then 0.2 else -0.3), 0) * CF(0, 0.35 + 0.8 * (1 - u), rayon * (if dehors then 1 else 0.72))
+		end
+		for i, o in pierres.pieces do
+			local a, d = i * 2.4, rayon * (0.5 + i % 5 * 0.16)
+			local leve = doux((t - SORT - i * 0.03) / 2)
+			local souffle = math.max(0, t - CRI - 0.55)
+			local loin = d + 60 * (1 - math.exp(-souffle * 1.6))
+			o.Transparency = if t < SORT or souffle > 1.6 then 1 else math.clamp(souffle - 0.6, 0, 1)
+			o.CFrame = lieu * CF(math.cos(a) * loin, leve * (3 + i % 6 * h * 0.11) + 8 * souffle - 14 * souffle ^ 2 * 0.5 - 1, math.sin(a) * loin) * A(t * 0.4 + i, t * 0.5 + i, 0)
+		end
+		-- la caméra monte de ses pieds à ses yeux, puis recule d'un coup de poumon
+		local monte, recule = doux((t - 0.4) / (CRI - 0.6)), doux((t - CRI - 0.35) / 1.1)
+		local grand = math.max(h, large * 1.15)
+		local tour = 0.62 - 0.5 * monte - 0.16 * recule + 0.03 * math.max(0, t - CRI)
+		local loin = h * (1.12 - 0.12 * monte) + (grand * 1.62 - h) * recule + large * 0.35 * (1 - recule)
+		local vise = h * (0.12 + 0.62 * monte - 0.24 * recule)
+		local depuis = lieu * A(0, tour, 0) * CF(0, h * (0.07 + 0.36 * monte - 0.17 * recule) + 1.5, loin)
+		return CFrame.lookAt(depuis.Position, (lieu * CF(0, vise, 0)).Position), 58 + 4 * recule
+	end
+	return vue, function()
+		allumer()
+		couleurs(1, 1)
+		Revelation.finir()
+		if s then
+			s.calme = false
+		end
+		for _, p in { trace, pierres } do
+			for _, o in p.pieces do
+				o:Destroy()
+			end
+		end
+		lampe:Destroy()
+		Bestiaire.poser(b, face, 1)
+	end
+end
+
 ---------------------------------------------------------------- appels
+function Revelation.dureeReveil(rarete: number): number
+	return if Effets.calme() then 0 else REVEILS[rarete] or 0
+end
 function Revelation.duree(rarete: number): number
 	return if Effets.calme() then 0 else DUREES[rarete] or 0
 end
@@ -376,6 +557,7 @@ function Revelation.commencer(rarete: number, scene: Instance, sol: CFrame, pose
 end
 function Revelation.finir()
 	mot.Visible, penombre.Enabled = false, false
+	penombre.Brightness, penombre.Contrast, penombre.TintColor = 0, 0, BLANC
 end
 
 return Revelation

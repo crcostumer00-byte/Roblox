@@ -19,18 +19,18 @@ Biomes.liste = {
 }
 Biomes.FIN = 700e9 -- portée qui atteint le bout du dernier biome
 
--- Cinq créatures par biome, de la commune à la divine. Noms originaux.
+-- Cinq créatures par biome : trois animaux, puis deux monstres géants (LEGENDARIO et DIVINO). Noms originaux.
 local NOMS = {
-	{ "Lapino Mochino", "Volpino Baguettino", "Gruetta Violinetta", "Cervolo Sakurolo", "Dragolino Ramenolo" },
-	{ "Souricetta Raclettina", "Zebrando Pianolando", "Giraffona Lampadona", "Leonardo Spaghettardo", "Solario Leonario" },
-	{ "Ranocchio Skateocchio", "Papagallo Radiogallo", "Scimmiotto Tamburotto", "Tigretto Scooteretto", "Serpentino Trombonino" },
-	{ "Lucertolo Tacolo", "Tatounino Casserolino", "Cammello Caravanello", "Scorpio Telefonio", "Fenicio Barbecuccio" },
-	{ "Pinguino Gelatino", "Leprotto Sciotto", "Orsone Igloone", "Lupo Discolupo", "Mammutto Aspiratutto" },
-	{ "Funghetto Gommetto", "Lumaca Teierina", "Pipistrello Ombrello", "Rospone Calderone", "Idra Idrantina" },
-	{ "Pesciolino Boccalino", "Granchetto DJ", "Tartaruga Sottomaruga", "Medusa Lampadusa", "Balenone Autobussone" },
-	{ "Braciolino Peperonino", "Salamandra Asciugandra", "Tartaforno Pizzaforno", "Toro Trattoro", "Dragone Locomotone" },
-	{ "Robogatto Arcadatto", "Lucciola Dronuccia", "Pandino Consolino", "Volpina VRina", "Titanone Distributone" },
-	{ "Blobbo Microondobbo", "Occhione Satellitone", "Mantide Karatide", "Lince Astronautince", "Divorone Lunone" },
+	{ "Lapino Mochino", "Volpino Baguettino", "Gruetta Violinetta", "Sakuratano Terrore", "Shogunno Ossario" },
+	{ "Souricetta Raclettina", "Zebrando Pianolando", "Giraffona Lampadona", "Rinocerone Corazzone", "Manticorona Solarona" },
+	{ "Ranocchio Skateocchio", "Papagallo Radiogallo", "Scimmiotto Tamburotto", "Gorillone Macignone", "Serpentone Piumone" },
+	{ "Lucertolo Tacolo", "Tatounino Casserolino", "Cammello Caravanello", "Scorpione Infernone", "Faraone Sciacallone" },
+	{ "Pinguino Gelatino", "Leprotto Sciotto", "Orsone Igloone", "Yetione Ghiaccione", "Viverna Inverna" },
+	{ "Funghetto Gommetto", "Lumaca Teierina", "Pipistrello Ombrello", "Aracnona Velenona", "Idrona Cinquetestona" },
+	{ "Pesciolino Boccalino", "Granchetto DJ", "Tartaruga Sottomaruga", "Abissone Lanternone", "Krakenone Abissone" },
+	{ "Braciolino Peperonino", "Salamandra Asciugandra", "Tartaforno Pizzaforno", "Cerberone Trefaucone", "Demonaccio Fornaccio" },
+	{ "Robogatto Arcadatto", "Lucciola Dronuccia", "Pandino Consolino", "Tirannosauro Meccanauro", "Diavolone Robotone" },
+	{ "Blobbo Microondobbo", "Occhione Satellitone", "Mantide Karatide", "Mietitore Cosmitore", "Dragonissimo Cosmissimo" },
 }
 
 Biomes.creatures = {} -- { id = "3b", nom, biome, rarete }

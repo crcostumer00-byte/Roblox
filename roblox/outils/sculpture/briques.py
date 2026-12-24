@@ -95,14 +95,14 @@ def doux(c, force):
 
 def ville(nom, d, murs=True):
     from format import ecrire_coins
-    bete = nom[0].isdigit(); chemin = nom; nom = nom.removeprefix("v-")
-    P = [[str(d[f"nom_{i}"]), str(d[f"mat_{i}"]), d[f"v_{i}"].astype(float), d[f"t_{i}"].astype(int), doux(d[f"k_{i}"].astype(float), .92 if bete else .84)] for i in range(int(d["n"]))]; r = []; taille = np.ptp(np.vstack([p[2] for p in P]), axis=0); pas = .55 if bete else PAS.get(nom, 2. if taille.max() > 13 else 1.)
+    bete = nom[0].isdigit(); monstre = bete and nom[-1] in "de"; chemin = nom; nom = nom.removeprefix("v-")
+    P = [[str(d[f"nom_{i}"]), str(d[f"mat_{i}"]), d[f"v_{i}"].astype(float), d[f"t_{i}"].astype(int), doux(d[f"k_{i}"].astype(float), .92 if bete else .84)] for i in range(int(d["n"]))]; r = []; taille = np.ptp(np.vstack([p[2] for p in P]), axis=0); pas = .95 if monstre else .55 if bete else PAS.get(nom, 2. if taille.max() > 13 else 1.)
     for p in P:
         if p[1] == "Neon": r.append(tuple(p)); continue
         v, t, k = p[2:]; q = None if nom in SANS else plots(v, t, k, pas)
         if murs and not bete and nom not in SANS_MUR and nom not in PAS: v, t, k = briques(v, t, k, pas * (1.5 if nom == "PavillonVIP" else 1))
         r.append((p[0], p[1], v, t, k))
-        if q is not None: r.append(("corps" if bete else "plots", p[1], q, None, None))
+        if q is not None: r.append((p[0] if bete else "plots", p[1], q, None, None))
     if murs and sum(len(x[3]) for x in r if x[3] is not None) > 14000: return ville(chemin, d, False)
     return ecrire_coins(f"{SRC}/{chemin}.txt", r), [len(x[2]["o"]) if x[3] is None else len(x[3]) for x in r], pas
 

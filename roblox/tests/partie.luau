@@ -223,6 +223,20 @@ if require("@lune/process").args[1] == "visee" then -- images de la lunette, d'u
 	ecrirePhotos()
 	require("@lune/process").exit(0)
 end
+if require("@lune/process").args[1] == "monstres" then -- images des gardiens et des deux réveils : lune run tests/partie monstres
+	moi:SetAttribute("Places", 18); moi:SetAttribute("Enclos", "8e:1:1,5e:1:1,3d:1:1,9e:1:1,1d:2:1,6d:1:1,2e:1:1,7d:1:1,1a:1:1,2b:1:1,3c:1:1,4d:1:1,5a:1:1,6b:2:1,7c:1:1,10d:1:1,8b:1:1,9c:1:1")
+	F.avancer(12)
+	local function vue(nom, x, y, z, a, b, c) F.env.CAMERA.CFrame = CF.lookAt((base * CF.new(x, y, z)).Position, (base * CF.new(a, b, c)).Position); F.env.CAMERA.FieldOfView = 70; photo(nom) end
+	if not require("@lune/process").args[2] then vue("g_tir", 0, 9, 62, 0, 9, 0); vue("g_cote", -14, 6, 52, 30, 16, 30); vue("g_abri", 0, 9, 58, -12, 6, 100); vue("g_haut", 60, 60, 130, 0, 6, 50); vue("g_village", -20, 12, 190, 0, 18, 40); vue("g_garde", 8, 5, 48, 37, 18, 36); ecrirePhotos(); require("@lune/process").exit(0) end
+	moi:SetAttribute("Portee", 3e6)
+	local d = tonumber(require("@lune/process").args[2]) or 4
+	F.evenements.Essai:FireServer(d); F.avancer(3); tirer(0)
+	assert(F.avancer(14, function() return trouver("Lettres").Visible end), "pas d'animation"); assert(F.avancer(9, function() return not trouver("Lettres").Visible end))
+	local t = 0; for i, x in { 0.6, 1.6, 2.6, 3.4, 4.2, 5.2 } do if d == 5 then x = x * 1.25 end; F.avancer(x - t); t = x; photo("v" .. d .. "_" .. i) end
+	assert(F.avancer(4, function() return trouver("Revelation").Visible end)); F.avancer(1.6); photo("v" .. d .. "_7"); F.avancer(2.4); photo("v" .. d .. "_8")
+	ecrirePhotos()
+	require("@lune/process").exit(0)
+end
 if require("@lune/process").args[1] == "premium" then -- images de la boutique Robux et des animations très rares : lune run tests/partie premium
 	moi:SetAttribute("Enclos", "4a:1:1,3e:2:1"); moi:SetAttribute("Cristaux", 64); F.avancer(0.2)
 	local B = charger("src/client/BoutiquePremium"); B.ROBUX = "R$ "; UI.ouvrir("Premium")
@@ -237,7 +251,7 @@ if require("@lune/process").args[1] == "premium" then -- images de la boutique R
 		tirer(0, if q[1] == 4 then "p" else nil); if q[1] == 4 then F.avancer(1.6); photo("p_vol") end
 		assert(F.avancer(9, function() return trouver("Oeuf").Visible end)); assert(F.avancer(6, function() return trouver("Lettres").Visible end), "pas d'animation")
 		local t = 0; for _, x in q[3] do F.avancer(x - t); t = x; photo(q[2] .. "_" .. x) end
-		assert(F.avancer(3, function() return trouver("Revelation").Visible end)); F.avancer(1.6); photo(q[2] .. "_fin")
+		assert(F.avancer(12, function() return trouver("Revelation").Visible end)); F.avancer(1.6); photo(q[2] .. "_fin")
 		UIS.InputBegan:Fire(clic, false); UIS.InputEnded:Fire(clic, false); F.avancer(0.5)
 	end
 	ecrirePhotos()

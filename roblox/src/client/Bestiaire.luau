@@ -1,6 +1,6 @@
--- Les 50 créatures. Dessinées ici en formes simples, elles servent de base aux sculptures Blender (outils/sculpture),
--- que le jeu montre à la place dès qu'elles sont prêtes.
--- Une créature regarde vers -z, ses pattes touchent y = 0, elle mesure environ 4 studs.
+-- Les 30 créatures et les 20 monstres géants (LEGENDARIO et DIVINO). Dessinés ici en formes simples, au cas où Roblox
+-- refuserait les sculptures (outils/sculpture), que le jeu montre à la place dès qu'elles sont prêtes.
+-- Une créature regarde vers -z, ses pattes touchent y = 0, elle mesure environ 4 studs ; un monstre, 14 à 20.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Partage = ReplicatedStorage:WaitForChild("Partage")
@@ -8,6 +8,7 @@ local Biomes = require(Partage.Biomes)
 local Config = require(Partage.Config)
 local Creatures = require(Partage.Creatures)
 local Maillages = require(script.Parent.Maillages)
+local Squelette = require(script.Parent.Squelette)
 
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local rgb = Color3.fromRGB
@@ -623,53 +624,53 @@ local FICHES: { [string]: { any } } = {
 	["1a"] = { "quadrupede", c = rgb(255, 244, 238), long = 1.7, haut = 0.35, gros = 1.7, tete = 1.6, oreilles = "longues", queue = "pompon", museau = 0.3, lmuseau = 0.35, nez = rgb(240, 120, 150), cQueue = rgb(255, 190, 206) },
 	["1b"] = { "quadrupede", c = rgb(240, 128, 56), long = 2.1, haut = 0.7, gros = 1.4, tete = 1.5, oreilles = "pointues", queue = "touffue", pattes = rgb(92, 48, 46), lmuseau = 0.75 },
 	["1c"] = { "oiseau", c = rgb(255, 196, 214), haut = 1.5, gros = 1.5, cou = 1.3, tete = 1, lBec = 0.95, aile = rgb(250, 150, 186), aile2 = rgb(90, 58, 84), cTete = rgb(236, 70, 96), traine = 1.2 },
-	["1d"] = { "quadrupede", c = rgb(206, 140, 92), long = 2.3, haut = 1.4, gros = 1.4, cou = 0.9, tete = 1.35, oreilles = "tombantes", cornes = "bois", cCornes = rgb(150, 92, 66), motif = "fleurs", cMotif = rgb(255, 150, 190), queue = "pompon" },
-	["1e"] = { "serpent", c = rgb(255, 152, 188), ventre = rgb(255, 236, 226), gros = 1.25, tete = 1.8, cornes = "bois", cCornes = rgb(255, 214, 110), neonCornes = true, crete = rgb(255, 90, 140), moustaches = rgb(255, 240, 160), pattes = rgb(255, 214, 110), criniere = rgb(255, 214, 226), criniere2 = rgb(250, 110, 160), iris = rgb(120, 30, 90) },
+	["1d"] = { "colosse", c = rgb(96, 58, 62), c2 = rgb(70, 42, 50), poings = rgb(70, 42, 50), gros = 1.3, tete = 1.4, cornes = "dragon", cCornes = rgb(232, 110, 150), coeur = rgb(255, 90, 120), visiere = rgb(255, 60, 70), joues = false },
+	["1e"] = { "colosse", c = rgb(150, 40, 46), c2 = rgb(48, 40, 58), poings = rgb(214, 204, 180), gros = 1.2, tete = 1.4, cornes = "taureau", cCornes = rgb(230, 180, 80), coeur = rgb(90, 220, 255), visiere = rgb(90, 220, 255), joues = false },
 	["2a"] = { "quadrupede", c = rgb(214, 170, 104), long = 1.6, haut = 0.3, gros = 1.5, tete = 1.4, oreilles = "rondes", queue = "fine", cBout = rgb(150, 96, 60), nez = rgb(240, 120, 130) },
 	["2b"] = { "quadrupede", c = rgb(250, 246, 236), long = 2.4, haut = 1.1, gros = 1.45, cou = 0.6, tete = 1.4, lmuseau = 0.8, cMuseau = rgb(80, 66, 90), oreilles = "pointues", motif = "rayures", cMotif = rgb(255, 208, 40), neonMotif = true, queue = "fine", crete = rgb(255, 208, 40), lCrete = 0.5 },
 	["2c"] = { "quadrupede", c = rgb(250, 200, 92), long = 2, haut = 1.7, gros = 1.4, cou = 2.3, tete = 1.2, lmuseau = 0.75, oreilles = "tombantes", cornes = "petites", cCornes = rgb(255, 170, 70), neonCornes = true, motif = "taches", cMotif = rgb(190, 104, 50), queue = "fine" },
-	["2d"] = { "quadrupede", c = rgb(240, 190, 96), long = 2.2, haut = 0.9, gros = 1.6, tete = 1.7, oreilles = "rondes", criniere = rgb(206, 118, 44), criniere2 = rgb(236, 160, 64), queue = "fine", cBout = rgb(206, 118, 44) },
-	["2e"] = { "quadrupede", c = rgb(255, 176, 60), ventre = rgb(255, 238, 180), long = 2.6, haut = 1.1, gros = 1.8, tete = 1.9, oreilles = "rondes", criniere = rgb(255, 226, 90), criniere2 = rgb(255, 120, 40), lCriniere = 1.5, neonCriniere = true, queue = "fine", cBout = rgb(255, 226, 90), crete = rgb(255, 226, 90), neonCrete = true, iris = rgb(190, 50, 20) },
+	["2d"] = { "quadrupede", c = rgb(140, 122, 104), long = 3, haut = 0.9, gros = 2.2, tete = 1.7, cornes = "taureau", cCornes = rgb(230, 214, 180), iris = rgb(255, 120, 40), yeuxNeon = true, joues = false },
+	["2e"] = { "quadrupede", c = rgb(176, 88, 44), long = 2.8, haut = 1, gros = 1.8, tete = 1.8, criniere = rgb(120, 40, 34), cornes = "dragon", cCornes = rgb(255, 200, 90), queue = "longue", iris = rgb(255, 220, 90), yeuxNeon = true, joues = false },
 	["3a"] = { "boule", c = rgb(120, 206, 84), ventre = rgb(236, 250, 190), gros = 2.2, haut = 1.6, yeuxHaut = true, pattes = rgb(255, 170, 70), taches = rgb(60, 156, 72) },
 	["3b"] = { "oiseau", c = rgb(226, 52, 60), ventre = rgb(255, 208, 70), haut = 0.5, gros = 1.5, tete = 1.4, aile = rgb(40, 150, 220), aile2 = rgb(255, 208, 60), bec = rgb(60, 46, 66), huppe = rgb(40, 190, 120), traine = 1.4 },
 	["3c"] = { "colosse", c = rgb(150, 92, 60), c2 = rgb(236, 190, 150), gros = 0.8, tete = 1.9, masque = rgb(236, 190, 150), oreilles = "rondes", tambour = rgb(214, 50, 50), queue = true },
-	["3d"] = { "quadrupede", c = rgb(40, 190, 130), ventre = rgb(224, 255, 226), long = 2.6, haut = 0.9, gros = 1.7, tete = 1.7, oreilles = "rondes", motif = "rayures", cMotif = rgb(14, 84, 74), queue = "longue", iris = rgb(230, 170, 20) },
-	["3e"] = { "serpent", c = rgb(34, 150, 84), ventre = rgb(220, 240, 130), gros = 1.35, tete = 2, crete = rgb(150, 230, 70), criniere = rgb(110, 210, 80), criniere2 = rgb(255, 120, 170), leve = 2.8, haut = 0, iris = rgb(210, 40, 60), cornes = "dragon", cCornes = rgb(255, 214, 90) },
+	["3d"] = { "colosse", c = rgb(92, 104, 92), c2 = rgb(66, 78, 70), poings = rgb(66, 78, 70), gros = 1.5, tete = 1.3, coeur = rgb(120, 255, 120), visiere = rgb(120, 255, 120), joues = false },
+	["3e"] = { "serpent", c = rgb(30, 110, 84), ventre = rgb(200, 170, 80), gros = 1.6, tete = 2, crete = rgb(230, 80, 60), ailes = rgb(24, 96, 76), ailes2 = rgb(220, 170, 60), iris = rgb(255, 220, 80), yeuxNeon = true, joues = false },
 	["4a"] = { "quadrupede", c = rgb(244, 170, 100), ventre = rgb(255, 232, 190), long = 2.4, haut = 0.25, gros = 1.2, tete = 1.4, queue = "longue", crete = rgb(206, 84, 54), lCrete = 0.55, motif = "taches", cMotif = rgb(206, 84, 54), museau = 0.36, lmuseau = 0.7, cMuseau = rgb(244, 170, 100) },
 	["4b"] = { "quadrupede", c = rgb(214, 140, 104), long = 2.2, haut = 0.35, gros = 1.7, tete = 1.2, lmuseau = 0.95, oreilles = "pointues", motif = "plaques", cMotif = rgb(170, 84, 62), cMotif2 = rgb(200, 110, 80), queue = "longue" },
 	["4c"] = { "quadrupede", c = rgb(222, 158, 100), long = 2.4, haut = 1.5, gros = 1.5, cou = 1.1, tete = 1.35, lmuseau = 0.8, oreilles = "rondes", bosse = rgb(196, 126, 74), queue = "fine", motif = "taches", cMotif = rgb(196, 126, 74) },
-	["4d"] = { "pinces", c = rgb(206, 34, 76), ventre = rgb(255, 150, 160), gros = 2.4, long = 1, dard = rgb(255, 90, 140), cPince = rgb(236, 60, 100), pattes = rgb(140, 20, 60), joues = false },
-	["4e"] = { "oiseau", c = rgb(255, 120, 50), ventre = rgb(255, 220, 120), vol = 1.4, gros = 1.8, tete = 1.4, aile = rgb(236, 64, 44), aile2 = rgb(255, 196, 60), neon = true, huppe = rgb(255, 210, 70), huppe2 = rgb(255, 90, 40), traine = 2.8, iris = rgb(140, 20, 30) },
+	["4d"] = { "pinces", c = rgb(96, 34, 40), ventre = rgb(150, 70, 50), gros = 2.4, long = 1, dard = rgb(255, 110, 40), cPince = rgb(120, 40, 44), pattes = rgb(66, 26, 34), joues = false },
+	["4e"] = { "colosse", c = rgb(50, 44, 58), c2 = rgb(214, 160, 60), poings = rgb(50, 44, 58), gros = 1.2, tete = 1.4, cornes = "taureau", cCornes = rgb(214, 160, 60), coeur = rgb(170, 90, 255), visiere = rgb(170, 90, 255), joues = false },
 	["5a"] = { "oiseau", c = rgb(64, 86, 132), haut = 0.2, gros = 2, tete = 1.7, casque = rgb(226, 50, 60), aile = rgb(52, 70, 112), traine = 0.5, lBec = 0.35 },
 	["5b"] = { "quadrupede", c = rgb(214, 236, 255), long = 1.9, haut = 0.7, gros = 1.5, tete = 1.5, oreilles = "longues", dedans = rgb(130, 200, 255), queue = "pompon", crete = rgb(130, 210, 255), neonCrete = true, lCrete = 0.6, museau = 0.3, lmuseau = 0.35, iris = rgb(40, 90, 190) },
 	["5c"] = { "quadrupede", c = rgb(250, 252, 255), ventre = rgb(222, 236, 252), long = 2.6, haut = 0.7, gros = 2.3, tete = 1.9, oreilles = "rondes", dedans = rgb(170, 200, 240), queue = "pompon", pieds = rgb(150, 180, 224), museau = 0.4, lmuseau = 0.5 },
-	["5d"] = { "quadrupede", c = rgb(92, 118, 190), ventre = rgb(226, 240, 255), long = 2.4, haut = 1.1, gros = 1.5, tete = 1.6, lmuseau = 0.85, oreilles = "pointues", dedans = rgb(110, 255, 210), queue = "touffue", crete = rgb(110, 255, 210), neonCrete = true, motif = "rayures", cMotif = rgb(150, 130, 255), neonMotif = true, iris = rgb(30, 180, 160) },
-	["5e"] = { "quadrupede", c = rgb(118, 170, 226), ventre = rgb(222, 242, 255), long = 3, haut = 1.1, gros = 2.6, tete = 2, museau = 0, oreilles = "eventail", dedans = rgb(196, 226, 255), trompe = true, defenses = rgb(196, 250, 255), neonCornes = true, motif = "cristaux", cMotif = rgb(150, 232, 255), queue = "fine" },
+	["5d"] = { "colosse", c = rgb(176, 200, 226), c2 = rgb(120, 146, 186), poings = rgb(96, 120, 164), gros = 1.5, tete = 1.4, cornes = "taureau", cCornes = rgb(120, 220, 255), coeur = rgb(120, 220, 255), visiere = rgb(120, 220, 255), joues = false },
+	["5e"] = { "serpent", c = rgb(110, 150, 200), ventre = rgb(210, 232, 250), gros = 1.5, tete = 2, cornes = "dragon", cCornes = rgb(190, 240, 255), ailes = rgb(90, 130, 190), ailes2 = rgb(170, 220, 255), iris = rgb(120, 230, 255), yeuxNeon = true, joues = false },
 	["6a"] = { "boule", c = rgb(250, 232, 214), gros = 1.7, haut = 1.9, chapeau = rgb(196, 70, 200), pois = rgb(190, 255, 130), neonPois = true },
 	["6b"] = { "boule", c = rgb(150, 230, 120), gros = 2, haut = 1.5, coquille = rgb(140, 84, 190), coquille2 = rgb(206, 150, 240), cornes = "antennes", cCornes = rgb(255, 120, 220), gouttes = true },
 	["6c"] = { "boule", c = rgb(94, 70, 150), ventre = rgb(190, 164, 236), gros = 1.9, haut = 1.8, vol = 1.8, oreilles = "pointues", ailes = rgb(70, 50, 120), ailes2 = rgb(140, 100, 200), iris = rgb(255, 214, 80), yeuxNeon = true },
-	["6d"] = { "boule", c = rgb(110, 150, 84), ventre = rgb(230, 236, 180), gros = 2.7, haut = 2, yeuxHaut = true, pattes = rgb(90, 126, 70), pointu = rgb(84, 50, 140), taches = rgb(170, 90, 200), iris = rgb(220, 60, 160) },
-	["6e"] = { "serpent", c = rgb(120, 76, 176), ventre = rgb(206, 240, 160), gros = 1.4, tetes = 3, tete = 1.6, crete = rgb(170, 250, 110), neonCrete = true, cornes = "petites", cCornes = rgb(170, 250, 110), neonCornes = true, haut = 0, leve = 2.6, iris = rgb(170, 250, 110), yeuxNeon = true },
+	["6d"] = { "pinces", c = rgb(56, 40, 72), ventre = rgb(96, 60, 110), gros = 2.6, long = 1, dard = rgb(150, 255, 90), cPince = rgb(74, 50, 92), pattes = rgb(44, 32, 58), joues = false },
+	["6e"] = { "serpent", c = rgb(66, 60, 96), ventre = rgb(150, 190, 100), gros = 1.5, tetes = 3, tete = 1.7, crete = rgb(150, 255, 90), cornes = "dragon", cCornes = rgb(200, 220, 160), haut = 0, leve = 2.6, iris = rgb(170, 255, 90), yeuxNeon = true, joues = false },
 	["7a"] = { "nageur", c = rgb(255, 150, 70), nageoire = rgb(255, 208, 90), bulles = rgb(200, 244, 255) },
 	["7b"] = { "pinces", c = rgb(240, 84, 70), ventre = rgb(255, 214, 180), gros = 2.5, tambour = rgb(200, 44, 56), pince = 1.15 },
 	["7c"] = { "tortue", c = rgb(120, 214, 180), carapace = rgb(44, 124, 140), bord = rgb(240, 224, 180), plaque = rgb(76, 176, 180), dos = "corail", cDos = rgb(255, 110, 130), cDos2 = rgb(255, 190, 90) },
-	["7d"] = { "boule", c = rgb(255, 160, 220), gros = 2.5, haut = 1.7, vol = 2.6, tentacules = rgb(255, 190, 236), tentacules2 = rgb(255, 230, 140), taches = rgb(255, 236, 150), neonTaches = true },
-	["7e"] = { "nageur", c = rgb(48, 74, 170), ventre = rgb(226, 236, 255), nageoire = rgb(70, 104, 210), gros = 2.9, long = 4.2, vol = 2.6, plate = true, motif = rgb(255, 238, 150), eMotif = 1.5, jet = rgb(170, 236, 255), oeil = 0.26 },
+	["7d"] = { "nageur", c = rgb(34, 50, 74), ventre = rgb(80, 100, 120), nageoire = rgb(30, 90, 110), gros = 3, long = 3.4, vol = 2, plate = true, oeil = 0.3 },
+	["7e"] = { "boule", c = rgb(110, 44, 70), ventre = rgb(190, 110, 110), gros = 2.7, haut = 2.4, tentacules = rgb(120, 48, 76), tentacules2 = rgb(80, 30, 60), iris = rgb(255, 210, 80), yeuxNeon = true },
 	["8a"] = { "boule", c = rgb(255, 130, 44), ventre = rgb(255, 216, 100), gros = 1.8, haut = 1.7, flammes = rgb(255, 84, 30), flammes2 = rgb(255, 206, 70) },
 	["8b"] = { "quadrupede", c = rgb(52, 38, 50), ventre = rgb(255, 150, 60), long = 2.6, haut = 0.25, gros = 1.25, tete = 1.5, queue = "longue", motif = "taches", cMotif = rgb(255, 120, 30), neonMotif = true, cMuseau = rgb(52, 38, 50), lmuseau = 0.5, iris = rgb(255, 170, 40), yeuxNeon = true, joues = false },
 	["8c"] = { "tortue", c = rgb(120, 84, 84), carapace = rgb(58, 42, 52), bord = rgb(90, 62, 66), plaque = rgb(255, 120, 34), neon = true, dos = "volcan", cDos = rgb(255, 200, 70) },
-	["8d"] = { "quadrupede", c = rgb(74, 44, 52), ventre = rgb(120, 60, 54), long = 2.8, haut = 0.9, gros = 2.1, tete = 1.7, cornes = "taureau", cCornes = rgb(255, 190, 80), neonCornes = true, motif = "rayures", cMotif = rgb(255, 96, 30), neonMotif = true, queue = "fine", cBout = rgb(255, 150, 40), cMuseau = rgb(170, 90, 76), museau = 0.5, lmuseau = 0.45, iris = rgb(255, 80, 30), yeuxNeon = true, joues = false },
-	["8e"] = { "serpent", c = rgb(66, 48, 62), ventre = rgb(255, 128, 40), gros = 1.5, tete = 2, cornes = "dragon", cCornes = rgb(255, 176, 60), neonCornes = true, crete = rgb(255, 92, 30), neonCrete = true, ailes = rgb(96, 60, 74), ailes2 = rgb(255, 104, 36), neonAiles = true, pattes = rgb(255, 176, 60), iris = rgb(255, 210, 60), yeuxNeon = true, joues = false },
+	["8d"] = { "quadrupede", c = rgb(54, 40, 46), ventre = rgb(120, 50, 40), long = 2.8, haut = 1.1, gros = 1.9, tete = 1.8, oreilles = "pointues", dedans = rgb(255, 100, 40), queue = "longue", iris = rgb(255, 120, 40), yeuxNeon = true, joues = false },
+	["8e"] = { "colosse", c = rgb(74, 46, 50), c2 = rgb(48, 34, 44), poings = rgb(255, 110, 40), gros = 1.5, tete = 1.4, cornes = "taureau", cCornes = rgb(230, 200, 160), coeur = rgb(255, 120, 40), visiere = rgb(255, 150, 50), joues = false },
 	["9a"] = { "quadrupede", c = rgb(226, 232, 246), ventre = rgb(130, 140, 176), forme = BLOC, long = 1.9, haut = 0.7, gros = 1.4, tete = 1.5, museau = 0, oreilles = "pointues", dedans = rgb(64, 232, 255), queue = "fine", cBout = rgb(64, 232, 255), motif = "rayures", cMotif = rgb(64, 232, 255), neonMotif = true, iris = rgb(64, 232, 255), yeuxNeon = true, joues = false },
 	["9b"] = { "boule", c = rgb(74, 78, 126), gros = 1.8, haut = 1.5, vol = 1.9, oeilUnique = true, iris = rgb(190, 255, 80), anneau = rgb(190, 255, 80), anneau2 = rgb(255, 255, 210), cornes = "antennes", cCornes = rgb(255, 64, 180) },
 	["9c"] = { "colosse", c = rgb(244, 246, 252), c2 = rgb(44, 40, 70), jambes = rgb(44, 40, 70), poings = rgb(44, 40, 70), gros = 0.8, tete = 2.1, forme = BLOC, visiere = rgb(255, 90, 190), oreilles = "rondes", coeur = rgb(255, 90, 190) },
-	["9d"] = { "quadrupede", c = rgb(90, 210, 255), ventre = rgb(224, 250, 255), long = 2.2, haut = 0.9, gros = 1.4, tete = 1.6, lmuseau = 0.75, oreilles = "pointues", dedans = rgb(255, 90, 210), queue = "neuf", cQueue = rgb(120, 130, 255), cBout = rgb(255, 90, 210), neonQueue = true, iris = rgb(180, 30, 150) },
-	["9e"] = { "colosse", c = rgb(62, 66, 124), c2 = rgb(40, 38, 78), epaules = rgb(255, 60, 170), poings = rgb(64, 232, 255), gros = 1.35, tete = 1.35, forme = BLOC, visiere = rgb(255, 230, 80), cornes = "taureau", cCornes = rgb(255, 230, 80), neonCornes = true, coeur = rgb(64, 232, 255), reacteurs = rgb(255, 60, 170) },
+	["9d"] = { "quadrupede", c = rgb(74, 80, 104), ventre = rgb(44, 46, 68), forme = BLOC, long = 2.6, haut = 1.3, gros = 1.8, tete = 2, lmuseau = 0.9, queue = "longue", iris = rgb(255, 60, 90), yeuxNeon = true, joues = false },
+	["9e"] = { "colosse", c = rgb(48, 50, 78), c2 = rgb(32, 32, 52), poings = rgb(64, 232, 255), gros = 1.5, tete = 1.35, forme = BLOC, visiere = rgb(255, 60, 90), cornes = "taureau", cCornes = rgb(255, 60, 150), coeur = rgb(64, 232, 255), reacteurs = rgb(255, 60, 170) },
 	["10a"] = { "boule", c = rgb(110, 240, 170), ventre = rgb(200, 255, 214), gros = 2.3, haut = 1.8, cornes = "antennes", cCornes = rgb(255, 230, 90), gouttes = true, taches = rgb(60, 190, 150) },
 	["10b"] = { "boule", c = rgb(170, 90, 230), gros = 2, haut = 2, vol = 2, oeilUnique = true, iris = rgb(110, 255, 160), tentacules = rgb(200, 130, 250), tentacules2 = rgb(110, 255, 160) },
 	["10c"] = { "pinces", c = rgb(70, 214, 150), ventre = rgb(210, 255, 190), gros = 1.9, long = 1.3, haut = 1.1, buste = true, cPince = rgb(190, 255, 120), neonPince = true, ailes = rgb(180, 130, 255), pince = 1.1, iris = rgb(255, 70, 160) },
-	["10d"] = { "quadrupede", c = rgb(46, 34, 82), ventre = rgb(96, 70, 160), long = 2.4, haut = 1.1, gros = 1.5, tete = 1.7, oreilles = "pointues", dedans = rgb(255, 90, 220), queue = "pompon", cQueue = rgb(255, 90, 220), crete = rgb(120, 255, 220), neonCrete = true, motif = "taches", cMotif = rgb(120, 255, 220), cMotif2 = rgb(255, 90, 220), neonMotif = true, iris = rgb(120, 255, 220), yeuxNeon = true, joues = false },
-	["10e"] = { "serpent", c = rgb(40, 28, 74), ventre = rgb(150, 110, 240), gros = 1.6, tete = 2.2, cornes = "dragon", cCornes = rgb(255, 236, 150), neonCornes = true, crete = rgb(130, 255, 200), neonCrete = true, criniere = rgb(255, 236, 150), criniere2 = rgb(180, 110, 255), neonCriniere = true, moustaches = rgb(130, 255, 200), iris = rgb(255, 236, 150), yeuxNeon = true, joues = false, leve = 3 },
+	["10d"] = { "colosse", c = rgb(46, 34, 74), c2 = rgb(30, 24, 50), poings = rgb(206, 200, 214), gros = 1.2, tete = 1.4, cornes = "dragon", cCornes = rgb(150, 110, 240), coeur = rgb(120, 255, 220), visiere = rgb(120, 255, 220), joues = false },
+	["10e"] = { "serpent", c = rgb(48, 34, 86), ventre = rgb(120, 80, 190), gros = 1.7, tete = 2.3, cornes = "dragon", cCornes = rgb(255, 220, 140), ailes = rgb(60, 40, 110), ailes2 = rgb(170, 90, 230), crete = rgb(130, 255, 210), iris = rgb(255, 236, 150), yeuxNeon = true, joues = false, leve = 3 },
 }
 
 ---------------------------------------------------------------- teintes spéciales
@@ -709,6 +710,30 @@ local function teinter(pieces: { BasePart }, origine: CFrame, numero: number, mo
 	end
 end
 
+-- Les monstres géants ont un squelette : client/Squelette les anime. Rangé d'après la table des places de Bestiaire.construire.
+local squelettes: { [any]: Squelette.Corps } = setmetatable({}, { __mode = "k" }) :: any
+local GEANT_SIMPLE = 3.4 -- un monstre en formes simples, à la taille de sa sculpture
+function Bestiaire.squelette(places: { CFrame }): Squelette.Corps?
+	return squelettes[places]
+end
+function Bestiaire.geant(id: string): boolean
+	return Biomes.parId[id].rarete >= 4
+end
+-- Hauteur et demi-largeur d'un monstre au repos, avant tout agrandissement.
+function Bestiaire.gabarit(id: string): (number, number)
+	local haut, large = 14, 7
+	for _, g in Maillages.modele(id) or {} do
+		local t, c = g.piece.Size, g.cadre.Position
+		haut = math.max(haut, c.Y + t.Y / 2)
+		large = math.max(large, math.abs(c.X) + t.X / 2, math.abs(c.Z) + t.Z / 2)
+	end
+	return haut, large
+end
+-- Vrai si la créature peut être construite tout de suite ; un monstre pas encore sculpté est commandé, et rappel() suit.
+function Bestiaire.pret(id: string, rappel: (() -> ())?): boolean
+	return not Bestiaire.geant(id) or Maillages.monstre(id, rappel)
+end
+
 -- Construit une créature dans parent, posée sur cf. Renvoie ses pièces et leur place par rapport à cf (pour l'animer).
 -- grossir : taille dans le monde (Config.ECHELLE_CREATURES par défaut).
 function Bestiaire.construire(c: Creatures.Creature, cf: CFrame, parent: Instance, grossir: number?): ({ BasePart }, { CFrame })
@@ -719,7 +744,11 @@ function Bestiaire.construire(c: Creatures.Creature, cf: CFrame, parent: Instanc
 		FAMILLES[d[1]](p, d)
 	end
 	teinter(p.pieces, cf, c.teinte, if sculptee then c.id else nil)
-	local e = Creatures.tailles[c.taille].echelle * (grossir or Config.ECHELLE_CREATURES)
+	local e = Creatures.echelle(c) * (grossir or Config.ECHELLE_CREATURES)
+	local monstre = sculptee and Squelette.existe(c.id)
+	if Bestiaire.geant(c.id) and not monstre then
+		e *= GEANT_SIMPLE
+	end
 	local places = {}
 	for i, o in p.pieces do
 		local l = cf:ToObjectSpace(o.CFrame)
@@ -729,6 +758,9 @@ function Bestiaire.construire(c: Creatures.Creature, cf: CFrame, parent: Instanc
 			o.CFrame = cf * l
 		end
 		places[i] = l
+	end
+	if monstre then
+		squelettes[places] = Squelette.creer(c.id, p.pieces, places, e)
 	end
 	return p.pieces, places
 end
@@ -779,6 +811,9 @@ end
 -- Danse sur place, une des quatre par créature : bonds, dandinement, demi-tour, curieux. e : taille dans le monde.
 -- Lente et petite : c'est un décor vivant, pas un spectacle. Renvoie la place et l'étirement en hauteur (1 = normal).
 function Bestiaire.danse(id: string, t: number, e: number?): (CFrame, number)
+	if Bestiaire.geant(id) then
+		return CFrame.identity, 1 -- un monstre ne danse pas
+	end
 	local cf, etire = geste(id, t * 0.6, e)
 	return CFrame.identity:Lerp(cf, 0.55), 1 + (etire - 1) * 0.5
 end
@@ -792,6 +827,19 @@ end
 
 -- Place une créature. b : { pieces, places, cadres, tailles } ; etire : étirement en hauteur, elle s'affine quand elle grandit.
 function Bestiaire.poser(b, cf: CFrame, etire: number)
+	local s = squelettes[b.places]
+	if s then -- de loin, une image sur deux, sur quatre, puis presque plus
+		local d = (cf.Position - workspace.CurrentCamera.CFrame.Position).Magnitude
+		s.attente -= 1
+		if s.attente > 0 then
+			return
+		end
+		s.attente = if d < 110 then 1 elseif d < 200 then 2 elseif d < 320 then 4 else 30
+		Squelette.animer(s, cf, os.clock())
+		Squelette.cadres(s, b.cadres)
+		workspace:BulkMoveTo(b.pieces, b.cadres, Enum.BulkMoveMode.FireCFrameChanged)
+		return
+	end
 	local large = 1 / math.sqrt(etire)
 	local forme = V(large, etire, large)
 	if not b.tailles then

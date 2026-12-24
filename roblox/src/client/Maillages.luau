@@ -298,46 +298,69 @@ local function preparer(nom: string, miroir: boolean?)
 	modeles[if miroir then nom .. "/gauche" else nom] = r
 end
 
----------------------------------------------------------------- gants : fabriqués à la demande, un par un, pour ne pas allonger le chargement
-type Commande = { nom: string, miroir: boolean, prets: { () -> () } }
+---------------------------------------------------------------- gants et monstres : fabriqués à la demande, un par un, pour ne pas allonger le chargement
+type Commande = { nom: string, miroir: boolean, fond: boolean, prets: { () -> () } }
 local file: { Commande } = {}
 local commandes: { [string]: Commande } = {}
-local actif, rates, gantsFaits, raison = false, 0, 0, "aucune erreur"
+local refuses: { [string]: boolean } = {}
+local actif, raison = false, "aucune erreur"
+local GANT, MONSTRE = 1, 2
+local rates, faitsPar = { 0, 0 }, { 0, 0 } -- une sorte refusée trois fois garde ses formes simples, sans gêner l'autre
+local function sorte(nom: string): number
+	return if nom:sub(1, 5) == "gant-" then GANT else MONSTRE
+end
+-- Les monstres géants (LEGENDARIO et DIVINO, « 3d », « 10e »…).
+local function geant(nom: string): boolean
+	return nom:match("^%d+[de]$") ~= nil
+end
 local function travailler()
 	actif = true
 	while #file > 0 do
 		local c = table.remove(file, 1) :: Commande
-		local ok, e = pcall(preparer, c.nom, c.miroir)
-		if ok then
-			gantsFaits += 1
-			for _, f in c.prets do
-				task.spawn(f)
+		local s = sorte(c.nom)
+		if rates[s] < 3 then
+			local ok, e = pcall(preparer, c.nom, c.miroir)
+			if ok then
+				faitsPar[s] += 1
+			else
+				rates[s] += 1
+				refuses[if c.miroir then c.nom .. "/gauche" else c.nom] = true
+				raison = `{c.nom} : {e}`
 			end
-		else
-			rates += 1
-			raison = `{c.nom} : {e}`
-			if rates >= 3 then
-				table.clear(file) -- Roblox refuse : les gants gardent leurs formes simples
-			end
+		end
+		commandes[if c.miroir then c.nom .. "/gauche" else c.nom] = nil
+		for _, f in c.prets do
+			task.spawn(f)
 		end
 		task.wait()
 	end
 	actif = false
-	print(`[PoingFinal] gants : {gantsFaits} fabriqués, {rates} refusés | {raison}`)
+	print(`[PoingFinal] gants : {faitsPar[GANT]} fabriqués, {rates[GANT]} refusés ; monstres : {faitsPar[MONSTRE]} fabriqués, {rates[MONSTRE]} refusés | {raison}`)
 end
 
--- Le modèle s'il est prêt ; sinon il est commandé, et pret() est appelé quand il arrive.
-function Maillages.gant(id: string, gauche: boolean, pret: (() -> ())?): { Gabarit }?
-	local nom = "gant-" .. id
+-- Vrai si le modèle ne viendra jamais : formes simples.
+local function abandonne(cle: string, nom: string): boolean
+	return refuses[cle] or Maillages.erreur ~= nil or rates[sorte(nom)] >= 3
+end
+-- fond : personne ne l'attend, il passe après tout ce qui est demandé.
+local function commander(nom: string, gauche: boolean, urgent: boolean, pret: (() -> ())?, fond: boolean?)
 	local cle = if gauche then nom .. "/gauche" else nom
-	if modeles[cle] or Maillages.erreur or rates >= 3 then
-		return modeles[cle]
-	end
 	local c = commandes[cle]
 	if not c then
-		c = { nom = nom, miroir = gauche, prets = {} }
+		c = { nom = nom, miroir = gauche, fond = fond == true, prets = {} }
+		local place = if urgent then 1 else #file + 1
+		while not urgent and not c.fond and place > 1 and file[place - 1].fond do
+			place -= 1
+		end
 		commandes[cle] = c
-		table.insert(file, if gauche then 1 else #file + 1, c) -- un gant porté passe avant les vitrines
+		table.insert(file, place, c)
+	elseif urgent then
+		c.fond = false
+		local i = table.find(file, c)
+		if i then
+			table.remove(file, i)
+			table.insert(file, 1, c)
+		end
 	end
 	if pret then
 		table.insert(c.prets, pret)
@@ -349,7 +372,25 @@ function Maillages.gant(id: string, gauche: boolean, pret: (() -> ())?): { Gabar
 			end
 		end)
 	end
-	return nil
+end
+
+-- Le modèle s'il est prêt ; sinon il est commandé, et pret() est appelé quand il arrive.
+function Maillages.gant(id: string, gauche: boolean, pret: (() -> ())?): { Gabarit }?
+	local nom = "gant-" .. id
+	local cle = if gauche then nom .. "/gauche" else nom
+	if not modeles[cle] and not abandonne(cle, nom) then
+		commander(nom, gauche, gauche, pret) -- un gant porté passe avant les vitrines
+	end
+	return modeles[cle]
+end
+
+-- Vrai si ce monstre peut être dessiné tout de suite ; sinon il est commandé en priorité, et pret() est appelé quand il arrive.
+function Maillages.monstre(id: string, pret: (() -> ())?): boolean
+	if modeles[id] or abandonne(id, id) then
+		return true
+	end
+	commander(id, false, true, pret)
+	return false
 end
 
 -- Fabrique tous les modèles, un peu à chaque image. Rend la main quand tout est prêt, ou au bout de `limite` secondes.
@@ -357,7 +398,7 @@ function Maillages.preparerTout(limite: number)
 	local dossier = ReplicatedStorage:FindFirstChild("Modeles")
 	local noms = {}
 	for _, v in if dossier then dossier:GetChildren() else {} do
-		if v.Name:sub(1, 5) ~= "gant-" then
+		if v.Name:sub(1, 5) ~= "gant-" and not geant(v.Name) then
 			table.insert(noms, v.Name)
 		end
 	end
@@ -385,6 +426,11 @@ function Maillages.preparerTout(limite: number)
 		end
 		fini = true
 		print(`[PoingFinal] sculptures : {faits}/{#noms} modèles, {comptes.fige} pièces figées, {comptes.fixe} fixes, {math.floor((os.clock() - depart) * 10) / 10} s, refus : {refus.fige or "aucun"} | {Maillages.erreur or "aucune erreur"}`)
+		for _, v in if dossier and not Maillages.erreur then dossier:GetChildren() else {} do -- les monstres se fabriquent pendant que le joueur joue
+			if geant(v.Name) then
+				commander(v.Name, false, false, nil, true)
+			end
+		end
 	end)
 	local t = os.clock()
 	while not fini and os.clock() - t < limite do

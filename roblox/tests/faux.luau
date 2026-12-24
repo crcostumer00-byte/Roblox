@@ -344,10 +344,43 @@ function F.scene(racine, liste)
 	end
 	return liste
 end
+-- Particules et lampes à cet instant : chaque source est simulée d'un coup, avec des âges au hasard.
+function F.effets(racine)
+	local grains, lampes = {}, {}
+	local function ou(o)
+		local q, cf = o.Parent, CF.new()
+		if q:IsA("Attachment") then cf, q = q.CFrame, q.Parent end
+		return if q and q:IsA("BasePart") then q.CFrame * cf else nil, if q and o.Parent == q then q.Size else roblox.Vector3.zero
+	end
+	local function suite(k, u) return k[1].Value + (k[#k].Value - k[1].Value) * u end
+	for _, o in racine:GetDescendants() do
+		if o:IsA("PointLight") and o.Brightness > 0.05 then
+			local cf = ou(o); if cf then table.insert(lampes, { p = { cf.X, cf.Y, cf.Z }, c = c3(o.Color), r = o.Range, b = o.Brightness }) end
+		elseif o:IsA("ParticleEmitter") and o.Enabled then
+			local cf, taille = ou(o)
+			if not cf or (cf.Position - camera.CFrame.Position).Magnitude > 260 then continue end
+			local vie = (o.Lifetime.Min + o.Lifetime.Max) / 2
+			local tr = o.Transparency.Keypoints
+			for _ = 1, math.min(90, math.max(1, math.floor(o.Rate * vie + 0.5))) do
+				local u = math.random(); local t = u * vie
+				local v = o.Speed.Min + math.random() * (o.Speed.Max - o.Speed.Min)
+				local a, b = math.rad(o.SpreadAngle.X) * (math.random() * 2 - 1), math.rad(o.SpreadAngle.Y) * (math.random() * 2 - 1)
+				local d = (cf * CF.Angles(a, b, 0)).LookVector
+				local frein = o.Drag; local chemin = if frein > 0 then (1 - math.exp(-frein * t)) / frein else t
+				local p = cf * roblox.Vector3.new((math.random() - 0.5) * taille.X, (math.random() - 0.5) * taille.Y, (math.random() - 0.5) * taille.Z) + d * v * chemin + o.Acceleration * t * t / 2
+				local alpha = 1
+				for i = 2, #tr do if u >= tr[i - 1].Time and u <= tr[i].Time then alpha = tr[i - 1].Value + (tr[i].Value - tr[i - 1].Value) * (u - tr[i - 1].Time) / math.max(1e-6, tr[i].Time - tr[i - 1].Time) end end
+				table.insert(grains, { p = { p.X, p.Y, p.Z }, s = suite(o.Size.Keypoints, u), c = c3(o.Color.Keypoints[1].Value:Lerp(o.Color.Keypoints[#o.Color.Keypoints].Value, u)), a = 1 - alpha, f = o.Texture:match("(%w+)_main") or "sparkles", l = o.LightEmission, plat = o.Orientation == roblox.Enum.ParticleOrientation.VelocityPerpendicular or nil })
+			end
+		end
+	end
+	return grains, lampes
+end
 function F.vue()
 	local cf = camera.CFrame
 	local but = cf * CF.new(0, 0, -10)
-	return { cam = { cf.X, cf.Y, cf.Z }, cible = { but.X, but.Y, but.Z }, champ = camera.FieldOfView }
+	local grains, lampes = F.effets(monde)
+	return { cam = { cf.X, cf.Y, cf.Z }, cible = { but.X, but.Y, but.Z }, champ = camera.FieldOfView, grains = grains, lampes = lampes }
 end
 function F.arbre(o)
 	local t = { classe = o.ClassName, nom = o.Name, enfants = {} }
