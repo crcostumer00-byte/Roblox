@@ -71,10 +71,13 @@ local function lire(nom: string, miroir: boolean?): { Brut }
 	for _ = 1, u16() do
 		local m = { nom = mot(), matiere = mot(), couleur = Color3.fromRGB(u8(), u8(), u8()), centre = v3(), taille = v3(), sommets = {}, teintes = {}, faces = {} }
 		local n, f = u16(), u16()
+		local uni = false
 		local palette = n == 0 -- village : { 0, sommets, triangles, couleurs }, une couleur de la palette par coin
 		if palette then
 			n, f = f, u16()
-			for i = 1, u16() do
+			local nb = u16()
+			uni = nb >= 32768 -- faces unies : une seule couleur par triangle
+			for i = 1, nb % 32768 do
 				m.teintes[i] = Color3.fromRGB(u8(), u8(), u8())
 			end
 		end
@@ -91,8 +94,13 @@ local function lire(nom: string, miroir: boolean?): { Brut }
 		end
 		if palette then
 			local coins = table.create(f * 3)
-			for i = 1, f * 3 do
-				coins[i] = u8() + 1
+			for i = 1, if uni then f else f * 3 do
+				local c = u8() + 1
+				if uni then
+					coins[i * 3 - 2], coins[i * 3 - 1], coins[i * 3] = c, c, c
+				else
+					coins[i] = c
+				end
 			end
 			m.coins = coins
 		end

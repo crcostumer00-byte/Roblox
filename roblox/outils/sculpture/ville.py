@@ -6,14 +6,18 @@ from multiprocessing import Pool
 ICI = os.path.dirname(os.path.abspath(__file__)); SRC = os.path.join(ICI, "../../src/modeles"); GLB = "/mnt/project-files/jeu/modeles"
 sys.path.insert(0, ICI + "/../../modeles")
 # triangles visés par modèle (hors lueurs)
-BUDGET = dict(MaisonA=5400, MaisonB=5400, Pagode=8100, Boutique=9000, PavillonVIP=7500, PavillonVIPHaut=5500, Torii=1700, ToriiGeant=2200, EtalA=2600, EtalB=2600, EtalC=2600, GrandArbre=5200, SakuraA=1900,
-    SakuraB=1500, SakuraC=1300, Erable=1300, Pin=1200, MontagneA=1700, MontagneB=1700, Fuji=1200, Bassin=1500, Bambous=1700, LanternePapier=1900, LanternePierre=700, LanterneCiel=260, LionA=1700, LionB=1700, Dragon=2400,
+BUDGET = dict(MaisonA=7600, MaisonB=7600, Pagode=9000, Boutique=11500, PavillonVIP=9500, PavillonVIPHaut=10500, Torii=1700, ToriiGeant=3400, EtalA=2600, EtalB=2600, EtalC=2600, GrandArbre=6800, SakuraA=1900,
+    SakuraB=1500, SakuraC=1300, Erable=1300, MontagneA=1700, MontagneB=1700, Fuji=1200, Bassin=1500, Bambous=1700, LanternePapier=1900, LanterneCiel=260, LionA=1700, LionB=1700, Dragon=2400,
     ChatFortune=2900, Trone=1300, Bonsai=1300, LustreLanternes=1300, TasPiecesA=500, TasPiecesB=900, TasPiecesC=1300, NuageA=420, NuageB=420, NuageC=420, Coffre=1100, Comptoir=1300, Banniere=900,
-    Barriere=320, Guirlande=800, Banc=350, Tonneau=900, Caisse=450, SacRiz=600, Jarre=360, Brasero=800, PanneauVIP=1800, Paravent=1100, PorteArmes=1000, TableBasse=900, TapisVIP=700,
+    Barriere=320, Guirlande=800, Banc=350, Tonneau=900, Caisse=450, SacRiz=1200, Jarre=360, Brasero=800, PanneauVIP=1800, Paravent=1100, PorteArmes=1000, TableBasse=900, TapisVIP=700,
     Socle=250, Buisson=600, HerbeTouffe=420, Roseaux=700, RocherA=360, RocherB=300, RocherC=200, BambouSol=900, PlaceRonde=900,
     AbriEtable=8300, AbriPortail=3600, AbriMur=700, AbriSocle=520, AbriFoin=1300, Pont=1500,
     PetalesSolA=190, PetalesSolB=140, PetalesSolC=220, PetalesSolD=110)
 LUEURS = 260
+# petits cubes au lieu de boîtes : côté d'un cube, en studs, pour les morceaux dont le nom contient le mot (« » : tous)
+CUBES = dict(SakuraA=("Feuillage", 1.5), SakuraB=("Feuillage", 1.35), SakuraC=("Feuillage", 1.25), Erable=("Feuillage", 1.35), GrandArbre=("Feuillage", 2.4), Buisson=("", .5), MontagneA=("", 7.), MontagneB=("", 7.), Fuji=("", 9.),
+    RocherA=("", .9), RocherB=("", .7), RocherC=("", .5), NuageA=("", 2.6), NuageB=("", 2.6), NuageC=("", 2.6), Dragon=("", .5), Bonsai=("", .3))
+STATUES = dict(Dragon=5, Bonsai=6)
 CLAIR = dict(AbriEtable=.7, AbriPortail=.75, AbriMur=.72, AbriSocle=.75, AbriFoin=.75, Buisson=.5, HerbeTouffe=.65, Roseaux=.65, Bambous=.7, SakuraA=.68, SakuraB=.68, SakuraC=.68, GrandArbre=.68, Erable=.95)
 # part du budget gardée pour les motifs peints
 PEINTURE = dict(TapisVIP=.8, Paravent=.7, EtalA=.4, EtalB=.3, EtalC=.4, Banniere=.45, Caisse=.4, Jarre=.4, LanterneCiel=.5, PlaceRonde=.4, Banc=.3, Fuji=.4, LanternePapier=.55, PavillonVIP=.25)
@@ -35,6 +39,7 @@ def apaiser(c, nom):
     elif "Nuage" in nom: s = s * .45; v = v + (1 - v) * .55
     else:
         k = np.clip((h - .64) / .04, 0, 1) * np.clip((.88 - h) / .06, 0, 1) * np.clip((s - .1) / .1, 0, 1); h = h - k * (h - .612) * .8; s = s * (1 - .12 * k); v = v + k * (1 - v) * .06
+        if "Bambou" not in nom: k = np.clip((h - .112) / .02, 0, 1) * np.clip((.2 - h) / .02, 0, 1) * np.clip((s - .5) / .12, 0, 1); h = h + k * (.122 - h) * .85; v = v + k * (1 - v) * .55  # or franc, pas olive
     i = np.floor(h * 6).astype(int) % 6; f = h * 6 - np.floor(h * 6); p, q, t = v * (1 - s), v * (1 - s * f), v * (1 - s * (1 - f))
     return np.stack([np.choose(i, x) for x in ((v, q, p, p, t, v), (t, v, v, q, p, p), (p, p, t, v, v, q))], -1)
 
@@ -65,44 +70,133 @@ def erable():
         r.append((nom, lueur, v, t, I * (1 - k) + k * (np.array([.72, .2, .16]) * (1 - f) + np.array([1, .66, .3]) * f), uv))
     return r
 
-def pin():
-    """Pin japonais : tronc tordu, nuages d'aiguilles aplatis."""
-    import bpy
-    h = np.random.default_rng(5); V, T, C, n = [], [], [], 0
-    def ajouter(v, t, c):
-        nonlocal n; V.append(v); T.append(t + n); C.append(c); n += len(v)
-    def tube(P, R):
-        a = np.arange(7) / 7 * 2 * np.pi; v = np.concatenate([p + r * np.stack([np.cos(a), np.zeros(7), np.sin(a)], 1) for p, r in zip(P, R)]); t = []
-        for i in range(len(P) - 1):
-            for j in range(7): a0, b0 = i * 7 + j, i * 7 + (j + 1) % 7; t += [(a0, a0 + 7, b0), (b0, a0 + 7, b0 + 7)]
-        ajouter(v, np.array(t), np.tile([.40, .25, .24], (len(v), 1)) * h.uniform(.8, 1.25, (len(v), 1)))
-    axe = np.array([[0, -.6, 0], [.5, 3, .2], [1.5, 6, .3], [1.1, 9, -.2], [.1, 12, 0], [.2, 15, .1]]); tube(axe, [1.15, .8, .66, .5, .34, .12])
-    bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3); me = bpy.context.object.data
-    S = np.array([x.co[:] for x in me.vertices])[:, [0, 2, 1]]; F = np.array([p.vertices[:] for p in me.polygons])[:, ::-1]
-    for x, y, z, l, e in ((4.6, 6.6, .9, 3.5, 1.0), (-3.2, 8.4, -1.2, 3.3, 1.0), (1.2, 10, 3, 3, .95), (2.9, 11.6, -1.4, 2.9, .95), (-1.4, 13, .7, 2.7, .95), (.3, 15.3, 0, 2.5, 1.15)):
-        i = np.argmin(abs(axe[:, 1] - y + 1.4)); tube([axe[i], (axe[i] + [x, y, z]) / 2 + [0, -.2, 0], np.array([x, y, z])], [.34, .26, .15])
-        a, b = h.uniform(0, 6, 2); g = 1 + .16 * np.sin(S[:, 0] * 5 + a) * np.sin(S[:, 2] * 5 + b) + .07 * np.sin(S @ [9, 7, 8] + a); v = S * g[:, None] * [l, e, l * .86]; v[:, 1] = np.where(v[:, 1] < 0, v[:, 1] * .45, v[:, 1])
-        u = np.clip((v[:, 1:2] / e + .4) / 1.4, 0, 1) * h.uniform(.85, 1.15, (len(v), 1)); ajouter(v + [x, y, z], F, np.array([.10, .25, .24]) * (1 - u) + np.array([.42, .60, .30]) * u)
-    V, T, C = np.vstack(V), np.vstack(T), np.vstack(C)
-    return [("Pin", False, V, T, None, None, C)]
-
 def pavage(graine):
-    """Carré de 12 studs de pierres irrégulières. Les bords se raccordent d'un carré à l'autre, quelle que soit la graine."""
-    from scipy.spatial import Voronoi
-    P, n = 12., 5; pas = P / n; h, g = np.random.default_rng(7), np.random.default_rng(graine); S = []
-    for i in range(n):
-        for j in range(n):
-            a, b = h.uniform(-.3, .3, 2), g.uniform(-.32, .32, 2); S.append(np.array([i + .5, j + .5]) + (a if i in (0, n - 1) or j in (0, n - 1) else b))
-    S = np.array(S) * pas; T = np.vstack([S + [x * P, y * P] for x, y in [(0, 0)] + [(x, y) for x in (-1, 0, 1) for y in (-1, 0, 1) if x or y]]); R = Voronoi(T); V, F, C = [], [], []
-    for k in range(n * n):
-        q = R.vertices[R.regions[R.point_region[k]]]; m = q.mean(0); q = q[np.argsort(np.arctan2(*(q - m).T[::-1]))]; q = m + (q - m) * (1 - .09 / np.maximum(np.linalg.norm(q - m, axis=1, keepdims=True), .3))
-        e, z = len(q), g.uniform(.13, .22); base = np.array([(.80, .74, .66), (.74, .68, .64), (.84, .77, .68), (.70, .66, .65), (.78, .70, .62)][g.integers(5)]) * g.uniform(.95, 1.04)
-        haut = m + (q - m) * .84; b = len(V); V += [(x, 0, y) for x, y in q] + [(x, z, y) for x, y in haut]
-        for i in range(e):
-            j = (i + 1) % e
-            for t, c in (((b + i, b + e + i, b + j), (.62, .8, .8)), ((b + j, b + e + i, b + e + j), (.62, .8, .8))): F.append(t); C.append([base * (.62 if x < b + e else .95) for x in t])
-        for i in range(1, e - 1): F.append((b + e, b + e + i + 1, b + e + i)); C.append([base * g.uniform(.96, 1.05) for _ in range(3)])
-    V = np.array(V) - [P / 2, 0, P / 2]; return [("pave", "SmoothPlastic", V, np.array(F), np.clip(np.array(C), 0, 1))]
+    """Carré de 12 studs de dalles taillées, posées en rangs décalés. Les bords se raccordent d'un carré à l'autre."""
+    from cubes import boite, eclairer
+    g = np.random.default_rng(graine); V, F, C = [], [], []; n = 0
+    for i in range(5):
+        x = np.r_[0, np.cumsum(g.uniform(1.6, 3.4, 5))]; x = x / x[-1] * 12
+        if i % 2: x = np.r_[0, 1.1, 1.1 + (x[1:] * (10.9 / 12))]
+        for a, b in zip(x, x[1:]):
+            h = g.uniform(.13, .2); P, T, N, _ = boite(np.array([(a + b) / 2 - 6, h / 2, i * 2.4 + 1.2 - 6]), np.eye(3), np.array([(b - a) / 2 - .05, h / 2, 1.15]), 0, [1, 1, 0, 1, 1, 1], (1, .94))
+            base = np.array([(.80, .75, .67), (.74, .69, .63), (.85, .79, .70), (.70, .66, .61), (.78, .72, .62)][g.integers(5)]) * g.uniform(.96, 1.04)
+            c = np.where(N[:, 1:2] > .9, 1, np.where(N[:, 1:2] > .3, 1.07, .62)); V.append(P); F.append(T + n); n += len(P); C.append(np.repeat((base * c[T[:, 0]])[:, None], 3, 1))
+    return [("pave", "SmoothPlastic", np.vstack(V), np.vstack(F), np.clip(np.vstack(C), 0, 1))]
+
+def lanterne():
+    """Lanterne de pierre : assises carrées, foyer allumé, toit en gradins."""
+    from cubes import caisses
+    p, q, r = (.70, .68, .67), (.62, .60, .61), (.77, .75, .73); m = (.46, .58, .34)
+    L = [(0, 0, 0, 3.3, .45, 3.3, q), (0, .45, 0, 2.6, .4, 2.6, p), (0, .85, 0, 1.15, 1.5, 1.15, r), (0, 2.35, 0, 2.2, .4, 2.2, p), (0, 3.75, 0, 3.7, .32, 3.7, q), (0, 4.07, 0, 2.9, .3, 2.9, p), (0, 4.37, 0, 2.0, .3, 2.0, r), (0, 4.67, 0, 1.1, .25, 1.1, p), (0, 4.92, 0, .55, .6, .55, r), (.7, 4.06, -.9, 1.1, .1, .8, m), (-1.3, 4.36, .6, .7, .08, .9, m)]
+    L += [(x * .78, 2.75, z * .78, .34, 1, .34, q) for x in (-1, 1) for z in (-1, 1)] + [(x * 1.75, 4.0, z * 1.75, .4, .34, .4, r) for x in (-1, 1) for z in (-1, 1)]
+    return [("corps", "SmoothPlastic", *caisses(L)), ("lueur", "Neon", *caisses([(0, 2.75, 0, 1.35, 1, 1.35, (1, .78, .36))]))]
+
+def lion(boule):
+    """Lion gardien de pierre assis (komainu) : crinière en boucles carrées, patte sur une boule ou crocs fermés."""
+    from cubes import caisses
+    p, q, r, s = (.74, .72, .68), (.62, .60, .58), (.84, .82, .77), (.34, .32, .33); o = (.92, .70, .28)
+    L = [(0, 0, 0, 3.7, .5, 4.6, q), (0, .5, 0, 3.2, .75, 4.1, p), (0, 1.25, 0, 3.5, .3, 4.4, r), (0, .72, 2.06, 1.7, .32, .1, o)]
+    L += [(0, 1.55, -.75, 2.1, 1.5, 2.3, p), (0, 2.5, -.2, 1.8, 1.9, 1.7, r)]  # croupe, poitrail
+    for x in (-1, 1): L += [(x * .92, 1.55, -.35, .7, 1.15, 1.7, r), (x * .62, 1.55, 1.05, .56, 2.1, .62, p), (x * .62, 1.55, 1.3, .7, .36, .95, r), (x * 1.0, 1.55, .5, .62, .34, .7, p), (x * .98, 6.05, -.05, .5, .72, .38, q), (x * .42, 5.06, 1.52, .36, .26, .1, o), (x * .42, 5.38, 1.5, .52, .17, .2, q), (x * .36, 4.12, 1.86, .15, .26, .1, (.97, .95, .88))]
+    L += [(0, 4.05, .5, 2.0, 2.1, 1.9, r), (0, 4.42, 1.6, 1.15, .62, .6, p), (0, 4.88, 1.88, .5, .24, .16, s), (0, 4.0, 1.5, 1.05, .3, .55, q), (0, 4.3, 1.6, .95, .13, .56, (.62, .22, .20))]
+    for x in (-1, 1):
+        for k, (y, z) in enumerate(((3.55, .55), (4.3, .1), (5.05, .25), (3.7, -.35), (4.5, -.65), (5.3, -.5))): L.append((x * 1.12, y, z, .56, .66, .66, (q, p)[k % 2]))
+    L += [(x, y, -.75 - .1 * (y < 4.5), .72, .7, .5, (p, q)[(i + j) % 2]) for i, x in enumerate((-.7, 0, .7)) for j, y in enumerate((3.4, 4.2, 5.0, 5.75))] + [(x, 6.1, z, .62, .42, .62, (q, p)[(i + j) % 2]) for i, x in enumerate((-.62, 0, .62)) for j, z in enumerate((.95, .3, -.35))]
+    L += [(0, 2.5, -2.0, .8, 1.5, .6, q), (0, 3.7, -2.05, 1.25, .8, .7, p), (0, 4.4, -2.0, .7, .55, .5, q)]  # queue en flamme
+    if boule: L += [(.72, 1.55, 1.75, .95, .9, .85, o), (.72, 2.4, 1.45, .62, .34, .9, r)]
+    return [("corps", "SmoothPlastic", *caisses(L, .08))]
+
+def chat():
+    """Chat porte-bonheur : patte levée, collier à grelot, pièce d'or, coussin rouge sur socle laqué."""
+    from cubes import caisses
+    b, c, n, r, f, o, d = (.97, .94, .88), (.88, .84, .79), (.17, .15, .19), (.80, .17, .16), (.55, .11, .13), (.98, .77, .24), (.80, .56, .13); u = (.93, .52, .22)
+    L = [(0, 0, 0, 7, .5, 7, f), (0, .5, 0, 6.6, .28, 6.6, o), (0, .78, 0, 6.2, .8, 6.2, r), (0, 1.4, 0, 5.6, .25, 5.6, (.9, .26, .22))]
+    L += [(x * 2.95, .78, z * 2.95, .55, .62, .55, o) for x in (-1, 1) for z in (-1, 1)]
+    L += [(0, 1.6, -.2, 4.3, 3.5, 3.5, b), (0, 1.6, 1.4, 3.1, 2.9, .5, (1, .98, .94)), (1.5, 2.6, -.9, 1.6, 1.7, 2.4, u), (-1.2, 1.6, -1.8, 1.5, 1.4, .8, n)]
+    L += [(0, 4.95, 0, 4.0, .42, 3.4, r), (0, 4.45, 1.85, .72, .72, .5, o), (0, 4.55, 2.12, .4, .12, .06, n)]
+    L += [(0, 5.3, 0, 4.7, 2.9, 3.6, b), (0, 5.62, 1.85, 1.5, .8, .3, (1, .98, .94)), (0, 6.2, 2.02, .42, .26, .14, (.93, .45, .48)), (1.25, 7.55, -.2, 2.25, .68, 3.25, u), (-1.7, 7.5, -.9, 1.35, .74, 1.85, n)]
+    for x, t in ((-1, n), (1, u)): L += [(x * 1.6, 8.15, .1, 1.3, .62, .8, t), (x * 1.72, 8.75, .1, .8, .6, .7, t), (x * 1.6, 8.2, .5, .7, .6, .1, (.95, .6, .6)), (x * 1.2, 6.55, 1.82, .62, .62, .1, n), (x * 1.32, 6.88, 1.88, .22, .22, .06, (1, 1, 1)), (x * 1.75, 6.05, 1.82, .5, .24, .08, (.96, .66, .62)), (x * 2.55, 5.98, 1.2, .5, .1, .1, n), (x * 2.55, 6.28, 1.2, .5, .1, .1, n)]
+    L += [(x * 1.35, 1.6, 2.1, 1.35, .75, 1.5, b) for x in (-1, 1)] + [(x * 1.35 + k, 1.6, 2.88, .12, .4, .06, c) for x in (-1, 1) for k in (-.25, .25)]
+    L += [(-2.55, 3.6, .7, 1.1, 1.3, 1.1, b), (-2.8, 4.7, .9, 1.05, 2.6, 1.05, b), (-2.8, 7.2, 1.05, 1.3, 1.2, 1.3, (1, .98, .94)), (-2.8, 7.5, 1.74, .6, .5, .08, (.95, .6, .6)), (2.1, 3.1, 1.3, 1.0, 1.0, 1.7, b)]
+    L += [(.85, 1.95, 2.15, 1.9, 2.7, .42, o), (.85, 1.75, 2.15, 1.3, 3.1, .38, d), (.85, 2.35, 2.38, .28, 1.9, .06, d), (.85, 3.55, 2.38, 1.1, .24, .06, d), (.85, 2.85, 2.38, .8, .24, .06, d)]
+    L += [(2.5, .5, 3.35, .75, .3, .6, o), (-2.2, .5, 3.35, .9, .22, .6, d), (-2.3, .72, 3.35, .7, .22, .55, o)]
+    return [("corps", "SmoothPlastic", *caisses(L, .06))]
+
+def lanterne_rue():
+    """Lanterne de papier carrée pendue à une potence."""
+    from cubes import caisses
+    b, n, p, q, r = (.36, .24, .19), (.24, .16, .15), (.66, .63, .62), (.56, .53, .54), (.78, .18, .15)
+    L = [(0, 0, 0, 2.3, .5, 2.3, q), (0, .5, 0, 1.7, .5, 1.7, p), (0, 1, 0, .62, 7.9, .62, b), (0, 1, 0, .82, .7, .82, n), (.2, 8.35, 0, 1.2, .3, .95, n), (1.25, 8.0, 0, 3.4, .42, .46, b), (.72, 7.2, 0, .32, .9, .34, n), (2.9, 7.75, 0, .3, .95, .56, n), (2.32, 7.42, 0, .14, .6, .14, n)]
+    L += [(2.32, 7.0, 0, 2.1, .32, 2.1, n), (2.32, 7.3, 0, 1.3, .2, 1.3, r), (2.32, 3.75, 0, 2.1, .32, 2.1, n), (2.32, 3.55, 0, 1.2, .2, 1.2, r), (2.32, 2.55, 0, .3, 1.0, .3, r)]
+    L += [(2.32 + x * 1.32, 4.05, z * 1.32, .2, 2.95, .2, n) for x in (-1, 1) for z in (-1, 1)]
+    for s in (-1, 1): L += [(2.32, 4.5, s * 1.33, 1.5, 2.1, .1, n), (2.32, 4.72, s * 1.37, .26, 1.66, .1, (1, .74, .3)), (2.32, 5.75, s * 1.37, 1.06, .26, .1, (1, .74, .3)), (2.32, 5.05, s * 1.37, 1.06, .26, .1, (1, .74, .3))]
+    return [("corps", "SmoothPlastic", *caisses(L, .06)), ("lueur", "Neon", *caisses([(2.32, 4.05, 0, 2.55, 2.95, 2.55, (1, .52, .2))], .05))]
+
+def banniere():
+    """Grande bannière droite : bandes nettes et poing dessiné en carrés."""
+    from cubes import caisses
+    b, n, r, s, e, o = (.42, .28, .2), (.2, .24, .42), (.76, .15, .15), (.62, .1, .12), (.97, .92, .82), (.98, .77, .24)
+    L = [(-2, 0, 0, 1.5, .5, 1.5, (.56, .53, .54)), (-2, .5, 0, .36, 12, .36, b), (-2, 12.5, 0, .5, .42, .5, o), (0, 11.95, 0, 4.1, .28, .28, b), (2.0, 11.9, 0, .22, .38, .38, o)]
+    L += [(.1, 11.0, 0, 3.5, .95, .16, n), (.1, 10.75, 0, 3.5, .25, .2, o), (.1, 3.6, .02, 3.5, 7.2, .14, r), (.1, 3.35, 0, 3.5, .25, .2, o), (.1, 2.45, 0, 3.5, .9, .16, n), (-.8, 1.9, 0, 1.0, .55, .14, n), (1.0, 1.9, 0, 1.0, .55, .14, n), (.1, 4.0, .02, 2.9, .3, .17, s), (.1, 10.0, .02, 2.9, .3, .17, s)]
+    L += [(-1.75, y, 0, .5, .3, .3, n) for y in (3.0, 5.6, 8.2, 10.8)]
+    poing = ("XX.XX.XX.XX",) * 4 + ("...........", "XXXXXXXX.XX", "XXXXXXXX.XX", ".XXXXXXXXXX", "..XXXXXXXX.", "..XXXXXXXX.", "...........", "..XXXXXXXX.")
+    for i, l in enumerate(poing):
+        for j, c in enumerate(l):
+            if c == "X": L.append((.1 + (j - 5) * .26, 8.75 - i * .3, .02, .26, .3, .24, e))
+    return [("corps", "SmoothPlastic", *caisses(L, 0))]
+
+def tas(rayon, haut, joyaux, graine):
+    """Tas d'or : lingots et pièces carrées empilés en gradins, quelques gemmes."""
+    from cubes import caisses
+    g = np.random.default_rng(graine); o, d, c = np.array([(.98, .77, .24), (.90, .64, .16), (1, .86, .42)]); L = []; pas = max(.42, haut / 9); y = 0.
+    while y < haut * .92:
+        k = rayon * (1 - y / haut) ** .8; n = max(1, int(5.2 * k / (pas * 1.7)))
+        if k > pas: L.append((0, y, 0, k * 1.35, pas, k * 1.35, d, g.uniform(0, 90)))
+        for i in range(n): a = 6.283 * i / n + g.uniform(-.2, .2); q = k * g.uniform(.72, 1); L.append((np.cos(a) * q, y - (pas * .2 if y else 0), np.sin(a) * q, pas * 2.5, pas * g.uniform(.85, 1.15), pas * 1.35, (o, d, c, o)[g.integers(4)] * g.uniform(.94, 1.03), g.uniform(0, 180), .82))
+        y += pas * .92
+    L.append((0, y - pas * .3, 0, pas * 2, pas, pas * 1.2, c, 30, .82))
+    for i in range(int(6 + rayon * 3)): a, q = g.uniform(0, 6.28), rayon * g.uniform(1, 1.18); L.append((np.cos(a) * q, 0, np.sin(a) * q, pas * 1.2, .24, pas * 1.2, (o, c)[i % 2], g.uniform(0, 90)))
+    for i, (x, t) in enumerate(joyaux): a = i * 2.4 + .6; L += [(np.cos(a) * rayon * .8, haut * x, np.sin(a) * rayon * .8, pas * 1.5, pas * 1.5, pas * 1.5, t, 35 * i), (np.cos(a) * rayon * .8, haut * x + pas * 1.5, np.sin(a) * rayon * .8, pas * .9, pas * .35, pas * .9, np.clip(np.array(t) * 1.35 + .08, 0, 1), 35 * i)]
+    return [("corps", "SmoothPlastic", *caisses(L, .05))]
+
+def enseigne():
+    """Grande pièce d'or carrée au-dessus de la porte de la boutique."""
+    from cubes import caisses
+    o, d, c, r = (.98, .77, .24), (.84, .58, .14), (1, .88, .46), (.62, .1, .12); L = []
+    for l, h, z, k in ((3.4, 6.4, .8, d), (5.0, 5.4, .8, d), (6.0, 3.6, .8, d), (3.0, 5.7, 1.0, o), (4.4, 4.8, 1.0, o), (5.3, 3.1, 1.0, o)): L.append((0, 18.4 - h / 2, 11.75, l, h, z, k))
+    L += [(0, 17.45, 11.75, 1.9, 1.9, 1.3, d), (0, 17.7, 11.75, 1.4, 1.4, 1.4, r)]
+    L += [(x, 18.4 + y - h / 2, 11.75, l, h, 1.24, c) for x, y, l, h in ((0, 1.9, 1.5, .4), (0, -1.9, 1.5, .4), (1.95, 0, .4, 1.5), (-1.95, 0, .4, 1.5), (0, 1.9, .4, 1.1), (0, -1.9, .4, 1.1))]
+    return caisses(L, .04)
+
+def panneau_vip():
+    """Panneau VIP suspendu : lettres d'or en gros pixels sur fond bleu nuit, cadre rouge, petit toit."""
+    from cubes import caisses
+    o, d, c, r, n, t = (.98, .77, .24), (.84, .58, .14), (1, .88, .46), (.76, .15, .15), (.17, .2, .38), (.27, .33, .56)
+    L = [(0, .55, 0, 9.6, 4.7, .7, r), (0, .95, .1, 8.8, 3.9, .7, d), (0, 1.12, .14, 8.46, 3.56, .7, n)]
+    lettres = ("XX...XX.XXX.XXXXX.", "XX...XX.XXX.XX..XX", "XX...XX.XXX.XX..XX", ".XX.XX..XXX.XXXXX.", ".XX.XX..XXX.XX....", "..XXX...XXX.XX....", "...X....XXX.XX....")
+    for i, l in enumerate(lettres):
+        j = 0
+        while j < 18:
+            if l[j] == "X":
+                k = j
+                while k < 18 and l[k] == "X": k += 1
+                L.append(((j + k) / 2 * .4 - 3.6, 3.98 - i * .4, .5, (k - j) * .4, .4, .5, c if i == 0 else o)); j = k
+            else: j += 1
+    L += [(0, 5.25, 0, 10.0, .3, 1.5, o), (0, 5.55, 0, 10.5, .4, 1.6, t), (0, 5.95, 0, 9.2, .3, 1.0, t), (0, 6.25, 0, 8.6, .22, .5, o), (0, 5.8, .55, 1.3, 1.3, .5, o), (0, 6.05, .66, .8, .8, .5, r)]
+    L += [(x * 5.0, 5.9, 0, .45, .55, .8, o) for x in (-1, 1)] + [(x * 3, 6.3, 0, .3, 1.5, .3, r) for x in (-1, 1)] + [(x * 3.9, 0, 0, .5, .55, .5, r) for x in (-1, 1)] + [(x * 4.35, y, .42, .32, .32, .3, o) for x in (-1, 1) for y in (.8, 4.68)]
+    return [("corps", "SmoothPlastic", *caisses(L, .05))]
+
+def pin():
+    """Pin taillé : tronc coudé, plateaux de feuillage étagés."""
+    from cubes import caisses
+    g = np.random.default_rng(11); e, L = (.46, .32, .25), []
+    for y, x, z, l in ((0, 0, 0, 2.1), (2.2, .35, .1, 1.7), (4.4, .95, .25, 1.45), (6.6, 1.45, .25, 1.25), (8.8, 1.2, 0, 1.05), (11, .6, -.1, .85), (13.2, .2, 0, .65)): L.append((x, y, z, l, 2.35, l, np.array(e) * g.uniform(.92, 1.08)))
+    for s in ((1.1, 0, 0), (-1, 0, .6), (0, 0, -1.1)): L.append((*s, 1.1, .7, 1.1, e, 20))
+    for x, y, z, l in ((4.4, 6.3, .8, 6.6), (-3.2, 8.2, -1.1, 6.2), (1.3, 9.9, 3, 5.6), (3.1, 11.5, -1.4, 5.4), (-1.5, 13, .7, 5), (.3, 15, 0, 4.4)):
+        d = np.hypot(x, z); L.append((x / 2 + .4, y - .7, z / 2, abs(x) + .3, .5, .5, e, 0)); c = np.array([.30, .50, .27]) * g.uniform(.92, 1.1)
+        L += [(x, y - .3, z, l, .75, l * .8, c * .78), (x + .2, y + .4, z, l * .8, .7, l * .64, c), (x - .2, y + 1.05, z + .1, l * .5, .6, l * .42, c * 1.16)]
+        for _ in range(3): a = g.uniform(0, 6.28); L.append((x + np.cos(a) * l * .44, y - .1, z + np.sin(a) * l * .34, l * .3, .75, l * .3, c * g.uniform(.85, 1.1)))
+    return [("corps", "SmoothPlastic", *caisses(L, 0))]
 
 def tatami():
     """Estrade d'entraînement de 24 studs : huit nattes de paille à liserés bleus dans un cadre de bois."""
@@ -220,6 +314,25 @@ def faire(nom):
         L = [x if x[1] or x[4] is None else (*x[:4], apaiser(x[4], nom), *x[5:]) for x in L]; pieces = []
         # le jeu éclaire moins que Blender : peinture éclaircie, feuillages un peu rosés
         g = CLAIR.get(nom, .82); L = [x if x[1] or x[4] is None else (*x[:4], np.clip(x[4] ** g * ([1.06, 1, .99] if "Sakura" in nom or nom == "GrandArbre" else [.85, 1.25, .75] if nom == "Buisson" else [1, 1, 1]), 0, 1), *x[5:]) for x in L]
+        import cubes
+        if nom not in GARDER:
+            mot, pas = CUBES.get(nom, ("?", 0)); petits = [x for x in L if mot in x[0] and not x[1]]; reste = [x for x in L if not any(x is y for y in petits)]
+            if petits:
+                r = np.random.default_rng(3); S = [cubes.semer(x[2], x[3], x[4], x[5], 40 / pas ** 2, r, 900000) for x in petits]
+                v, t, k = cubes.cailler(np.vstack([a[0] for a in S]), np.vstack([a[2] for a in S]), pas, bruit=.0 if nom in STATUES else .04, lisse=.8 if nom in STATUES else 0, teintes=STATUES.get(nom, 7)); v, t = cubes.reunir_sommets(v, t); pieces.append(("corps", "SmoothPlastic", v, t, cubes.ton(k, 1.1)))
+            if nom == "Boutique":
+                def garde(x):
+                    l, n = cubes.ilots(x[2], x[3]); p = [x[2][x[3][l == i]].reshape(-1, 3) for i in range(n)]
+                    ok = np.array([not (np.abs(q[:, 0]).max() < 2.6 and q[:, 1].min() > 14.8 and q[:, 2].min() > 10.9) for q in p]); return (*x[:3], x[3][ok[l]], *x[4:])
+                reste = [garde(x) if x[0].endswith("Enseigne") else x for x in reste]
+            if reste:
+                X = cubes.batir([(x[2], x[3], x[4], x[5], x[1]) for x in reste], max(300, BUDGET[nom] - sum(len(p[3]) for p in pieces)))[0]
+                if len(X[0][1]): pieces.append(("corps", "SmoothPlastic", *X[0]))
+                if nom == "Boutique": a, b = pieces[-1], enseigne(); pieces[-1] = (*a[:2], np.vstack([a[2], b[0]]), np.vstack([a[3], b[1] + len(a[2])]), np.vstack([a[4], b[2]]))
+                if len(X[1][1]): pieces.append(("lueur", "Neon", *X[1]))
+            if len(pieces) > 1 and pieces[1][1] == pieces[0][1]:  # une seule pièce par matière
+                a, b = pieces[:2]; pieces[:2] = [(a[0], a[1], np.vstack([a[2], b[2]]), np.vstack([a[3], b[3] + len(a[2])]), np.vstack([a[4], b[4]]))]
+            return finir(nom, pieces, d)
         corps = [x for x in L if not x[1]]; tot = sum(len(x[3]) for x in corps)
         prets = []; lum = None  # points semés sur les vitres allumées
         for x in L:
@@ -244,9 +357,10 @@ def finir(nom, pieces, d):
     np.savez_compressed(f"{ICI}/sortie/v-{nom}.npz", n=len(pieces), **{f"{k}_{i}": x for i, p in enumerate(pieces) for k, x in zip(("nom", "mat", "v", "t", "k"), p)})
     return nom, "->", *r, round(time.time() - d, 1)
 
-FAITS = dict(Erable=erable, Pin=pin)
-DIRECTS = dict(PaveA=lambda: pavage(1), PaveB=lambda: pavage(2), PaveC=lambda: pavage(5), Bordure=bordure, Tatami=tatami)
+GARDER = ("PlaceRonde", "Socle", "Bassin")  # déjà plats
+FAITS = dict(Erable=erable)
+DIRECTS = dict(PaveA=lambda: pavage(1), PaveB=lambda: pavage(2), PaveC=lambda: pavage(5), Bordure=bordure, Tatami=tatami, Pin=pin, LanternePierre=lanterne, LionA=lambda: lion(True), LionB=lambda: lion(False), ChatFortune=chat, LanternePapier=lanterne_rue, PanneauVIP=panneau_vip, Banniere=banniere, TasPiecesA=lambda: tas(1.4, 1.7, [(.3, (.2, .5, .9))], 1), TasPiecesB=lambda: tas(2.4, 3.6, [(.25, (.82, .16, .2)), (.4, (.2, .5, .9))], 2), TasPiecesC=lambda: tas(4.4, 6.9, [(.2, (.2, .5, .9)), (.35, (.82, .16, .2)), (.5, (.2, .7, .45)), (.1, (.62, .32, .82))], 3))
 if __name__ == "__main__":
     os.makedirs(ICI + "/sortie", exist_ok=True)
-    with Pool(4) as p:
-        for x in p.imap_unordered(faire, [n for n in [*BUDGET, *DIRECTS] if not sys.argv[1:] or n in sys.argv[1:]]): print(*x, flush=True)
+    with Pool(4, maxtasksperchild=8) as p:
+        for x in p.imap_unordered(faire, [n for n in dict.fromkeys([*BUDGET, *DIRECTS]) if not sys.argv[1:] or n in sys.argv[1:]]): print(*x, flush=True)

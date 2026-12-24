@@ -49,7 +49,7 @@ def ecrire_coins(chemin, pieces):
         x = np.clip(k.reshape(-1, 3), 0, 1); u = np.unique(np.round(x * 255), axis=0)
         P = u / 255 if len(u) <= 256 else kmeans2(x, 256, 12, minit="++", seed=3)[0]
         i = np.concatenate([((c[:, None] - P[None]) ** 2).sum(2).argmin(1) for c in np.array_split(x, max(1, len(x) // 4000))])
-        assert len(v) < 60000 and len(t) < 20000
-        b += [mot(nom), mot(mat), b"\xff" * 3, struct.pack("<6f", *m, *s), struct.pack("<HHH", 0, len(v), len(t)), struct.pack("<H", len(P)), np.round(P * 255).astype("u1").tobytes(), nombres(q), nombres(t, len(v) > 4096), i.astype("u1").tobytes()]
+        assert len(v) < 60000 and len(t) < 20000; plat = (i.reshape(-1, 3) == i[::3, None]).all()  # faces unies : une couleur par triangle
+        b += [mot(nom), mot(mat), b"\xff" * 3, struct.pack("<6f", *m, *s), struct.pack("<HHH", 0, len(v), len(t)), struct.pack("<H", len(P) | (32768 if plat else 0)), np.round(P * 255).astype("u1").tobytes(), nombres(q), nombres(t, len(v) > 4096), (i[::3] if plat else i).astype("u1").tobytes()]
         total += len(t)
     x = base64.b64encode(b"".join(b)).decode(); assert len(x) < 195000, (chemin, len(x)); open(chemin, "w").write(x); return total, len(x)

@@ -25,6 +25,8 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
 - `src/modeles/` : les sculptures en texte. `client/Maillages` en fait des maillages au démarrage (aucun import). Si Roblox refuse, le jeu garde ses formes simples et affiche l'erreur dans Studio. Les gants sont fabriqués après le reste, à la demande ; le gant gauche est le miroir du droit. Noms des pièces : `main`, `bras`, `halo` (tourne autour du poing), suffixe `ArcN` = couleur de l'arc-en-ciel décalée de N.
 - `client/Geants` : le dragon, l'oni et la tortue-île, décor animé par le code. Morceaux dans `outils/sculpture/monstres.py` (`python3 modeles.py geant-`).
 - `modeles/scripts_abris/` : abris des créatures (étable, portail, murets, socles), allégés par `ville.py`. `python3 outils/plan.py` réécrit les objets de `src/partage/Plan.luau` d'après `modeles/plan.py`.
+- `outils/sculpture/cubes.py` : style du jeu, « faces plates, cubique mais réaliste ». Toutes les sculptures y passent : boîtes aux arêtes vives (`cubiser`, `batir`), petits cubes (`cailler`), dessins à la main (`caisses`, par exemple `lion`, `chat`, `lanterne_rue` dans `ville.py`).
+- `lune run tests/partie visee` : images de la lunette de visée seulement (environ 10 s).
 - `lune run tests/vues` : images rapides du village, des abris et des géants (environ 5 s).
 - `client/EffetsGants` : arc-en-ciel, ronde, particules, lumière et traînée des 25 gants (`effets` dans `Objets`). Pour un gant neuf : une ligne dans `Objets.gants`, un dessin dans `outils/sculpture/gants.py`.
 - Jeu publié : activer « Allow Mesh / Image APIs ».

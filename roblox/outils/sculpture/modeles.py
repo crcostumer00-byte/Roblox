@@ -15,20 +15,17 @@ def formes(nom):
     return r
 
 def feuiller(nom, f):
-    """Les gros feuillages deviennent des touffes : petites boules semées sur leur surface."""
+    """Les gros feuillages deviennent des amas de cubes, clairs en haut, foncés en bas."""
     import numpy as np
-    from sculpter import Forme, rayons
-    gros = [x for x in f if x.f == "Sphere" and x.mat not in ("Neon", "SmoothPlastic") and x.t.max() > 3]
-    if not gros: return f, None
-    r = np.random.default_rng(sum(map(ord, nom)))
-    for x in gros:
-        for d in rayons(int(6 + x.t.max() * 1.8)):
-            d = d + r.normal(0, .12, 3); d /= np.linalg.norm(d); e = r.uniform(1.3, 2.1) * (1.25 if x.t.max() > 6 else 1)
-            p = x.o + x.R @ (d * x.t / 2 * .97)
-            f.append(Forme("Sphere", (e * 1.25, e, e * 1.25), [*p, *np.eye(3).ravel()], x.c, x.mat, x.nom, .12))
-    s = lambda P, a, b, c, o: np.sin(P @ np.array([a, b, c], np.float32) + o)
-    relief = lambda P: (.09 * s(P, 3.1, 2.2, 1.7, 0) * s(P, -1.9, 3.3, 2.6, 1)).astype(np.float32)
-    return f, lambda g: relief if g[0].mat == gros[0].mat else None
+    from sculpter import Forme
+    r = np.random.default_rng(sum(map(ord, nom))); s = []
+    for x in f:
+        s.append(x)
+        if x.f != "Sphere" or x.mat in ("Neon", "SmoothPlastic") or x.t.max() <= 3: continue
+        for d in ((1, .1, .3), (-1, 0, -.4), (.35, -.1, 1), (-.3, .05, -1), (.25, .75, .2), (-.35, .7, -.25), (.1, -.7, .5)):
+            d = np.array(d) + r.normal(0, .12, 3); e = r.uniform(.34, .5) * x.t; q = 1 + .13 * d[1] + r.uniform(-.05, .05)
+            s.append(Forme("Block", np.maximum(e, .5), [*(x.o + x.R @ (d * x.t * .36)), *x.R.ravel()], np.clip(np.array(x.c) * q, 0, 1), x.mat, x.nom))
+    return s
 
 def faire(nom):
     try:
@@ -36,13 +33,14 @@ def faire(nom):
         from sculpter import sculpter
         from format import ecrire, reunir
         d = time.time()
+        import cubes
         a_part = falaises.LISTE | gants.LISTE | monstres.LISTE
         if nom in a_part: r = a_part[nom]()
         else:
             g = D[nom]["genre"]
-            f = formes(nom); b = None
-            if g == "plante": f, b = feuiller(nom, f)
-            r = sculpter(f, bruit=b, **{"creature": dict(budget=2600), "plante": dict(budget=2400 if b else 1400, portee=3)}[g])
+            f = formes(nom)
+            if g == "plante": f = feuiller(nom, f)
+            r = cubes.cubiser(f)
         r = reunir(r, nom[0].isdigit())
         n = ecrire(f"{SRC}/{nom}.txt", r)
         np.savez_compressed(f"{ICI}/sortie/{nom}.npz", n=len(r), **{f"{k}_{i}": x for i, p in enumerate(r) for k, x in zip(("nom", "mat", "c", "v", "t", "s"), p)})

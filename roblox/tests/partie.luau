@@ -85,6 +85,14 @@ local function croix(ecart)
 		F.avancer(1 / 60)
 	end
 end
+if require("@lune/process").args[1] == "visee" then -- images de la lunette seulement (environ 10 s) : lune run tests/partie visee
+	UIS.InputBegan:Fire(clic, false)
+	F.avancer(1)
+	moi:SetAttribute("Portee", 3e6)
+	for nom, e in { ["l_loin"] = 0.16, ["l_bien"] = 0.075, ["l_parfait"] = 0 } do croix(e); photo(nom) end
+	ecrirePhotos()
+	require("@lune/process").exit(0)
+end
 local function tirer(ecart, nom)
 	dernier = nil
 	UIS.InputBegan:Fire(clic, false)

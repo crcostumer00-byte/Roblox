@@ -45,7 +45,7 @@ def falaise(graine, grotte):
             if r.random() < .7: m(-7 + r.uniform(-.4, .5), 26 - l * .45, z, (2, l, 2.4))
         for _ in range(5): m(-8 + r.uniform(-.3, .8), r.choice([7.6, 14.6]) + .3, r.uniform(-10, 10) * (1 if not grotte else 1), (3.4, 1.3, r.uniform(3, 5)))
         for _ in range(3): m(r.uniform(-3, 5), 28.4, r.uniform(-8, 8), (6, 2.4, 6))
-        return sculpter(f, 3800, True, 7, bruit, marge=1.15)
+        import cubes; return cubes.cubiser(f, plafond=.25)
     return faire
 
 LISTE = {f"falaise-{i}": falaise(i * 7, False) for i in (1, 2, 3)} | {"falaise-grotte": falaise(5, True)}

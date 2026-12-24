@@ -1,6 +1,7 @@
 """Les trois géants du décor : dragon, oni, tortue-île. Chaque morceau est sculpté en petit (1 unité = quelques studs) ; client/Geants les agrandit et les anime.
 Repère d'un morceau : l'articulation à l'origine, y en haut, l'avant vers -z."""
 import math, numpy as np
+import cubes
 from sculpter import Forme, sculpter
 DOUX = np.array([.62, .62, .76])  # ombres bleutées, pas violettes
 def rgb(r, g, b): return (r / 255, g / 255, b / 255)
@@ -21,11 +22,11 @@ class Atelier:
         """Forme souple et pointue le long d'une courbe : cornes, flammes, moustaches."""
         P = np.array(pts, float); t = np.linspace(0, len(P) - 1, 40); i = np.minimum(t.astype(int), len(P) - 2); f = (t - i)[:, None]; g = lambda j: P[np.clip(j, 0, len(P) - 1)]
         Q = .5 * (2 * g(i) + (g(i + 1) - g(i - 1)) * f + (2 * g(i - 1) - 5 * g(i) + 4 * g(i + 1) - g(i + 2)) * f ** 2 + (3 * g(i) - g(i - 1) - 3 * g(i + 1) + g(i + 2)) * f ** 3)
-        L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; n = n or int(np.clip(L[-1] / max((d0 + d1) / 2, .02) * 1.5, 4, 26))
+        L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]; n = n or int(np.clip(L[-1] / max((d0 + d1) / 2, .02) * .8, 3, 14))
         for k0 in range(n):
             u0, u1 = k0 / n, (k0 + 1) / n; a, b = [np.array([np.interp(u * L[-1], L, Q[:, j]) for j in range(3)]) for u in (u0, u1)]; d = d0 + (d1 - d0) * (u0 + u1) / 2; e = b - a; l = np.linalg.norm(e); e /= l
-            w = np.array([1, 0, 0]) if abs(e[0]) < .9 else np.array([0, 1, 0]); v = np.cross(e, w); v /= np.linalg.norm(v); s.pose("Sphere", (a + b) / 2, (l * 1.9, d, d * plat), c, np.stack([e, v, np.cross(e, v)], 1), fondu=d * .5, **k)
-    def fini(s, budget, **k): return sculpter(s.f, budget, sol=False, voile=DOUX, **k)
+            w = np.array([1, 0, 0]) if abs(e[0]) < .9 else np.array([0, 1, 0]); v = np.cross(e, w); v /= np.linalg.norm(v); s.pose("Sphere", (a + b) / 2, (l * 1.55, d, d * plat), c, np.stack([e, v, np.cross(e, v)], 1), fondu=d * .5, **k)
+    def fini(s, budget, **k): return cubes.cubiser(s.f, plafond=.09)
 
 JADE, JADE2, JADE3, CREME, OR, CORAIL, ORANGE = rgb(46, 170, 158), rgb(26, 122, 128), rgb(120, 214, 186), rgb(255, 232, 186), rgb(246, 186, 66), rgb(238, 78, 62), rgb(255, 142, 66)
 IVOIRE, NUIT, AMBRE = rgb(255, 246, 222), rgb(30, 26, 48), rgb(255, 206, 64)

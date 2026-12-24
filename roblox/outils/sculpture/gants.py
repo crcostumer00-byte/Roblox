@@ -378,6 +378,6 @@ DESSINS = {f.__name__: f for f in (bandes, cuir, pierre, bambou, fer, jade, saku
 
 def gant(nom):
     o = Atelier(GANTS[nom]); DESSINS[nom](o)
-    return sculpter(o.f, 4600 if nom == "supreme" else 3600, False, .5, membres=True, marge=.03)
+    import cubes; return cubes.cubiser(o.f, chanfrein=.13, plafond=.03)
 
 LISTE = {"gant-" + k: (lambda n=k: gant(n)) for k in GANTS}

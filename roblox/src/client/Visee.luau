@@ -1,5 +1,5 @@
--- La lunette : fond noir, cercle, croix fine qui suit le curseur, cible qui se déplace.
--- À gauche, la barre rouge montre en direct jusqu'où l'onde irait. Plus la croix est au centre, plus elle va loin.
+-- La lunette de sniper : corps en métal, réticule gradué qui suit le curseur, cible holographique qui se déplace.
+-- L'éventail de gauche montre en direct jusqu'où l'onde irait (une couleur par biome), celui de droite la précision.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,72 +14,211 @@ local K = Interface.COULEURS
 local creer, cadre, texte = Interface.creer, Interface.cadre, Interface.texte
 local px, part = UDim2.fromOffset, UDim2.fromScale
 
-local RAYON = 0.42 -- rayon de la lunette, en part de la hauteur d'écran
+local RAYON = 0.42 -- rayon de la lentille, en part de la hauteur d'écran
 local RANGEES = 72
 local NB = #Biomes.liste
+local TAU = 2 * math.pi
+local V2, rgb = Vector2.new, Color3.fromRGB
+local CENTRE = V2(0.5, 0.5)
+local BLANC, VERRE = K.blanc, rgb(150, 236, 255)
 
 local Visee = { surAnnuler = nil }
 
 local ecran = creer("ScreenGui", { Name = "Lunette", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 4, Enabled = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, Players.LocalPlayer:WaitForChild("PlayerGui"))
 
 ---------------------------------------------------------------- le noir autour du cercle : deux bandes par rangée
+local NUIT = rgb(7, 7, 11)
 local bandes = {}
 for i = 1, RANGEES do
 	bandes[i] = {
-		creer("Frame", { BorderSizePixel = 0, BackgroundColor3 = Color3.new(0, 0, 0) }, ecran),
-		creer("Frame", { BorderSizePixel = 0, BackgroundColor3 = Color3.new(0, 0, 0) }, ecran),
+		creer("Frame", { BorderSizePixel = 0, BackgroundColor3 = NUIT }, ecran),
+		creer("Frame", { BorderSizePixel = 0, BackgroundColor3 = NUIT }, ecran),
 	}
 end
-local zone = creer("Frame", { Name = "Zone", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = part(0.5, 0.5) }, ecran)
--- l'anneau épais recouvre les marches des bandes
-local anneau = cadre({ Name = "Anneau", AnchorPoint = Vector2.new(0.5, 0.5), Position = part(0.5, 0.5), Size = part(0.968, 0.968), BackgroundTransparency = 1, ZIndex = 5 }, zone, 0.5, 24)
-anneau.UIStroke.Color = Color3.fromRGB(14, 12, 18)
-cadre({ AnchorPoint = Vector2.new(0.5, 0.5), Position = part(0.5, 0.5), Size = part(0.968, 0.968), BackgroundTransparency = 1, ZIndex = 6 }, zone, 0.5, 2).UIStroke.Color = Color3.fromRGB(92, 88, 108)
+local zone = creer("Frame", { Name = "Zone", BackgroundTransparency = 1, AnchorPoint = CENTRE, Position = part(0.5, 0.5) }, ecran)
 
----------------------------------------------------------------- la cible. Tailles en part du diamètre de la lunette
-local D = Config.RAYON_CIBLE / RAYON -- diamètre de la zone utile
-local cible = creer("Frame", { Name = "Cible", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = part(D, D), ZIndex = 2 }, zone)
-for i, r in { { 1, K.rouge }, { 1 - Config.BIEN, K.blanc }, { 1 - Config.SUPER, K.rouge }, { (1 - Config.PARFAIT) * 1.35, K.jaune } } do
-	cadre({ AnchorPoint = Vector2.new(0.5, 0.5), Position = part(0.5, 0.5), Size = part(r[1], r[1]), BackgroundColor3 = r[2], BackgroundTransparency = if i < 4 then 0.22 else 0 }, cible, 0.5, if i == 1 then 4 else 2)
+---------------------------------------------------------------- outils : les tailles sont en part du diamètre, les épaisseurs en part du rayon
+local traits: { { t: UIStroke, e: number } } = {}
+local function rond(parent: Instance, d: number, e: number, couleur: Color3, clair: number, z: number, degrade): Frame
+	local f = cadre({ AnchorPoint = CENTRE, Position = part(0.5, 0.5), Size = part(d, d), BackgroundTransparency = 1, ZIndex = z }, parent, 0.5, 1)
+	local t = f:FindFirstChildOfClass("UIStroke") :: UIStroke
+	t.Color, t.Transparency = couleur, clair
+	table.insert(traits, { t = t, e = e })
+	if degrade then
+		creer("UIGradient", degrade, t)
+	end
+	return f
+end
+local function fondu(...: number): NumberSequence
+	local l, r = { ... }, {}
+	for i = 1, #l, 2 do
+		table.insert(r, NumberSequenceKeypoint.new(l[i], l[i + 1]))
+	end
+	return NumberSequence.new(r)
+end
+local function metal(a: Color3, b: Color3, c: Color3)
+	return { Rotation = 62, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.42, b), ColorSequenceKeypoint.new(0.6, c), ColorSequenceKeypoint.new(1, b) }) }
 end
 
----------------------------------------------------------------- la croix : traits fins d'un bord à l'autre, épais près du bord
+---------------------------------------------------------------- le corps de la lunette
+-- molettes de réglage, à moitié cachées derrière le tube
+for _, m in { { 1.075, 0.5, 0 }, { 0.5, -0.075, 90 } } do
+	local f = cadre({ AnchorPoint = CENTRE, Position = part(m[1], m[2]), Size = if m[3] == 0 then part(0.1, 0.17) else part(0.17, 0.1), BackgroundColor3 = rgb(46, 48, 58), ZIndex = 4 }, zone, 0.12, 2)
+	creer("UIGradient", { Rotation = if m[3] == 0 then 90 else 0, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(90, 90, 100)), ColorSequenceKeypoint.new(0.35, rgb(255, 255, 255)), ColorSequenceKeypoint.new(1, rgb(70, 70, 80)) }) }, f)
+	for i = 1, 7 do
+		local p = i / 8
+		creer("Frame", { BorderSizePixel = 0, BackgroundColor3 = rgb(16, 16, 22), AnchorPoint = CENTRE, Position = if m[3] == 0 then part(0.62, p) else part(p, 0.38), Size = if m[3] == 0 then part(0.7, 0.035) else part(0.035, 0.7) }, f)
+	end
+end
+rond(zone, 1.0, 0.150, rgb(255, 255, 255), 0, 5, metal(rgb(92, 96, 112), rgb(26, 27, 34), rgb(54, 57, 68))) -- tube
+rond(zone, 1.098, 0.012, rgb(255, 255, 255), 0, 6, metal(rgb(196, 204, 222), rgb(48, 50, 60), rgb(120, 126, 142))) -- arête extérieure
+rond(zone, 1.052, 0.006, rgb(10, 10, 14), 0, 6)
+rond(zone, 0.996, 0.052, rgb(9, 9, 13), 0, 6) -- bague intérieure
+rond(zone, 1.046, 0.010, K.rouge, 0, 7, { Rotation = 90, Transparency = fondu(0, 1, 0.86, 1, 0.9, 0, 1, 0) }) -- liseré rouge du bas
+for i = 1, 12 do -- crans gravés sur la bague
+	local a = i / 12 * TAU
+	creer("Frame", { BorderSizePixel = 0, BackgroundColor3 = if i % 3 == 0 then BLANC else rgb(120, 124, 140), AnchorPoint = CENTRE, Position = part(0.5 + 0.537 * math.cos(a), 0.5 + 0.537 * math.sin(a)), Size = part(0.014, 0.004), Rotation = math.deg(a), ZIndex = 7 }, zone)
+end
+-- la lentille : bord assombri, reflet coloré du traitement, deux éclats de verre
+for i, clair in { 0.12, 0.34, 0.52, 0.68, 0.8, 0.9 } do
+	rond(zone, 1.0 - i * 0.026, 0.027, Color3.new(0, 0, 0), clair, 4)
+end
+rond(zone, 0.978, 0.016, rgb(255, 255, 255), 0.25, 5, { Rotation = 130, Color = ColorSequence.new(rgb(90, 220, 255), rgb(196, 92, 255)), Transparency = fondu(0, 0.1, 0.3, 0.75, 0.5, 1, 0.72, 0.75, 1, 0.2) })
+rond(zone, 0.90, 0.030, BLANC, 0.35, 5, { Rotation = 48, Transparency = fondu(0, 0.35, 0.09, 0.55, 0.13, 1, 1, 1) })
+rond(zone, 0.84, 0.008, BLANC, 0.45, 5, { Rotation = 40, Transparency = fondu(0, 0.3, 0.05, 0.6, 0.08, 1, 1, 1) })
+
+---------------------------------------------------------------- la cible holographique. Tailles en part du diamètre de la lentille
+local D = Config.RAYON_CIBLE / RAYON -- diamètre de la zone utile
+local cible = creer("Frame", { Name = "Cible", BackgroundTransparency = 1, AnchorPoint = CENTRE, Size = part(D, D), ZIndex = 2 }, zone)
+local function disque(d: number, couleur: Color3, clair: number, z: number): Frame
+	return cadre({ AnchorPoint = CENTRE, Position = part(0.5, 0.5), Size = part(d, d), BackgroundColor3 = couleur, BackgroundTransparency = clair, ZIndex = z }, cible, 0.5)
+end
+local voile = disque(1, K.rouge, 0.84, 1)
+disque(1 - Config.BIEN, K.rouge, 0.78, 1)
+disque(1 - Config.SUPER, K.rouge, 0.5, 1)
+rond(cible, 1, 0.022, Color3.new(0, 0, 0), 0.35, 2)
+rond(cible, 1, 0.009, BLANC, 0.1, 3)
+rond(cible, 1 - Config.BIEN, 0.018, Color3.new(0, 0, 0), 0.45, 2)
+rond(cible, 1 - Config.BIEN, 0.007, BLANC, 0.15, 3)
+rond(cible, 1 - Config.SUPER, 0.018, Color3.new(0, 0, 0), 0.35, 2)
+rond(cible, 1 - Config.SUPER, 0.008, BLANC, 0, 3)
+local coeur = cadre({ AnchorPoint = CENTRE, Position = part(0.5, 0.5), Size = part((1 - Config.PARFAIT) * 1.35, (1 - Config.PARFAIT) * 1.35), BackgroundColor3 = K.jaune, ZIndex = 4 }, cible, 0.5, 2)
+-- deux paires d'arcs qui tournent en sens contraire
+local ARCS = fondu(0, 0, 0.13, 0, 0.14, 1, 0.86, 1, 0.87, 0, 1, 0)
+local arcs = {}
+for i, r in { { 1.12, 0.034, 0 }, { 1.12, 0.034, 90 }, { 0.8, 0.014, 45 } } do
+	local f = rond(cible, r[1], r[2], BLANC, 0, 3, { Rotation = r[3], Transparency = ARCS })
+	arcs[i] = { t = f:FindFirstChildOfClass("UIStroke") :: UIStroke, a = r[3], sens = if i < 3 then 1 else -1.6 }
+	arcs[i].g = (arcs[i].t :: Instance):FindFirstChildOfClass("UIGradient")
+end
+local reperes = {} -- quatre pointes qui se referment sur le centre quand on vise juste
+for i = 0, 3 do
+	reperes[i + 1] = { a = i * TAU / 4, f = cadre({ AnchorPoint = CENTRE, Size = part(0.085, 0.022), Rotation = i * 90, BackgroundColor3 = BLANC, ZIndex = 4 }, cible, 0.3, 1.5) }
+end
+local verdict = texte({ Name = "Verdict", AnchorPoint = V2(0.5, 0), Position = part(0.5, 0.79), Size = part(0.4, 0.07), Text = "", ZIndex = 5 }, zone, 2.5)
+
+---------------------------------------------------------------- le réticule : traits fins d'un bord à l'autre, épais près du bord, graduations
 local croix = creer("Frame", { Name = "Croix", BackgroundTransparency = 1, Size = part(1, 1), ZIndex = 3 }, zone)
+local ENCRE = rgb(10, 10, 14)
 local function trait(props)
 	props.BorderSizePixel = 0
-	props.BackgroundColor3 = K.noir
+	props.BackgroundColor3 = props.BackgroundColor3 or ENCRE
 	return creer("Frame", props, croix)
 end
 local vertical, horizontal = {}, {}
-for _, epais in { 2, 6 } do
+for _, epais in { 2, 8 } do
 	for cote = -1, 1, 2 do
-		table.insert(vertical, { f = trait({ AnchorPoint = Vector2.new(0.5, if cote < 0 then 0 else 1) }), cote = cote, epais = epais })
-		table.insert(horizontal, { f = trait({ AnchorPoint = Vector2.new(if cote < 0 then 0 else 1, 0.5) }), cote = cote, epais = epais })
+		table.insert(vertical, { f = trait({ AnchorPoint = V2(0.5, if cote < 0 then 0 else 1) }), cote = cote, epais = epais })
+		table.insert(horizontal, { f = trait({ AnchorPoint = V2(if cote < 0 then 0 else 1, 0.5) }), cote = cote, epais = epais })
 	end
 end
-local pointCroix = cadre({ AnchorPoint = Vector2.new(0.5, 0.5), Size = px(9, 9), BackgroundColor3 = K.rouge, ZIndex = 4 }, zone, 0.5, 2)
-
----------------------------------------------------------------- textes et barre de portée
-local haut = creer("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = px(820, 44), ZIndex = 8 }, ecran)
-Interface.redimensionnable(haut)
-local consigne = texte({ Name = "Consigne", Size = part(1, 1), Text = "" }, haut, 4)
-
-local gauche = creer("Frame", { Name = "BarrePortee", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 24, 0.5, 0), Size = px(290, 470), ZIndex = 8 }, ecran)
-Interface.redimensionnable(gauche)
-local HAUT = 400
-texte({ Size = px(130, 24), Position = px(0, 0), Text = "PORTÉE", TextXAlignment = Enum.TextXAlignment.Left }, gauche, 2.5)
-local tube = cadre({ Position = px(8, 34), Size = px(34, HAUT), BackgroundColor3 = K.fond }, gauche, 10, 4)
-local plein = cadre({ AnchorPoint = Vector2.new(0, 1), Position = part(0, 1), Size = part(1, 0), BackgroundColor3 = K.rouge }, tube, 10)
-for i = 1, NB do -- pastille de couleur et trait par biome
-	if i > 1 then
-		creer("Frame", { BorderSizePixel = 0, BackgroundColor3 = K.noir, Position = part(0, 1 - (i - 1) / NB), Size = UDim2.new(1, 0, 0, 3), ZIndex = 3 }, tube)
+local graduations = {} -- décalage par rapport à la croix, en part du diamètre
+for i = 1, 6 do
+	for _, s in { -1, 1 } do
+		local long = if i % 2 == 0 then 0.03 else 0.016
+		table.insert(graduations, { x = s * i * 0.042, y = 0, f = trait({ AnchorPoint = CENTRE, Size = UDim2.new(0, 2, long, 0) }) })
+		table.insert(graduations, { x = 0, y = s * i * 0.042, f = trait({ AnchorPoint = CENTRE, Size = UDim2.new(if s > 0 then long * (1 + i * 0.25) else long, 0, 0, 2) }) })
+		if i % 2 == 0 and s > 0 then -- chiffres sous la croix, comme un vrai réticule balistique
+			table.insert(graduations, { x = 0.045, y = i * 0.042, f = texte({ AnchorPoint = CENTRE, Size = part(0.05, 0.026), Text = tostring(i), TextColor3 = ENCRE }, croix, 0) })
+		end
 	end
-	cadre({ Position = UDim2.new(1, 9, 1 - (i - 0.5) / NB, -7), Size = px(14, 14), BackgroundColor3 = Biomes.liste[i].sol }, tube, 0.5, 2)
 end
-local repere = creer("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = part(0, 1), Size = px(240, 46), ZIndex = 4 }, tube)
-cadre({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -7, 0.5, 0), Size = px(48, 10), BackgroundColor3 = K.blanc }, repere, 5, 3)
-local tBiome = texte({ Position = px(68, 0), Size = px(200, 25), Text = "", TextXAlignment = Enum.TextXAlignment.Left }, repere, 2.5)
-local tPortee = texte({ Position = px(68, 25), Size = px(200, 20), Text = "", TextColor3 = K.portee, TextXAlignment = Enum.TextXAlignment.Left }, repere, 2.5)
+-- point lumineux et quatre traits rouges qui s'écartent quand on vise mal
+local halo = cadre({ AnchorPoint = CENTRE, Size = part(0.034, 0.034), BackgroundColor3 = K.rouge, BackgroundTransparency = 0.65, ZIndex = 4 }, zone, 0.5)
+local pointCroix = cadre({ AnchorPoint = CENTRE, Size = part(0.013, 0.013), BackgroundColor3 = K.rouge, ZIndex = 5 }, zone, 0.5, 1)
+local branches = {}
+for i = 0, 3 do
+	branches[i + 1] = { a = i * TAU / 4, f = creer("Frame", { BorderSizePixel = 0, AnchorPoint = CENTRE, Size = UDim2.new(0.026, 0, 0, 3), Rotation = i * 90, BackgroundColor3 = K.rouge, ZIndex = 4 }, zone) }
+end
+
+---------------------------------------------------------------- les éventails : portée à gauche (une couleur par biome), précision à droite
+local PAR_BIOME = 4
+local eventails = creer("Frame", { Name = "Eventails", BackgroundTransparency = 1, Size = part(1, 1), ZIndex = 6 }, zone)
+local ETEINT = rgb(54, 56, 72)
+local function eventail(n: number, cote: number, ouverture: number, couleur: (number) -> Color3, groupe: number)
+	local l = {}
+	for i = 1, n do
+		local u = (i - 0.5) / n
+		-- un petit vide entre les groupes
+		local dans = ((i - 1) % groupe + 0.5) / groupe - 0.5
+		local a = (0.5 - u) * ouverture + dans * ouverture / n * 0.5 * (if groupe > 1 then 1 else 0)
+		local long = 0.05 + 0.055 * u
+		local r = 0.605 + long / 2
+		local f = cadre({ AnchorPoint = CENTRE, Position = part(0.5 + cote * r * math.cos(a), 0.5 + r * math.sin(a)), Size = part(long, ouverture * 0.605 / n * 0.66), Rotation = math.deg(a) * cote, BackgroundColor3 = ETEINT, ZIndex = 1 }, eventails, 0.28, 1.5)
+		creer("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), rgb(176, 176, 190)) }, f)
+		l[i] = { f = f, c = couleur(i), a = a, long = long, x = f.Position, s = f.Size, allume = false }
+	end
+	return l
+end
+local function vive(c: Color3): Color3
+	local t, s, v = c:ToHSV()
+	return Color3.fromHSV(t, math.min(1, s * 1.2), math.max(v, 0.88))
+end
+local OUVERTURE = 1.5
+local portees = eventail(NB * PAR_BIOME, -1, OUVERTURE, function(i)
+	return vive(Biomes.liste[(i - 1) // PAR_BIOME + 1].sol)
+end, PAR_BIOME)
+local function niveauDe(p: number): (string, Color3)
+	if p >= Config.PARFAIT then
+		return "PARFAIT", K.jaune
+	elseif p >= Config.SUPER then
+		return "SUPER", K.vert
+	elseif p >= Config.BIEN then
+		return "BIEN", K.orange
+	end
+	return "", K.rouge
+end
+local PRECISIONS = 24
+local precisions = eventail(PRECISIONS, 1, 1.0, function(i)
+	local _, c = niveauDe((i - 0.5) / PRECISIONS)
+	return c
+end, 1)
+local function allumer(l, niveau: number)
+	for i, x in l do
+		local plein = i - 0.5 <= niveau * #l
+		if plein ~= x.allume then
+			x.allume = plein
+			x.f.BackgroundColor3 = if plein then x.c else ETEINT
+		end
+	end
+end
+
+-- étiquette de portée : suit le bout allumé de l'éventail
+local repere = creer("Frame", { Name = "Portee", BackgroundTransparency = 1, AnchorPoint = V2(1, 0.5), Size = px(196, 62), ZIndex = 8 }, ecran)
+Interface.redimensionnable(repere)
+local plaque = cadre({ Size = part(1, 1), BackgroundColor3 = rgb(24, 24, 32), BackgroundTransparency = 0.1 }, repere, 9, 2.5)
+local filet = cadre({ AnchorPoint = V2(1, 0.5), Position = UDim2.new(1, -6, 0.5, 0), Size = UDim2.new(0, 6, 1, -14), BackgroundColor3 = K.rouge }, plaque, 3)
+local fleche = cadre({ AnchorPoint = CENTRE, Position = UDim2.new(1, 3, 0.5, 0), Size = px(15, 15), Rotation = 45, BackgroundColor3 = BLANC, ZIndex = 0 }, repere, 3, 2.5)
+local tPortee = texte({ Position = px(8, 5), Size = UDim2.new(1, -28, 0, 32), Text = "", TextXAlignment = Enum.TextXAlignment.Right }, plaque, 2.5)
+local tBiome = texte({ Position = px(8, 38), Size = UDim2.new(1, -28, 0, 17), Text = "", TextXAlignment = Enum.TextXAlignment.Right }, plaque, 2)
+
+local lecture = creer("Frame", { Name = "Precision", BackgroundTransparency = 1, AnchorPoint = V2(0, 0.5), Size = px(120, 62), ZIndex = 8 }, ecran)
+Interface.redimensionnable(lecture)
+local tPrecision = texte({ Position = px(0, 0), Size = px(120, 40), Text = "", TextXAlignment = Enum.TextXAlignment.Left }, lecture, 3)
+texte({ Position = px(2, 41), Size = px(110, 15), Text = "PRÉCISION", TextColor3 = K.gris, TextXAlignment = Enum.TextXAlignment.Left }, lecture, 2)
+
+local consigne = texte({ Name = "Consigne", AnchorPoint = CENTRE, Position = part(0.5, 0.9), Size = part(0.46, 0.036), Text = "", ZIndex = 5 }, zone, 2)
+texte({ Name = "Zoom", AnchorPoint = CENTRE, Position = part(0.5, 0.075), Size = part(0.12, 0.03), Text = "x 12", TextColor3 = VERRE, ZIndex = 5 }, zone, 1.5)
 
 local annuler = creer("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -22, 1, -20), Size = px(180, 44), ZIndex = 8 }, ecran)
 Interface.redimensionnable(annuler)
@@ -106,6 +245,9 @@ local function dessiner()
 	h = taille.Y
 	local r = RAYON * h
 	zone.Size = px(2 * r, 2 * r)
+	for _, x in traits do
+		x.t.Thickness = math.max(1, x.e * r)
+	end
 	for i, b in bandes do
 		local y0, y1 = math.floor((i - 1) * h / RANGEES), math.floor(i * h / RANGEES)
 		local y = (y0 + y1) / 2 - h / 2
@@ -114,6 +256,7 @@ local function dessiner()
 		b[1].Position, b[1].Size = px(0, y0), px(cote, y1 - y0)
 		b[2].Position, b[2].Size = px(taille.X - cote, y0), px(cote, y1 - y0)
 	end
+	lecture.Position = px(math.min(taille.X / 2 + 2 * r * 0.72, taille.X - 120 * Interface.echelle() - 8), h / 2)
 end
 
 -- Chemin de la cible : une boucle qui ne se répète jamais tout à fait.
@@ -123,18 +266,23 @@ end
 
 local function placerCroix()
 	local x, y = 0.5 + curseur.X / (2 * RAYON), 0.5 + curseur.Y / (2 * RAYON)
-	pointCroix.Position = part(x, y)
+	pointCroix.Position, halo.Position = part(x, y), part(x, y)
+	for _, g in graduations do
+		local gx, gy = x + g.x, y + g.y
+		g.f.Position = part(gx, gy)
+		g.f.Visible = (gx - 0.5) ^ 2 + (gy - 0.5) ^ 2 < 0.22
+	end
 	-- les traits s'arrêtent au bord du cercle
 	local dy = math.sqrt(math.max(0, 0.25 - (x - 0.5) ^ 2))
 	local dx = math.sqrt(math.max(0, 0.25 - (y - 0.5) ^ 2))
 	for _, v in vertical do
 		local bord = 0.5 + v.cote * dy
-		local long = math.max(0, v.cote * (bord - y)) * (if v.epais > 2 then 0.45 else 1)
+		local long = math.max(0, v.cote * (bord - y)) * (if v.epais > 2 then 0.36 else 1)
 		v.f.Position, v.f.Size = part(x, bord), UDim2.new(0, v.epais, long, 0)
 	end
 	for _, v in horizontal do
 		local bord = 0.5 + v.cote * dx
-		local long = math.max(0, v.cote * (bord - x)) * (if v.epais > 2 then 0.45 else 1)
+		local long = math.max(0, v.cote * (bord - x)) * (if v.epais > 2 then 0.36 else 1)
 		v.f.Position, v.f.Size = part(bord, y), UDim2.new(long, 0, 0, v.epais)
 	end
 end
@@ -143,6 +291,7 @@ function Visee.precision(): number
 	return Economie.precision((curseur - but).Magnitude)
 end
 
+local tour = 0 -- rotation des arcs de la cible
 local vise = Vector2.zero -- où le joueur pointe, avant le tremblement
 local function avancer(dt: number)
 	t += dt
@@ -163,22 +312,63 @@ local function avancer(dt: number)
 	cible.Position = part(0.5 + but.X / (2 * RAYON), 0.5 + but.Y / (2 * RAYON))
 	placerCroix()
 	local p = Visee.precision()
+	local mot, couleur = niveauDe(p)
+	-- cible : arcs qui tournent plus vite et pointes qui se resserrent quand on vise juste
+	tour += dt * (26 + 150 * p * p)
+	for _, a in arcs do
+		a.g.Rotation = a.a + tour * a.sens
+		a.t.Color = couleur
+	end
+	for _, r in reperes do
+		local d = 0.47 - 0.3 * p
+		r.f.Position = part(0.5 + d * math.cos(r.a), 0.5 + d * math.sin(r.a))
+		r.f.BackgroundColor3 = couleur
+	end
+	voile.BackgroundColor3 = couleur
+	local pouls = 1 + 0.12 * math.sin(t * 9)
+	coeur.Size = part((1 - Config.PARFAIT) * 1.35 * pouls, (1 - Config.PARFAIT) * 1.35 * pouls)
+	if verdict.Text ~= mot then
+		verdict.Text, verdict.TextColor3 = mot, couleur
+	end
+	-- réticule
+	local x, y, ecart = 0.5 + curseur.X / (2 * RAYON), 0.5 + curseur.Y / (2 * RAYON), 0.024 + 0.03 * (1 - p)
+	local lumiere = if p >= Config.PARFAIT then K.jaune else K.rouge
+	for _, b in branches do
+		b.f.Position = part(x + ecart * math.cos(b.a), y + ecart * math.sin(b.a))
+		b.f.BackgroundColor3 = lumiere
+	end
+	pointCroix.BackgroundColor3, halo.BackgroundColor3 = lumiere, lumiere
+	consigne.TextTransparency = math.clamp((t - 3) / 0.6, 0, 1)
+	local bord = consigne:FindFirstChildOfClass("UIStroke")
+	if bord then
+		bord.Transparency = consigne.TextTransparency
+	end
+	-- éventails
+	allumer(precisions, p)
+	tPrecision.Text, tPrecision.TextColor3 = `{math.round(p * 100)} %`, couleur
 	if calculer then
 		local portee = calculer(p)
 		local biome, avancee = Biomes.position(portee)
 		local niveau = (biome - 1 + avancee) / NB
-		plein.Size = part(1, niveau)
-		repere.Position = part(0, 1 - niveau)
-		tBiome.Text, tBiome.TextColor3 = Economie.majuscules(Biomes.liste[biome].nom), Biomes.liste[biome].sol:Lerp(K.blanc, 0.45)
+		allumer(portees, niveau)
+		local c = vive(Biomes.liste[biome].sol)
+		tBiome.Text, tBiome.TextColor3 = Economie.majuscules(Biomes.liste[biome].nom), c:Lerp(BLANC, 0.35)
 		tPortee.Text = Economie.format(portee)
+		filet.BackgroundColor3 = c
+		-- l'étiquette glisse le long de l'éventail ; sur un écran étroit, elle reste dans le coin
+		local a = (0.5 - niveau) * OUVERTURE
+		local r = 2 * RAYON * h * (0.605 + 0.05 + 0.055 * niveau + 0.02)
+		local gx = ecran.AbsoluteSize.X / 2 - r * math.cos(a)
+		local large = 196 * Interface.echelle()
+		fleche.Visible = gx > large + 14
+		repere.Position = if fleche.Visible then px(gx - 10, h / 2 + r * math.sin(a)) else px(large + 12, h * 0.08 + 20)
 	end
-	pointCroix.BackgroundColor3 = if p >= Config.PARFAIT then K.jaune else K.rouge
 end
 Visee.avancer = avancer
 
 -- Caméra dans la lunette : dans l'axe du couloir, elle penche un peu vers le curseur.
 function Visee.camera(): (CFrame, number)
-	return base * CFrame.new(0, 7, -4) * CFrame.Angles(math.rad(-3.5) - curseur.Y * 0.12, -curseur.X * 0.16, 0), 40
+	return base * CFrame.new(0, 7, -4) * CFrame.Angles(math.rad(-3.5) - curseur.Y * 0.12, -curseur.X * 0.16, 0), 34 + 26 * (1 - math.min(t / 0.28, 1)) ^ 3 -- zoom rapide à l'ouverture
 end
 
 local suivi: RBXScriptConnection? = nil

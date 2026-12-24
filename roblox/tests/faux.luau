@@ -351,9 +351,9 @@ function F.arbre(o)
 		if not t.v then return t end
 	end
 	if o:IsA("TextLabel") or o:IsA("TextButton") then t.texte, t.c, t.tt, t.x, t.w = o.Text, c3(o.TextColor3), o.TextTransparency, o.TextXAlignment.Name, o.TextWrapped end
-	if o:IsA("UIStroke") then t.e, t.c = o.Thickness, c3(o.Color) end
+	if o:IsA("UIStroke") then t.e, t.c, t.tr = o.Thickness, c3(o.Color), o.Transparency end
 	if o:IsA("UICorner") then t.rayon = { o.CornerRadius.Scale, o.CornerRadius.Offset } end
-	if o:IsA("UIGradient") then t.couleurs, t.tour, t.actif = seq(o.Color), o.Rotation, o.Enabled end
+	if o:IsA("UIGradient") then t.couleurs, t.tour, t.actif = seq(o.Color), o.Rotation, o.Enabled; t.voile = {}; for _, k in o.Transparency.Keypoints do table.insert(t.voile, { k.Time, k.Value }) end end
 	if o:IsA("UIScale") then t.echelle = o.Scale end
 	if o:IsA("ScrollingFrame") then t.defile = { o.CanvasPosition.X, o.CanvasPosition.Y }; t.barre = { v2(o.CanvasSize), o.ScrollBarThickness } end
 	if o:IsA("ViewportFrame") then
