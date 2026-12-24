@@ -134,7 +134,7 @@ F.reserve = reserve
 -- joueur : attributs qui préviennent quand ils changent
 function F.joueur(id)
 	local a, s = {}, {}
-	local j = { UserId = id, Parent = monde, CharacterAdded = signal(), CharacterAppearanceLoaded = signal(), Character = nil }
+	local j = { UserId = id, Name = "Joueur" .. id, Parent = monde, CharacterAdded = signal(), CharacterAppearanceLoaded = signal(), Character = nil }
 	function j:SetAttribute(k, v)
 		local avant = a[k]; a[k] = v
 		if avant ~= v and s[k] then s[k]:Fire() end
@@ -154,14 +154,15 @@ F.services = {
 	Players = { LocalPlayer = F.moi, PlayerAdded = signal(), PlayerRemoving = signal(), joueurs = { F.moi },
 		GetPlayers = function(s) return s.joueurs end,
 		GetPlayerByUserId = function(s, id) for _, j in s.joueurs do if j.UserId == id then return j end end end,
-		GetPlayerFromCharacter = function() end },
+		GetPlayerFromCharacter = function() end, GetNameFromUserIdAsync = function(_, id) return "Joueur" .. id end },
 	UserInputService = { TouchEnabled = false, MouseEnabled = true, MouseIconEnabled = true, InputBegan = signal(), InputEnded = signal(), InputChanged = signal(), WindowFocusReleased = signal(), GetMouseLocation = function() return souris.position end },
 	ProximityPromptService = { Enabled = true, PromptTriggered = signal() },
 	GuiService = { ReducedMotionEnabled = false },
 	Lighting = roblox.Instance.new("Folder"),
 	ContentProvider = { PreloadAsync = function() end },
 	SoundService = roblox.Instance.new("Folder"),
-	DataStoreService = { GetDataStore = function() return { GetAsync = function() end, UpdateAsync = function() end } end },
+	DataStoreService = { GetDataStore = function() return { GetAsync = function() end, UpdateAsync = function() end } end,
+		GetOrderedDataStore = function() return { SetAsync = function() end, GetSortedAsync = function() return { GetCurrentPage = function() return F.top or {} end } end } end },
 	CollectionService = { AddTag = function() end, GetTagged = function() return {} end },
 	MarketplaceService = { PromptGamePassPurchaseFinished = signal() },
 	PhysicsService = { RegisterCollisionGroup = function() end, CollisionGroupSetCollidable = function() end },

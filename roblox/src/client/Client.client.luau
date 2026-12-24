@@ -10,6 +10,7 @@ local Attaques = require(Partage.Attaques)
 local Config = require(Partage.Config)
 local Economie = require(Partage.Economie)
 local Objets = require(Partage.Objets)
+local Quetes = require(Partage.Quetes)
 local Boutique = require(script.Parent.Boutique)
 local Decor = require(script.Parent.Decor)
 local Effets = require(script.Parent.Effets)
@@ -18,7 +19,9 @@ local Gants = require(script.Parent.Gants)
 local Index = require(script.Parent.Index)
 local Interface = require(script.Parent.Interface)
 local MesCreatures = require(script.Parent.MesCreatures)
+local MesQuetes = require(script.Parent.MesQuetes)
 local Monde = require(script.Parent.Monde)
+local Palmares = require(script.Parent.Palmares)
 local Poing = require(script.Parent.Poing)
 local Sons = require(script.Parent.Sons)
 local Spectacle = require(script.Parent.Spectacle)
@@ -123,6 +126,9 @@ local function changer(nouvel: string)
 	Interface.etat(if nouvel == "frappe" or nouvel == "voyage" then "cinema" else nouvel)
 	ProximityPromptService.Enabled = nouvel == "libre"
 	consigne()
+	if nouvel == "libre" then
+		MesQuetes.annoncer()
+	end
 end
 
 local function liberer()
@@ -464,6 +470,15 @@ MesCreatures.surAction = function(action: string, rang: number?)
 	Sons.jouer(if action == "vendre" or action == "toutVendre" then "achat" else "tic", 1.1)
 	Evenements.Creature:FireServer(action, rang)
 end
+MesQuetes.surReclamer = function(i: number)
+	local jour = Quetes.jour(workspace:GetServerTimeNow())
+	if Quetes.prete(Quetes.lire(moi:GetAttribute("Quetes"), jour), i) then -- même règle que le serveur
+		Sons.jouer("achat", if i == 4 then 0.8 else 1.2)
+		Evenements.Reclamer:FireServer(i)
+	else
+		Sons.jouer("tic", 0.6)
+	end
+end
 -- Barre du bas : choisir l'attaque, ou ouvrir la boutique si elle n'est pas achetée.
 Interface.surAttaque = function(i: number)
 	local a = Objets.attaques[i]
@@ -554,6 +569,9 @@ RunService.RenderStepped:Connect(function(dt)
 			Interface.chezSoi(ici)
 			consigne()
 		end
+		if Interface.ouverte() == "Quetes" then
+			MesQuetes.maj() -- le temps restant défile, et les quêtes changent à minuit UTC
+		end
 	end
 end)
 
@@ -575,13 +593,16 @@ local function majStats()
 	Interface.stats(moi:GetAttribute("Pieces") or 0, (moi:GetAttribute("Portee") or 0) * bonus, moi:GetAttribute("Cristaux") or 0, bonus)
 	Interface.attaques(Objets.lire("attaque", attaques), moi:GetAttribute("Attaque") or "Eclair")
 	indexVu = if Interface.ouverte() == "Index" or indexVu == nil then index else indexVu
-	Interface.pastilles(Boutique.maj(), index ~= indexVu)
+	Interface.pastilles(Boutique.maj(), index ~= indexVu, MesQuetes.maj() > 0)
+	if etat == "libre" then
+		MesQuetes.annoncer()
+	end
 	Index.maj()
 	Enclos.maj()
 	consigne()
 end
 local prevu = false
-for _, a in { "Pieces", "Portee", "Cristaux", "Des", "Attaques", "Attaque", "Gants", "Gant", "Index", "Mannequin", "Places" } do
+for _, a in { "Pieces", "Portee", "Cristaux", "Des", "Attaques", "Attaque", "Gants", "Gant", "Index", "Mannequin", "Places", "Quetes" } do
 	moi:GetAttributeChangedSignal(a):Connect(function()
 		if not prevu then -- plusieurs attributs changent ensemble : une seule mise à jour
 			prevu = true
@@ -596,8 +617,19 @@ for _, a in { "Enclos", "Sac", "Places" } do
 	moi:GetAttributeChangedSignal(a):Connect(MesCreatures.maj)
 end
 
+local function retrouvailles()
+	if etat == "libre" and MesQuetes.absence() then
+		Sons.jouer("achat", 0.8)
+	end
+end
+moi:GetAttributeChangedSignal("GainAbsence"):Connect(function()
+	task.defer(retrouvailles) -- la durée arrive avec le gain
+end)
+
 majStats()
 changer("libre")
+retrouvailles()
+Palmares.construire()
 Interface.chezSoi(false)
 Gants.demarrer()
 if (carte:GetAttribute("Manquants") or 0) > 0 and RunService:IsStudio() then

@@ -245,6 +245,24 @@ function ICONES.boutique(f)
 	barre(f, 0.5, 0.26, 0.92, 0.08, rgb(255, 120, 104), 0, 0.3)
 	point(f, 0.5, 0.61, 0.17, K.orange, 2)
 end
+function ICONES.quete(f) -- rouleau de papier avec trois lignes cochées
+	barre(f, 0.5, 0.5, 0.66, 0.74, rgb(255, 238, 200), 0, 0.06, 3)
+	for i = -1, 1 do
+		point(f, 0.31, 0.5 + i * 0.19, 0.13, if i < 1 then K.vert else rgb(214, 180, 130))
+		barre(f, 0.58, 0.5 + i * 0.19, 0.32, 0.07, rgb(150, 100, 70), 0, 0.5)
+	end
+	barre(f, 0.5, 0.13, 0.86, 0.15, K.rouge, 0, 0.5, 3)
+	barre(f, 0.5, 0.87, 0.86, 0.15, K.rouge, 0, 0.5, 3)
+end
+function ICONES.coupe(f)
+	point(f, 0.24, 0.34, 0.3, rgb(214, 148, 24), 2.5)
+	point(f, 0.76, 0.34, 0.3, rgb(214, 148, 24), 2.5)
+	barre(f, 0.5, 0.66, 0.13, 0.24, rgb(214, 148, 24), 0, 0.1, 2.5)
+	barre(f, 0.5, 0.86, 0.5, 0.17, rgb(150, 84, 48), 0, 0.2, 3)
+	barre(f, 0.5, 0.34, 0.5, 0.5, K.jaune, 0, 0.32, 3)
+	barre(f, 0.38, 0.3, 0.08, 0.26, BLANC, 0, 0.5)
+	barre(f, 0.53, 0.35, 0.18, 0.18, K.rouge, 45, 0.1, 2)
+end
 function ICONES.index(f)
 	barre(f, 0.53, 0.54, 0.72, 0.84, rgb(24, 84, 190), 6, 0.12, 2.5)
 	barre(f, 0.52, 0.5, 0.62, 0.78, BLANC, 6, 0.06)
@@ -378,7 +396,7 @@ function Interface.objectif(t: string)
 end
 
 ---------------------------------------------------------------- menu penché à gauche
-local menu = creer("Frame", { Name = "Menu", AnchorPoint = V2(0, 0.5), Position = UDim2.new(0, 22, 0.44, 0), Size = px(196, 174), BackgroundTransparency = 1 }, jeu)
+local menu = creer("Frame", { Name = "Menu", AnchorPoint = V2(0, 0.5), Position = UDim2.new(0, 32, 0.43, 0), Size = px(196, 266), BackgroundTransparency = 1 }, jeu)
 grandir(menu)
 local function entree(nom: string, legende: string, icone: string, couleur: Color3, position: UDim2, taille: UDim2, cote: string?)
 	local b = Interface.penche({ Name = nom, Position = position, Size = taille }, menu, couleur, legende, { icone = icone, cote = cote, penchant = taille.Y.Offset * 0.2 })
@@ -395,8 +413,16 @@ bIndex.Activated:Connect(function()
 	Interface.ouvrir("Index")
 end)
 Interface.boutonCreatures = entree("BoutonCreatures", "Créatures", "patte", K.orange, px(93, 84), px(94, 86))
-function Interface.pastilles(boutique: boolean, index: boolean)
-	pBoutique.Visible, pIndex.Visible = boutique, index
+local bQuetes, pQuetes = entree("BoutonQuetes", "Quêtes", "quete", K.violet, px(-18, 178), px(94, 86))
+bQuetes.Activated:Connect(function()
+	Interface.ouvrir("Quetes")
+end)
+local bClassement = entree("BoutonClassement", "Top", "coupe", K.vert, px(75, 178), px(94, 86))
+bClassement.Activated:Connect(function()
+	Interface.ouvrir("Classement")
+end)
+function Interface.pastilles(boutique: boolean, index: boolean, quetes: boolean)
+	pBoutique.Visible, pIndex.Visible, pQuetes.Visible = boutique, index, quetes
 end
 
 ---------------------------------------------------------------- compteurs (bas gauche)
@@ -538,6 +564,19 @@ function Interface.envoler(contenu: string, couleur: Color3, x: number, y: numbe
 	task.delay(0.45, function()
 		TweenService:Create(t, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
 		task.wait(0.25)
+		f:Destroy()
+	end)
+end
+
+-- Grande annonce courte au milieu du haut.
+function Interface.annoncer(contenu: string, couleur: Color3)
+	local f = creer("Frame", { Name = "Annonce", AnchorPoint = V2(0.5, 0.5), Position = part(0.5, 0.27), Size = px(560, 74), BackgroundTransparency = 1, ZIndex = 9 }, racine)
+	local e = creer("UIScale", { Scale = 0.2 }, f)
+	texte({ Size = part(1, 1), Text = contenu, TextColor3 = couleur }, f, 5)
+	TweenService:Create(e, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = echelles[1].Scale }):Play()
+	task.delay(1.8, function()
+		TweenService:Create(e, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 0 }):Play()
+		task.wait(0.2)
 		f:Destroy()
 	end)
 end

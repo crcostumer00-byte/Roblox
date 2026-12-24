@@ -145,6 +145,27 @@ do
 	local B = charger("src/client/Boutique")
 	B.page("Gants"); F.avancer(0.1); photo("gants"); B.page("Dés"); F.avancer(0.1); photo("des")
 	F.signalDe(trouver("AcheterDe"), "Activated"):Fire(); F.avancer(0.3); assert(moi:GetAttribute("Des") == 3)
+	-- classement : la carte reçoit les scores enregistrés et les joueurs présents
+	F.avancer(12)
+	local rangs = M("Quetes").lireClassement(carte:GetAttribute("ClassementPortee")); assert(#rangs == 1 and rangs[1].id == 7 and rangs[1].valeur >= 4.2e6)
+	carte:SetAttribute("ClassementPortee", "11:Kaito_77:98000000,12:MinaStorm:41000000,13:poing2feu:9300000,7:Joueur7:4200000,14:Lou_xD:880000,15:Tanuki:120000,16:zed44:9800,17:Hiro:450")
+	carte:SetAttribute("ClassementRevenu", "12:MinaStorm:2400000,11:Kaito_77:910000,7:Joueur7:64000,15:Tanuki:5200,14:Lou_xD:1800,16:zed44:90")
+	F.signalDe(carte, "aClassementPortee"):Fire()
+	UI.ouvrir("Classement"); F.avancer(0.2); photo("classement"); UI.ouvrir(nil)
+	local avantCam = F.env.CAMERA.CFrame
+	F.env.CAMERA.CFrame = CF.lookAt(V3.new(0, 9, -128), V3.new(0, 9, -60)); photo("panneaux"); F.env.CAMERA.CFrame = avantCam
+	-- quêtes : l'aide de test les finit, on prend tout, puis plus rien
+	UI.ouvrir("Quetes"); F.avancer(0.2); photo("quetes")
+	F.evenements.Essai:FireServer(); F.avancer(0.4); assert(UI.ouverte() == "Absence", "pas de fenêtre de retour"); photo("retour")
+	F.signalDe(trouver("Super"), "Activated"):Fire(); F.avancer(0.1); assert(not UI.ouverte())
+	local cr, pi = moi:GetAttribute("Cristaux"), moi:GetAttribute("Pieces")
+	UI.ouvrir("Quetes"); F.avancer(0.2)
+	F.signalDe(trouver("Reclamer4"), "Activated"):Fire(); F.avancer(0.2); assert(moi:GetAttribute("Cristaux") == cr)
+	for i = 1, 4 do F.signalDe(trouver("Reclamer" .. i), "Activated"):Fire(); F.avancer(0.2); if i == 2 then photo("quetes2") end end
+	assert(moi:GetAttribute("Cristaux") == cr + 1 + 2 + 4 + 6 and moi:GetAttribute("Pieces") > pi, "récompenses")
+	for i = 1, 4 do F.evenements.Reclamer:FireServer(i) end; F.evenements.Reclamer:FireServer({}); F.evenements.Reclamer:FireServer(0 / 0); F.avancer(0.3)
+	assert(moi:GetAttribute("Cristaux") == cr + 13, "récompense prise deux fois")
+	moi:SetAttribute("Portee", 4.2e6); F.avancer(0.2)
 	UI.ouvrir("Index"); F.avancer(0.2); photo("index")
 	UI.ouvrir("MesCreatures"); F.avancer(1); photo("creatures")
 	local sac = #Cre.lire(moi:GetAttribute("Sac"))

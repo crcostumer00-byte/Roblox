@@ -38,6 +38,12 @@ return {
 	EVENEMENT_DUREE = 60,
 	EVENEMENT_CHANCE = 2,
 
+	-- Gains hors ligne : part du revenu de l'enclos, et durée comptée au plus (secondes)
+	ABSENCE_PART = 0.1,
+	ABSENCE_MAX = 8 * 3600,
+	ABSENCE_MIN = 120,
+
+	CLASSEMENT_LIGNES = 10,
 	SAUVEGARDE_AUTO = 90,
 
 	COULEURS = {

@@ -66,9 +66,14 @@ for _, o in Plan.objets do -- enclos, mannequin et panneaux : rien du village de
 		assert(not dedans or o[1]:find("^Sol"), `{o[1]} dans l'enclos {i}`)
 	end
 end
+for _, c in { { -27, -76 }, { 27, -76 } } do -- panneaux du classement (Palmares.PLACES) : rien à moins de 11 studs
+	for _, o in Plan.objets do
+		assert(math.abs(o[2] - c[1]) > 11 or math.abs(o[4] - c[2]) > 7 or o[3] > 20 or o[1]:find("^Sol") or o[1]:find("^Petales") or o[1]:find("^Herbe"), `{o[1]} sur le classement`)
+	end
+end
 local jeu = roblox.deserializePlace(fs.readFile("dist/PoingFinal.rbxl"))
 local carte = jeu:GetService("Workspace").Carte
 assert(#carte.Emplacements:GetChildren() == charger("src/partage/Config").NB_EMPLACEMENTS)
 local client = jeu:GetService("StarterPlayer").StarterPlayerScripts:FindFirstChild("Client")
-for _, n in { "Voyage", "Visee", "Enclos", "Monde", "Bestiaire", "MesCreatures", "Index" } do assert(client:FindFirstChild(n), n) end
+for _, n in { "Voyage", "Visee", "Enclos", "Monde", "Bestiaire", "MesCreatures", "Index", "Ville", "MesQuetes", "Palmares" } do assert(client:FindFirstChild(n), n) end
 print("VILLAGE ET FICHIER : bons")

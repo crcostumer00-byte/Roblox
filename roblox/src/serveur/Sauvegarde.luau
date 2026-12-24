@@ -8,12 +8,13 @@ local Config = require(Partage.Config)
 local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
 local Objets = require(Partage.Objets)
+local Quetes = require(Partage.Quetes)
 
-local CHAMPS = { "Pieces", "Portee", "Cristaux", "Mannequin", "Places", "Des" }
-local TEXTES = { "Attaques", "Attaque", "Gants", "Gant", "Enclos", "Sac", "Index" }
+local CHAMPS = { "Pieces", "Portee", "Cristaux", "Mannequin", "Places", "Des", "Quitte" }
+local TEXTES = { "Attaques", "Attaque", "Gants", "Gant", "Enclos", "Sac", "Index", "Quetes" }
 local DEFAUT = {
 	Pieces = 0, Portee = Config.PORTEE_DEPART, Cristaux = 0, Mannequin = 1, Places = Config.PLACES_DEPART, Des = 0,
-	Attaques = "", Attaque = "Eclair", Gants = "", Gant = "", Enclos = "", Sac = "", Index = "",
+	Attaques = "", Attaque = "Eclair", Gants = "", Gant = "", Enclos = "", Sac = "", Index = "", Quetes = "", Quitte = 0,
 }
 
 local Sauvegarde = {}
@@ -77,6 +78,14 @@ function Sauvegarde.charger(joueur: Player)
 		table.insert(index, id)
 	end
 	donnees.Index = table.concat(index, ",")
+	-- l'enclos a continué de rapporter un peu pendant l'absence
+	local gain, duree = 0, 0
+	if donnees.Quitte > 0 then
+		gain, duree = Quetes.absence(workspace:GetServerTimeNow() - donnees.Quitte, Creatures.total(enclos))
+	end
+	donnees.Quitte = nil
+	donnees.Pieces += gain
+	donnees.Absence, donnees.GainAbsence = duree, gain
 	for c, v in donnees do
 		joueur:SetAttribute(c, v)
 	end
@@ -94,6 +103,7 @@ function Sauvegarde.enregistrer(joueur: Player)
 	for _, c in TEXTES do
 		donnees[c] = joueur:GetAttribute(c)
 	end
+	donnees.Quitte = math.floor(workspace:GetServerTimeNow())
 	local ok, r = pcall(function()
 		magasin:UpdateAsync("joueur_" .. joueur.UserId, function()
 			return donnees

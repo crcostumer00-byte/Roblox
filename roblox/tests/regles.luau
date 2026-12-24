@@ -43,6 +43,35 @@ do
 	assert(Obj.acheter("gant", "bandes", a).Gant == "" and Obj.acheter("attaque", "Eclair", a).Attaque == "Eclair")
 	local bonus, nb = Obj.bonus("Eclair,Toupie", "cuir"); assert(math.abs(bonus - 1.2 * 1.1) < 1e-9 and nb == 3)
 end
+do -- quêtes du jour, série, gains hors ligne, classement
+	local Q = M("Quetes")
+	local vus = {}
+	for j = 20000, 20400 do
+		local q = Q.duJour(j)
+		assert(#q == 3 and q[1].id ~= q[2].id and q[2].id ~= q[3].id and q[1].id ~= q[3].id)
+		for _, x in q do vus[x.id] = true; assert(x.but > 0 and not x.texte:find("{")) end
+	end
+	local n = 0; for _ in vus do n += 1 end; assert(n == #Q.genres, "genres jamais tirés")
+	local tout = {}; for _, g in Q.genres do tout[g.id] = 1e3 end
+	local j, t = 20500, nil
+	assert(not Q.reclamer(t, j, 1, 10) and not Q.reclamer(t, j, 4, 10) and not Q.reclamer("n'importe quoi", j, 0 / 0, 1) and not Q.reclamer(t, j, "x", 1) and not Q.reclamer(t, j, 1.5, 1))
+	for serie = 1, 9 do
+		t = Q.avancer(t, j, tout)
+		assert(not Q.reclamer(t, j, 4, 10), "coffre trop tôt")
+		for i = 1, 3 do
+			local s, c, a = Q.reclamer(t, j, i, 10); assert(s and c == Q.primes[i].cristaux and a == 10 * 60 * Q.primes[i].minutes)
+			t = s; assert(not Q.reclamer(t, j, i, 10), "deux fois la même récompense")
+		end
+		local s, c = Q.reclamer(t, j, 4, 10); assert(s and c == Q.COFFRE + math.min(serie, Q.SERIE_MAX), "coffre " .. c)
+		t = s; assert(Q.lire(t, j).serie == serie and Q.ecrire(Q.lire(t, j)) == t and not Q.reclamer(t, j, 4, 10))
+		j += 1
+	end
+	assert(Q.lire(t, j).serie == 9 and Q.lire(t, j).faits[1] == 0 and Q.lire(t, j + 1).serie == 0)
+	assert(Q.absence(60, 100) == 0 and Q.absence(3600, 100) == 36000 and Q.absence(1e9, 1) == Config.ABSENCE_MAX * Config.ABSENCE_PART)
+	assert(Q.absence(-500, 100) == 0 and Q.duree(5 * 3600 + 12 * 60) == "5 H 12")
+	local c = Q.lireClassement(Q.ecrireClassement({ { id = 7, nom = "A_b:,c", valeur = 4.2e15 }, { id = -1, nom = "z", valeur = 0 } }))
+	assert(#c == 2 and c[1].nom == "A_bc" and c[1].valeur == 4.2e15 and c[2].id == -1)
+end
 -- équilibrage : trois niveaux d'adresse, achats dès que possible
 for _, habilete in { 0.45, 0.65, 0.85 } do
 	local a = { Pieces = 0, Attaques = "Eclair", Attaque = "Eclair", Gants = "", Gant = "" }
@@ -92,6 +121,14 @@ do
 	assert(j:GetAttribute("Portee") == 10 and j:GetAttribute("Attaque") == "Eclair" and j:GetAttribute("Enclos") == "")
 	j:SetAttribute("Enclos", "1a:1:1,2c:2:1"); j:SetAttribute("Pieces", 12); S.enregistrer(j)
 	j = F.joueur(1); S.charger(j); assert(j:GetAttribute("Enclos") == "1a:1:1,2c:2:1" and j:GetAttribute("Pieces") == 12)
+	assert(j:GetAttribute("GainAbsence") == 0 and j:GetAttribute("Quitte") == nil)
+	-- deux heures plus tard : l'enclos a rapporté, une seule fois, et les quêtes sont gardées
+	j:SetAttribute("Quetes", "0;1,0,2;0000;0;0"); S.enregistrer(j); F.heure += 7200
+	j = F.joueur(1); S.charger(j)
+	local attendu = math.floor(Cre.total(Cre.lire("1a:1:1,2c:2:1")) * 7200 * Config.ABSENCE_PART)
+	assert(math.abs(j:GetAttribute("GainAbsence") - attendu) < attendu * 0.01 and j:GetAttribute("Pieces") == 12 + j:GetAttribute("GainAbsence") and j:GetAttribute("Quetes") == "0;1,0,2;0000;0;0")
+	S.enregistrer(j); j = F.joueur(1); S.charger(j); assert(j:GetAttribute("GainAbsence") == 0)
+	j:SetAttribute("Pieces", 12); S.enregistrer(j)
 	j:SetAttribute("Essai", true); j:SetAttribute("Pieces", 1e9); S.enregistrer(j); assert(donnees.joueur_1.Pieces == 12)
 	donnees.joueur_1 = { Pieces = -5, Mannequin = 99, Places = 7.5, Des = 1e9, Gant = "or", Gants = "cuir,faux", Attaque = "Final", Attaques = 3, Enclos = string.rep("1a:1:1,", 40), Sac = "zz:9:9" }
 	j = F.joueur(1); S.charger(j)

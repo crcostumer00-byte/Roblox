@@ -11,7 +11,9 @@ local Config = require(Partage.Config)
 local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
 local Objets = require(Partage.Objets)
+local Quetes = require(Partage.Quetes)
 local Carte = require(script.Parent.Carte)
+local Classement = require(script.Parent.Classement)
 local Sauvegarde = require(script.Parent.Sauvegarde)
 
 local Evenements = ReplicatedStorage:WaitForChild("Evenements")
@@ -179,8 +181,10 @@ local function depart(joueur: Player)
 	end
 	if joueur:GetAttribute("Portee") then
 		Sauvegarde.enregistrer(joueur)
+		Classement.enregistrer(joueur)
 	end
 	Sauvegarde.oublier(joueur)
+	Classement.oublier(joueur)
 end
 
 ---------------------------------------------------------------- jeu
@@ -204,6 +208,13 @@ local function ranger(joueur: Player, enclos, sac)
 	joueur:SetAttribute("Sac", Creatures.ecrire(sac))
 end
 
+local function aujourdhui(): number
+	return Quetes.jour(workspace:GetServerTimeNow())
+end
+local function avancer(joueur: Player, faits: { [string]: number })
+	joueur:SetAttribute("Quetes", Quetes.avancer(joueur:GetAttribute("Quetes"), aujourdhui(), faits))
+end
+
 -- Un coup sur le mannequin : la portée augmente.
 Evenements.Entrainer.OnServerEvent:Connect(function(joueur)
 	local etat = pret(joueur)
@@ -213,6 +224,7 @@ Evenements.Entrainer.OnServerEvent:Connect(function(joueur)
 	end
 	etat.coup = maintenant
 	joueur:SetAttribute("Portee", joueur:GetAttribute("Portee") + Economie.mannequins[joueur:GetAttribute("Mannequin")].gain)
+	avancer(joueur, { mannequin = 1 })
 end)
 
 Evenements.Viser.OnServerEvent:Connect(function(joueur)
@@ -273,6 +285,10 @@ Evenements.Frappe.OnServerEvent:Connect(function(joueur, precision, elan)
 		joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") + Creatures.revenu(table.remove(sac, pire)) * Config.VENTE)
 	end
 	ranger(joueur, enclos, sac)
+	avancer(joueur, {
+		ondes = 1, biomes = biome, parfaits = if parfait then 1 else 0, supers = if precision >= Config.SUPER then 1 else 0,
+		etoiles = if etoiles then 1 else 0, rares = if Biomes.parId[creature.id].rarete >= 2 then 1 else 0,
+	})
 
 	Evenements.Onde:FireAllClients({
 		joueur = joueur.UserId, emplacement = etat.emplacement.Name, attaque = Objets.jouee(joueur:GetAttribute("Attaque"), precision),
@@ -318,15 +334,15 @@ Evenements.Creature.OnServerEvent:Connect(function(joueur, action, i)
 	local enclos, sac = Creatures.lire(joueur:GetAttribute("Enclos")), Creatures.lire(joueur:GetAttribute("Sac"))
 	local places = joueur:GetAttribute("Places")
 	local rang = if type(i) == "number" and i % 1 == 0 then i else 0
-	local gain = 0
+	local gain, vendues = 0, 0
 	if action == "poser" and sac[rang] and #enclos < places then
 		table.insert(enclos, table.remove(sac, rang))
 	elseif action == "retirer" and enclos[rang] and #sac < Config.SAC_MAX then
 		table.insert(sac, table.remove(enclos, rang))
 	elseif action == "vendre" and sac[rang] then
-		gain = Creatures.revenu(table.remove(sac, rang)) * Config.VENTE
+		gain, vendues = Creatures.revenu(table.remove(sac, rang)) * Config.VENTE, 1
 	elseif action == "toutVendre" then
-		gain = Creatures.total(sac) * Config.VENTE
+		gain, vendues = Creatures.total(sac) * Config.VENTE, #sac
 		sac = {}
 	elseif action == "meilleures" then
 		enclos, sac = Creatures.meilleures(enclos, sac, places)
@@ -335,8 +351,23 @@ Evenements.Creature.OnServerEvent:Connect(function(joueur, action, i)
 	end
 	if gain > 0 then
 		joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") + gain)
+		avancer(joueur, { ventes = vendues })
 	end
 	ranger(joueur, enclos, sac)
+end)
+
+-- Récompense d'une quête du jour (1 à 3) ou du coffre (4).
+Evenements.Reclamer.OnServerEvent:Connect(function(joueur, i)
+	if not pret(joueur) then
+		return
+	end
+	local revenu = Creatures.total(Creatures.lire(joueur:GetAttribute("Enclos")))
+	local texte, cristaux, argent = Quetes.reclamer(joueur:GetAttribute("Quetes"), aujourdhui(), i, revenu)
+	if texte then
+		joueur:SetAttribute("Quetes", texte)
+		joueur:SetAttribute("Cristaux", joueur:GetAttribute("Cristaux") + cristaux)
+		joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") + argent)
+	end
 end)
 
 -- Boutique : attaques et gants. Toutes les règles sont dans Objets.acheter.
@@ -360,6 +391,16 @@ Evenements.Essai.OnServerEvent:Connect(function(joueur)
 		joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") * 10 + 1e6)
 		joueur:SetAttribute("Portee", joueur:GetAttribute("Portee") * 10)
 		joueur:SetAttribute("Cristaux", joueur:GetAttribute("Cristaux") + 20)
+		-- toutes les quêtes finies, et un retour après huit heures d'absence
+		local faits = {}
+		for _, q in Quetes.genres do
+			faits[q.id] = 1e3
+		end
+		avancer(joueur, faits)
+		local gain, duree = Quetes.absence(Config.ABSENCE_MAX, Creatures.total(Creatures.lire(joueur:GetAttribute("Enclos"))))
+		joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") + gain)
+		joueur:SetAttribute("Absence", duree)
+		joueur:SetAttribute("GainAbsence", gain)
 	end
 end)
 
@@ -387,9 +428,25 @@ task.spawn(function()
 		task.wait(Config.SAUVEGARDE_AUTO)
 		for _, j in Players:GetPlayers() do
 			if etats[j] and j:GetAttribute("Portee") then
-				task.spawn(Sauvegarde.enregistrer, j)
+				task.spawn(function()
+					Sauvegarde.enregistrer(j)
+					Classement.enregistrer(j)
+				end)
 			end
 		end
+	end
+end)
+
+-- Classement : présents toutes les 10 secondes, scores enregistrés toutes les 2 minutes.
+task.spawn(function()
+	local n = 0
+	while true do
+		if n % 12 == 0 then
+			Classement.relire()
+		end
+		n += 1
+		Classement.afficher(workspace.Carte)
+		task.wait(if n == 1 then 3 else 10)
 	end
 end)
 

@@ -26,6 +26,9 @@
         "Acheter": {
           "$className": "RemoteEvent"
         },
+        "Reclamer": {
+          "$className": "RemoteEvent"
+        },
         "Essai": {
           "$className": "RemoteEvent"
         },

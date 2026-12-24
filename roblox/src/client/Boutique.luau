@@ -129,7 +129,7 @@ bDe.Activated:Connect(function()
 	end
 end)
 if RunService:IsStudio() then -- pour tout essayer sans jouer des heures ; le serveur refuse hors de Studio
-	local b = Interface.penche({ Name = "Essai", Position = px(216, 276), Size = px(320, 42) }, page, K.violet, "TEST STUDIO : ARGENT ET PORTÉE x10")
+	local b = Interface.penche({ Name = "Essai", Position = px(216, 276), Size = px(320, 42) }, page, K.violet, "TEST STUDIO : ARGENT, PORTÉE, QUÊTES")
 	b.Activated:Connect(function()
 		if Boutique.surEssai then
 			Boutique.surEssai()
