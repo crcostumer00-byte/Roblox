@@ -5,26 +5,26 @@ local rgb = Color3.fromRGB
 
 local Creatures = {}
 
--- odds : une chance sur N, divisée par la chance du coup
+-- taux : % de base, sans chance (le premier rang prend le reste) ; pente : force de la chance sur ce rang.
+-- Le poids d'un rang est multiplié par chance ^ pente : les raretés montent sans jamais devenir automatiques.
 Creatures.raretes = {
-	{ nom = "COMMUNO", odds = 1, mult = 1, couleur = rgb(214, 220, 232) },
-	{ nom = "RARINO", odds = 5, mult = 3, couleur = rgb(70, 168, 255) },
-	{ nom = "EPICO", odds = 40, mult = 10, couleur = rgb(186, 92, 255) },
-	{ nom = "LEGENDARIO", odds = 600, mult = 50, couleur = rgb(255, 176, 32) },
-	{ nom = "DIVINO", odds = 20000, mult = 500, couleur = rgb(255, 72, 108) },
+	{ nom = "COMMUNO", taux = 75.48, pente = 0, mult = 1, couleur = rgb(214, 220, 232) },
+	{ nom = "RARINO", taux = 20, pente = 0.26, mult = 4, couleur = rgb(70, 168, 255) },
+	{ nom = "EPICO", taux = 4, pente = 0.46, mult = 16, couleur = rgb(186, 92, 255) },
+	{ nom = "LEGENDARIO", taux = 0.5, pente = 0.62, mult = 90, couleur = rgb(255, 176, 32) },
+	{ nom = "DIVINO", taux = 0.02, pente = 0.8, mult = 800, couleur = rgb(255, 72, 108) },
 }
--- pour les tailles et les teintes, seule la racine carrée de la chance compte
 Creatures.tailles = {
-	{ nom = "", odds = 1, mult = 1, echelle = 1 },
-	{ nom = "GRANDE", odds = 7, mult = 2, echelle = 1.3 },
-	{ nom = "ENORMO", odds = 40, mult = 5, echelle = 1.7 },
-	{ nom = "COLOSSALO", odds = 500, mult = 20, echelle = 2.3 },
+	{ nom = "", taux = 83.3, pente = 0, mult = 1, echelle = 1 },
+	{ nom = "GRANDE", taux = 14, pente = 0.2, mult = 2, echelle = 1.3 },
+	{ nom = "ENORMO", taux = 2.5, pente = 0.32, mult = 5, echelle = 1.7 },
+	{ nom = "COLOSSALO", taux = 0.2, pente = 0.46, mult = 20, echelle = 2.3 },
 }
 Creatures.teintes = {
-	{ nom = "", odds = 1, mult = 1 },
-	{ nom = "DORATO", odds = 40, mult = 3, couleur = rgb(255, 204, 50) },
-	{ nom = "RUBINO", odds = 250, mult = 7, couleur = rgb(255, 48, 92) },
-	{ nom = "ARCOBALENO", odds = 2500, mult = 25, couleur = rgb(255, 120, 220) },
+	{ nom = "", taux = 97.06, pente = 0, mult = 1 },
+	{ nom = "DORATO", taux = 2.5, pente = 0.25, mult = 3, couleur = rgb(255, 204, 50) },
+	{ nom = "RUBINO", taux = 0.4, pente = 0.36, mult = 7, couleur = rgb(255, 48, 92) },
+	{ nom = "ARCOBALENO", taux = 0.04, pente = 0.48, mult = 25, couleur = rgb(255, 120, 220) },
 }
 
 export type Creature = { id: string, taille: number, teinte: number }
@@ -71,10 +71,24 @@ function Creatures.nom(c: Creature): string
 	return Biomes.parId[c.id].nom .. (if teinte ~= "" then " " .. (string.lower(teinte):gsub("É", "é")) else "")
 end
 
--- Du palier le plus rare au plus courant, comme si on lançait un dé pour chacun.
-local function palier(liste, chance: number, alea: () -> number): number
-	for i = #liste, 2, -1 do
-		if alea() < chance / liste[i].odds then
+-- Les vrais taux d'un tirage pour cette chance : une probabilité par rang, dont la somme fait 1.
+function Creatures.taux(liste, chance: number): { number }
+	local r, somme = {}, 0
+	for i, q in liste do
+		r[i] = q.taux * chance ^ q.pente
+		somme += r[i]
+	end
+	for i in r do
+		r[i] /= somme
+	end
+	return r
+end
+
+local function rang(liste, chance: number, alea: () -> number): number
+	local u = alea()
+	for i, p in Creatures.taux(liste, chance) do
+		u -= p
+		if u < 0 then
 			return i
 		end
 	end
@@ -82,17 +96,20 @@ local function palier(liste, chance: number, alea: () -> number): number
 end
 
 function Creatures.tirer(biome: number, chance: number, alea: () -> number): Creature
-	local douce = math.sqrt(chance)
 	return {
-		id = Biomes.liste[biome].creatures[palier(Creatures.raretes, chance, alea)].id,
-		taille = palier(Creatures.tailles, douce, alea),
-		teinte = palier(Creatures.teintes, douce, alea),
+		id = Biomes.liste[biome].creatures[rang(Creatures.raretes, chance, alea)].id,
+		taille = rang(Creatures.tailles, chance, alea),
+		teinte = rang(Creatures.teintes, chance, alea),
 	}
 end
 
--- « 1 sur N » affiché à la révélation (sans la chance du coup).
+-- « 1 sur N » affiché à la révélation (taux de base, sans chance ; un rang ordinaire ne compte pas).
 function Creatures.odds(c: Creature): number
-	return Creatures.raretes[Biomes.parId[c.id].rarete].odds * Creatures.tailles[c.taille].odds * Creatures.teintes[c.teinte].odds
+	local r = 1
+	for liste, i in { [Creatures.raretes] = Biomes.parId[c.id].rarete, [Creatures.tailles] = c.taille, [Creatures.teintes] = c.teinte } do
+		r *= if i == 1 then 1 else 100 / liste[i].taux
+	end
+	return r
 end
 
 -- Garde les meilleures dans l'enclos. Renvoie enclos, sac.

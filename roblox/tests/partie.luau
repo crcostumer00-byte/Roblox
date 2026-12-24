@@ -175,6 +175,7 @@ do
 	local d = tirer(0)
 	assert(d.parfait and d.precision > 0.95, "précision " .. d.precision); finir()
 	assert(#Cre.lire(moi:GetAttribute("Enclos")) == 1 and moi:GetAttribute("Cristaux") == 1 and moi:GetAttribute("Pieces") > 0)
+	assert(moi:GetAttribute("Mondes"):find("^" .. 6 + M("Paliers").RARETE[Bio.parId[d.creature.id].rarete] .. ",0,") and trouver("Pourcent").Text == M("Paliers").lire(moi:GetAttribute("Mondes"))[1] .. " %" and d.paliers == 1, "barre du monde " .. trouver("Pourcent").Text)
 	assert(#F.monde:GetDescendants() > 100)
 	F.avancer(3)
 	d = tirer(0.19, "petit"); assert(d.precision < 0.2, "précision " .. d.precision); finir("petit"); F.avancer(3)
@@ -254,6 +255,22 @@ do
 	assert(moi:GetAttribute("Cristaux") == cr + 1 + 2 + 4 + 6 and moi:GetAttribute("Pieces") > pi, "récompenses")
 	for i = 1, 4 do F.evenements.Reclamer:FireServer(i) end; F.evenements.Reclamer:FireServer({}); F.evenements.Reclamer:FireServer(0 / 0); F.avancer(0.3)
 	assert(moi:GetAttribute("Cristaux") == cr + 13, "récompense prise deux fois")
+	-- mondes : une onde courte ne fait rien avancer, un palier donne sa récompense une seule fois, la fenêtre montre les vrais taux
+	do
+		local P = M("Paliers"); UI.ouvrir(nil)
+		moi:SetAttribute("Mondes", "100,100,100,64"); F.avancer(4.5); assert(trouver("Pourcent").Text == "64 %" and trouver("Monde").Text:find("MONDE 4"), trouver("Monde").Text); photo("barre")
+		local cr, pi = moi:GetAttribute("Cristaux"), moi:GetAttribute("Pieces")
+		F.evenements.Essai:FireServer(); F.avancer(0.3)
+		assert(P.lire(moi:GetAttribute("Mondes"))[4] == 94 and moi:GetAttribute("Cristaux") == cr + 20 and moi:GetAttribute("Pieces") >= pi * 10 + 1e6 + select(2, P.prime({ monde = 4, palier = 3 })), "palier")
+		F.avancer(0.2); assert(trouver("Annonce"), "palier pas annoncé"); photo("palier"); F.avancer(4)
+		F.evenements.Essai:FireServer(); F.avancer(0.3); assert(P.lire(moi:GetAttribute("Mondes"))[5] == 24 and moi:GetAttribute("Cristaux") == cr + 45, "monde fini")
+		F.avancer(5); assert(trouver("Pourcent").Text == "24 %")
+		moi:SetAttribute("Portee", 4.2e6)
+		touche("M"); F.avancer(0.2); assert(UI.ouverte() == "Mondes"); photo("mondes")
+		local att = Eco.taux(Cre.raretes, select(2, Obj.bonus(moi:GetAttribute("Attaques"), moi:GetAttribute("Gant"))), moi:GetAttribute("Des"), P.chance(moi:GetAttribute("Mondes")) * (if Eco.evenement(F.heure) then 2 else 1))
+		for i = 1, 5 do assert(trouver("Normal", trouver("Taux" .. i, trouver("Detail"))).Text == Eco.pourcent(att[i])) end
+		F.signalDe(trouver("Monde2", trouver("ListeMondes")), "Activated"):Fire(); F.avancer(0.1); photo("mondes2"); UI.ouvrir(nil); F.avancer(0.1)
+	end
 	moi:SetAttribute("Portee", 4.2e6); F.avancer(0.2)
 	UI.ouvrir("Index"); F.avancer(0.2); photo("index")
 	UI.ouvrir("MesCreatures"); F.avancer(1); photo("creatures")

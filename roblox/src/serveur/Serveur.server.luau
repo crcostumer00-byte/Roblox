@@ -11,6 +11,7 @@ local Config = require(Partage.Config)
 local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
 local Objets = require(Partage.Objets)
+local Paliers = require(Partage.Paliers)
 local Quetes = require(Partage.Quetes)
 local Carte = require(script.Parent.Carte)
 local Classement = require(script.Parent.Classement)
@@ -215,6 +216,16 @@ local function avancer(joueur: Player, faits: { [string]: number })
 	joueur:SetAttribute("Quetes", Quetes.avancer(joueur:GetAttribute("Quetes"), aujourdhui(), faits))
 end
 
+-- Nouvel avancement des mondes : chaque palier passé donne sa récompense, une seule fois.
+local function progresser(joueur: Player, texte: string, franchis: { Paliers.Franchi })
+	joueur:SetAttribute("Mondes", texte)
+	for _, f in franchis do
+		local cristaux, argent = Paliers.prime(f)
+		joueur:SetAttribute("Cristaux", joueur:GetAttribute("Cristaux") + cristaux)
+		joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") + argent)
+	end
+end
+
 -- Un coup sur le mannequin : la portée augmente.
 Evenements.Entrainer.OnServerEvent:Connect(function(joueur)
 	local etat = pret(joueur)
@@ -255,8 +266,10 @@ Evenements.Frappe.OnServerEvent:Connect(function(joueur, precision, elan)
 	local portee = Economie.portee(joueur:GetAttribute("Portee"), precision, elan, bonus * Economie.bonusIndex(index))
 	local biome, avancee = Biomes.position(portee)
 	local des, chance = Economie.lancer(nombre, joueur:GetAttribute("Des"), alea)
+	local paliers = Paliers.chance(joueur:GetAttribute("Mondes"))
+	chance *= paliers
 	if parfait then
-		chance *= 2
+		chance *= Config.PARFAIT_CHANCE
 		joueur:SetAttribute("Cristaux", joueur:GetAttribute("Cristaux") + 1)
 	end
 	local etoiles = Economie.evenement(workspace:GetServerTimeNow())
@@ -264,6 +277,7 @@ Evenements.Frappe.OnServerEvent:Connect(function(joueur, precision, elan)
 		chance *= Config.EVENEMENT_CHANCE
 	end
 	local creature = Creatures.tirer(biome, chance, alea)
+	progresser(joueur, Paliers.ajouter(joueur:GetAttribute("Mondes"), Paliers.points(precision, Biomes.parId[creature.id].rarete), biome))
 	local prime = Economie.prime(biome)
 	joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") + prime)
 
@@ -293,7 +307,7 @@ Evenements.Frappe.OnServerEvent:Connect(function(joueur, precision, elan)
 	Evenements.Onde:FireAllClients({
 		joueur = joueur.UserId, emplacement = etat.emplacement.Name, attaque = Objets.jouee(joueur:GetAttribute("Attaque"), precision),
 		precision = precision, parfait = parfait, portee = portee, biome = biome, avancee = avancee,
-		des = des, chance = chance, etoiles = etoiles, creature = creature, nouvelle = nouvelle, prime = prime,
+		des = des, chance = chance, paliers = paliers, etoiles = etoiles, creature = creature, nouvelle = nouvelle, prime = prime,
 	})
 end)
 
@@ -391,6 +405,8 @@ Evenements.Essai.OnServerEvent:Connect(function(joueur)
 		joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") * 10 + 1e6)
 		joueur:SetAttribute("Portee", joueur:GetAttribute("Portee") * 10)
 		joueur:SetAttribute("Cristaux", joueur:GetAttribute("Cristaux") + 20)
+		-- le monde en cours avance de 30 %
+		progresser(joueur, Paliers.ajouter(joueur:GetAttribute("Mondes"), 30, #Biomes.liste))
 		-- toutes les quêtes finies, et un retour après huit heures d'absence
 		local faits = {}
 		for _, q in Quetes.genres do

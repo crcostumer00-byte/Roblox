@@ -11,6 +11,7 @@ return {
 	RAYON_CIBLE = 0.2, -- rayon de la cible, en part de la hauteur d'écran
 	ELAN = 0.6, -- secondes pour armer le poing (en dessous, le coup part moins loin)
 	PARFAIT = 0.92, -- précision à partir de laquelle le coup est parfait
+	PARFAIT_CHANCE = 2, -- un coup parfait multiplie la chance de drop
 	SUPER = 0.7,
 	BIEN = 0.4,
 	-- portée du coup = portée du joueur x PORTEE_MIN x PORTEE_ECART ^ précision (de 0,01 à 1,5)

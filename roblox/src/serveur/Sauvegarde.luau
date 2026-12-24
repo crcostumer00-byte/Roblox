@@ -8,13 +8,14 @@ local Config = require(Partage.Config)
 local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
 local Objets = require(Partage.Objets)
+local Paliers = require(Partage.Paliers)
 local Quetes = require(Partage.Quetes)
 
 local CHAMPS = { "Pieces", "Portee", "Cristaux", "Mannequin", "Places", "Des", "Quitte" }
-local TEXTES = { "Attaques", "Attaque", "Gants", "Gant", "Enclos", "Sac", "Index", "Quetes" }
+local TEXTES = { "Attaques", "Attaque", "Gants", "Gant", "Enclos", "Sac", "Index", "Quetes", "Mondes" }
 local DEFAUT = {
 	Pieces = 0, Portee = Config.PORTEE_DEPART, Cristaux = 0, Mannequin = 1, Places = Config.PLACES_DEPART, Des = 0,
-	Attaques = "", Attaque = "Eclair", Gants = "", Gant = "", Enclos = "", Sac = "", Index = "", Quetes = "", Quitte = 0,
+	Attaques = "", Attaque = "Eclair", Gants = "", Gant = "", Enclos = "", Sac = "", Index = "", Quetes = "", Mondes = "", Quitte = 0,
 }
 
 local Sauvegarde = {}
@@ -78,6 +79,7 @@ function Sauvegarde.charger(joueur: Player)
 		table.insert(index, id)
 	end
 	donnees.Index = table.concat(index, ",")
+	donnees.Mondes = Paliers.ecrire(Paliers.lire(donnees.Mondes))
 	-- l'enclos a continué de rapporter un peu pendant l'absence
 	local gain, duree = 0, 0
 	if donnees.Quitte > 0 then

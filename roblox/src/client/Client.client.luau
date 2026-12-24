@@ -32,6 +32,7 @@ local Maillages = require(script.Parent.Maillages)
 local MesCreatures = require(script.Parent.MesCreatures)
 local MesQuetes = require(script.Parent.MesQuetes)
 local Monde = require(script.Parent.Monde)
+local Mondes = require(script.Parent.Mondes)
 local Palmares = require(script.Parent.Palmares)
 local Poing = require(script.Parent.Poing)
 local Sons = require(script.Parent.Sons)
@@ -136,6 +137,7 @@ local function changer(nouvel: string)
 	Enclos.retenir(nouvel == "frappe" or nouvel == "voyage") -- la créature gagnée reste une surprise jusqu'à l'œuf
 	consigne()
 	if nouvel == "libre" then
+		Mondes.maj(true)
 		MesQuetes.annoncer()
 	end
 end
@@ -341,6 +343,7 @@ local function relacher()
 				Effets.finPrise(true)
 				Poing.arreter(personnage)
 				liberer()
+				Mondes.tropCourt(d.biome)
 			end)
 		end, rythme)
 		Effets.filmer(sol, Poing.echelle(personnage), attaque.camera, function()
@@ -546,6 +549,8 @@ UserInputService.InputBegan:Connect(function(i, traite)
 		Interface.surAttaque(n)
 	elseif i.KeyCode == Enum.KeyCode.B or i.KeyCode == Enum.KeyCode.ButtonX then
 		Interface.ouvrir("Boutique")
+	elseif i.KeyCode == Enum.KeyCode.M then
+		Interface.ouvrir("Mondes")
 	end
 end)
 UserInputService.InputEnded:Connect(function(i)
@@ -580,6 +585,8 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 		if Interface.ouverte() == "Quetes" then
 			MesQuetes.maj() -- le temps restant défile, et les quêtes changent à minuit UTC
+		elseif Interface.ouverte() == "Mondes" then
+			Mondes.fenetre() -- la pluie d'étoiles change les taux
 		end
 	end
 end)
@@ -606,12 +613,13 @@ local function majStats()
 	if etat == "libre" then
 		MesQuetes.annoncer()
 	end
+	Mondes.maj(etat == "libre")
 	Index.maj()
 	Enclos.maj()
 	consigne()
 end
 local prevu = false
-for _, a in { "Pieces", "Portee", "Cristaux", "Des", "Attaques", "Attaque", "Gants", "Gant", "Index", "Mannequin", "Places", "Quetes" } do
+for _, a in { "Pieces", "Portee", "Cristaux", "Des", "Attaques", "Attaque", "Gants", "Gant", "Index", "Mannequin", "Places", "Quetes", "Mondes" } do
 	moi:GetAttributeChangedSignal(a):Connect(function()
 		if not prevu then -- plusieurs attributs changent ensemble : une seule mise à jour
 			prevu = true

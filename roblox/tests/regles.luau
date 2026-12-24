@@ -6,6 +6,7 @@ local roblox, charger, dossier, moi = F.roblox, F.charger, F.dossier, F.moi
 local CF, V3 = roblox.CFrame, roblox.Vector3
 local function M(n) return charger("src/partage/" .. n) end
 local Config, Eco, Bio, Cre, Obj = M("Config"), M("Economie"), M("Biomes"), M("Creatures"), M("Objets")
+local Pal = M("Paliers")
 local alea = math.random
 
 ---------------------------------------------------------------- 1. règles
@@ -29,7 +30,7 @@ do
 	local e, s = Cre.meilleures({ l[1] }, { l[2] }, 1); assert(e[1] == l[2] and s[1] == l[1])
 	-- plus de chance = plus de raretés
 	local function moyenne(ch) local t = 0 for _ = 1, 4000 do t += Bio.parId[Cre.tirer(3, ch, alea).id].rarete end return t / 4000 end
-	assert(moyenne(50) > moyenne(1) + 0.8)
+	assert(moyenne(50) > moyenne(1) + 0.35)
 	local des, produit = Eco.lancer(4, 2, alea); local k = 1; for _, d in des do k *= d.mult end
 	assert(#des == 4 and des[1].dore and not des[3].dore and k == produit)
 	for h = 0, 600, 7 do local _, reste = Eco.evenement(h); assert(reste > 0 and reste <= 300) end
@@ -80,20 +81,49 @@ do -- quêtes du jour, série, gains hors ligne, classement
 	local c = Q.lireClassement(Q.ecrireClassement({ { id = 7, nom = "A_b:,c", valeur = 4.2e15 }, { id = -1, nom = "z", valeur = 0 } }))
 	assert(#c == 2 and c[1].nom == "A_bc" and c[1].valeur == 4.2e15 and c[2].id == -1)
 end
+for _, l in { Cre.raretes, Cre.tailles, Cre.teintes } do -- taux de base : 100 % en tout, et la chance ne fait que monter les plus rares
+	local s = 0; for _, q in l do s += q.taux end; assert(math.abs(s - 100) < 1e-6, "somme des taux " .. s)
+	local a = Cre.taux(l, 1); for c = 1, 6 do local b = Cre.taux(l, 10 ^ c); assert(b[#l] > a[#l] and b[1] < a[1]); a = b end
+end
+do -- vrais taux de drop : la formule affichée donne ce que le tirage donne
+	local function proche(a, b, n) return math.abs(a - b) < 4.5 * math.sqrt(b * (1 - b) / n) + 1e-4 end
+	for _, q in { { 1, 0, 1 }, { 4, 2, 1.24 }, { 9, 9, 4 } } do
+		local attendu, tailles, n, vus, vt = Eco.taux(Cre.raretes, q[1], q[2], q[3]), Eco.taux(Cre.tailles, q[1], q[2], q[3]), 40000, { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0 }
+		local s = 0; for _, p in attendu do s += p end; assert(math.abs(s - 1) < 1e-9, "somme " .. s)
+		for _ = 1, n do
+			local _, ch = Eco.lancer(q[1], q[2], alea); local c = Cre.tirer(3, ch * q[3], alea)
+			local r = Bio.parId[c.id].rarete; vus[r] += 1; vt[c.taille] += 1
+		end
+		for i, p in attendu do assert(proche(vus[i] / n, p, n), `rareté {i} : {vus[i] / n} au lieu de {p}`) end
+		for i, p in tailles do assert(proche(vt[i] / n, p, n), `taille {i} : {vt[i] / n} au lieu de {p}`) end
+		local t = {}; for i, p in attendu do t[i] = Eco.pourcent(p) end; print("taux", q[1], q[2], q[3], table.concat(t, "  "))
+	end
+	assert(Eco.pourcent(1) == "100 %" and Eco.pourcent(0) == "0 %" and Eco.pourcent(0.1995) == "20 %" and Eco.pourcent(0.0246) == "2,5 %" and Eco.pourcent(0.00005) == "0,005 %", Eco.pourcent(0.0246) .. Eco.pourcent(0.00005))
+	-- paliers : la barre avance seulement si l'onde atteint le monde en cours, le surplus passe au suivant
+	local t, f = Pal.ajouter("", 6, 1); assert(#Pal.lire(t) == 10 and Pal.lire(t)[1] == 6 and #f == 0 and Pal.ecrire(Pal.lire(t)) == t)
+	t, f = Pal.ajouter("100,98", 30, 3); assert(Pal.lire(t)[2] == 100 and Pal.lire(t)[3] == 28 and #f == 2 and f[1].monde == 2 and f[1].palier == 4 and f[2].palier == 1)
+	t, f = Pal.ajouter("100,98", 30, 2); assert(Pal.lire(t)[2] == 100 and Pal.lire(t)[3] == 0 and #f == 1)
+	t, f = Pal.ajouter("100,98", 30, 1); assert(Pal.lire(t)[2] == 98 and #f == 0)
+	assert(Pal.points(1, 1) == 6 and Pal.points(0, 5) == 33 and Pal.chance("100,50") == 1 + 6 * Pal.CHANCE and Pal.enCours(Pal.lire("100,3")) == 2)
+	t = string.rep("100,", 12); assert(Pal.enCours(Pal.lire(t)) == nil and #select(2, Pal.ajouter(t, 30, 10)) == 0 and Pal.total(Pal.lire("100")) == 10 and Pal.lire("999,abc,-4")[1] == 100 and Pal.lire(nil)[10] == 0)
+end
 -- équilibrage : trois niveaux d'adresse, achats dès que possible
 for _, habilete in { 0.45, 0.65, 0.85 } do
 	local a = { Pieces = 0, Attaques = "Eclair", Attaque = "Eclair", Gants = "", Gant = "" }
 	local portee, man, places, enclos, index, t, loin = Config.PORTEE_DEPART, 1, Config.PLACES_DEPART, {}, {}, 0, 1
-	while t < 8 * 3600 and loin < 10 do
+	local mondes, finis, tirs, tLoin = "", {}, 0, nil
+	while t < 12 * 3600 and (loin < 10 or Pal.enCours(Pal.lire(mondes))) do
 		local dt = 20 * 0.4 + 11
 		portee += 20 * Eco.mannequins[man].gain
 		t += dt; a.Pieces += Cre.total(enclos) * dt
 		local bonus, nb = Obj.bonus(a.Attaques, a.Gant)
 		local p = math.clamp(habilete + (alea() - 0.5) * 0.5, 0, 1)
 		local b = Bio.position(Eco.portee(portee, p, 1, bonus * Eco.bonusIndex(table.concat(index, ","))))
-		loin = math.max(loin, b); a.Pieces += Eco.prime(b)
+		loin = math.max(loin, b); tirs += 1; if loin == 10 then tLoin = tLoin or t end; a.Pieces += Eco.prime(b)
 		local _, chance = Eco.lancer(nb, 0, alea)
-		local c = Cre.tirer(b, chance, alea)
+		local c = Cre.tirer(b, chance * Pal.chance(mondes), alea)
+		local franchis; mondes, franchis = Pal.ajouter(mondes, Pal.points(p, Bio.parId[c.id].rarete), b)
+		for _, f in franchis do a.Pieces += select(2, Pal.prime(f)); if f.palier == 4 then table.insert(finis, `{f.monde}:{math.floor(t / 60)}`) end end
 		if not table.find(index, c.id) then table.insert(index, c.id) end
 		local sac; enclos, sac = Cre.meilleures(enclos, { c }, places)
 		a.Pieces += Cre.total(sac) * Config.VENTE
@@ -113,7 +143,8 @@ for _, habilete in { 0.45, 0.65, 0.85 } do
 			if choix[1] and choix[1][1] <= a.Pieces then choix[1][2]() else break end
 		end
 	end
-	print(`adresse {habilete} : biome {loin} en {math.floor(t / 60)} min`)
+	print(`adresse {habilete} : biome {loin} en {math.floor((tLoin or t) / 60)} min, {tirs} tirs ; mondes finis (monde:minute) {table.concat(finis, " ")}`)
+	assert(not Pal.enCours(Pal.lire(mondes)), "monde jamais fini")
 	assert(loin == 10, "dernier biome hors de portée")
 end
 

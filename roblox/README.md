@@ -7,18 +7,19 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
 ## Commandes
 
 - Maintenir le clic (ou F, ou le bouton rouge) devant son torii : viser. Relâcher : frapper. S : annuler.
-- E sur le mannequin : s'entraîner (portée). 1 à 7 : choisir l'attaque. B : boutique.
+- E sur le mannequin : s'entraîner (portée). 1 à 7 : choisir l'attaque. B : boutique. M : mondes, paliers et taux de drop.
 - Dans Studio : Boutique > Dés > TEST STUDIO multiplie l'argent et la portée (la partie n'est alors plus sauvegardée).
 
 ## Fichiers
 
 - `dist/PoingFinal.rbxl` : le jeu, à ouvrir avec Roblox Studio.
 - `src/partage` : règles sans objet Roblox. `Config` (réglages), `Economie` (précision, portée, dés, mannequins),
-  `Biomes`, `Creatures`, `Objets` (attaques et gants), `Quetes` (quêtes du jour, gains hors ligne), `Attaques` (poses et caméras, écrit par `outils/attaques/attaques.py`).
+  `Biomes`, `Creatures`, `Objets` (attaques et gants), `Quetes` (quêtes du jour, gains hors ligne),
+  `Paliers` (avancement de 0 à 100 % dans chaque monde, 4 paliers avec récompenses), `Attaques` (poses et caméras, écrit par `outils/attaques/attaques.py`).
 - `src/serveur` : `Serveur` décide de tout, `Sauvegarde`, `Classement` (scores de tous les joueurs), `Carte` (sol, limites et collisions du village selon `Plan`).
 - `src/client` : `Client` (déroulé), `Visee` (lunette), `Voyage` (onde, dés, révélation), `Monde` (couloir des biomes),
   `Ville` (village, grand-rue, montagnes, cascades et ciel ; modèles sculptés `v-*`, pièces simples si Roblox les refuse),
-  `Bestiaire` (créatures), `Enclos`, `Interface` (dont `penche`, le bouton penché du menu et de la boutique), `Boutique`, `Index`, `MesCreatures`, `MesQuetes`, `Palmares` (classement), `Poing`, `Spectacle`, `Effets`, `Sons`.
+  `Bestiaire` (créatures), `Enclos`, `Interface` (dont `penche`, le bouton penché du menu et de la boutique), `Boutique`, `Index`, `MesCreatures`, `MesQuetes`, `Mondes` (barre du haut, paliers, taux de drop), `Palmares` (classement), `Poing`, `Spectacle`, `Effets`, `Sons`.
 - `modeles/` : scripts Blender du village en haute définition (textures peintes, 2,9 millions de triangles). `outils/sculpture/ville.py` les allège, copie leurs couleurs sur les triangles et écrit `src/modeles/v-*.txt` : `python3 ville.py [nom…]`. `outils/attaques/apercu/ecran.cjs` : image de l'écran hors Roblox.
 
 - `outils/sculpture/` : sculptures Blender (gants, plantes, falaises). `lune run outils/sculpture/exporter`, puis `python3 modeles.py [nom…]` dans ce dossier (`pip install bpy numpy scikit-image`) ; image : `python3 montrer.py sortie.png nom…`.

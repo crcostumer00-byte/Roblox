@@ -77,7 +77,7 @@ function Index.maj()
 		Portrait.creature({ id = c.id, taille = 1, teinte = 1 }, { Position = px(2, 38), Size = px(97, 116) }, f, not vu)
 		texte({ Position = px(4, 6), Size = px(93, 24), Text = r.nom, TextColor3 = r.couleur:Lerp(K.blanc, 0.4) }, f, 2)
 		texte({ Position = px(4, 162), Size = px(93, 46), Text = if vu then c.nom else "???", TextWrapped = true }, f, 2)
-		texte({ Position = px(4, 218), Size = px(93, 28), Text = if vu then `+${Economie.format(Creatures.revenu({ id = c.id, taille = 1, teinte = 1 }))}/s` else `1 SUR {Economie.format(r.odds)}`, TextColor3 = if vu then K.argent else K.blanc }, f, 2)
+		texte({ Position = px(4, 218), Size = px(93, 28), Text = if vu then `+${Economie.format(Creatures.revenu({ id = c.id, taille = 1, teinte = 1 }))}/s` else Economie.pourcent(r.taux / 100), TextColor3 = if vu then K.argent else K.blanc }, f, 2)
 	end
 end
 fenetre.maj = Index.maj

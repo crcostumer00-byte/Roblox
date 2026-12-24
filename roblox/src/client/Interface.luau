@@ -331,7 +331,8 @@ end
 ---------------------------------------------------------------- échelle : tout grandit ou rétrécit avec l'écran
 local racine = creer("Frame", { Name = "Racine", Size = part(1, 1), BackgroundTransparency = 1 }, ecran)
 Interface.racine, Interface.ecran = racine, ecran
-local jeu = creer("Frame", { Name = "Jeu", Size = part(1, 1), BackgroundTransparency = 1 }, racine)
+local jeu = creer("Frame", { Name = "Jeu", Size = part(1, 1), BackgroundTransparency = 1 }, racine) -- visible quand on est libre
+Interface.jeu = jeu
 local echelles = {}
 local function ajuster()
 	local t = ecran.AbsoluteSize
@@ -578,6 +579,7 @@ local chezSoi = false
 local function appliquer()
 	jeu.Visible = etat == "libre"
 	haut.Visible = etat ~= "cinema"
+	haut.Position = UDim2.new(0.5, 0, 0, if etat == "libre" then 50 * echelles[1].Scale else 34) -- sous la barre du monde
 	lPortee.Visible = etat == "entrainement"
 	tObjectif.Position = px(0, if etat == "entrainement" then 44 else 0)
 	bQuitter.Visible = etat == "entrainement"
@@ -634,8 +636,9 @@ function Interface.bulle(piece: BasePart, haut: number, parent: Instance): (stri
 	end
 end
 
--- Grande annonce courte au milieu du haut.
-function Interface.annoncer(contenu: string, couleur: Color3)
+-- Grande annonce courte au milieu du haut. Plusieurs annonces passent l'une après l'autre.
+local annonceLibre = 0
+local function montrerAnnonce(contenu: string, couleur: Color3)
 	local f = creer("Frame", { Name = "Annonce", AnchorPoint = V2(0.5, 0.5), Position = part(0.5, 0.27), Size = px(560, 74), BackgroundTransparency = 1, ZIndex = 9 }, racine)
 	local e = creer("UIScale", { Scale = 0.2 }, f)
 	texte({ Size = part(1, 1), Text = contenu, TextColor3 = couleur }, f, 5)
@@ -646,10 +649,19 @@ function Interface.annoncer(contenu: string, couleur: Color3)
 		f:Destroy()
 	end)
 end
+function Interface.annoncer(contenu: string, couleur: Color3)
+	local attente = math.max(0, annonceLibre - os.clock())
+	annonceLibre = os.clock() + attente + 2
+	if attente > 0 then
+		task.delay(attente, montrerAnnonce, contenu, couleur)
+	else
+		montrerAnnonce(contenu, couleur)
+	end
+end
 
 -- Message d'installation, visible seulement dans Studio.
 function Interface.alerte(message: string)
-	local f = cadre({ AnchorPoint = V2(0.5, 0), Position = UDim2.new(0.5, 0, 0, 104), Size = px(620, 84), BackgroundColor3 = K.rouge, ZIndex = 9 }, racine, 12, 4)
+	local f = cadre({ AnchorPoint = V2(0.5, 0), Position = UDim2.new(0.5, 0, 0, 118), Size = px(620, 84), BackgroundColor3 = K.rouge, ZIndex = 9 }, racine, 12, 4)
 	grandir(f)
 	texte({ Size = UDim2.new(1, -24, 1, -16), Position = px(12, 8), Text = message, TextWrapped = true }, f)
 end

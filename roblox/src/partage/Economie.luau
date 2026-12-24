@@ -75,6 +75,38 @@ function Economie.lancer(nombre: number, dores: number, alea: () -> number): ({ 
 	return des, produit
 end
 
+-- Taux de drop moyens d'un tir : on pèse tous les lancers de dés possibles. mult : le reste de la chance (paliers, étoiles, parfait).
+function Economie.taux(liste, nombre: number, dores: number, mult: number): { number }
+	local lancers = { [1] = 1 } -- produit des dés -> probabilité
+	for i = 1, nombre do
+		local suite = {}
+		for produit, p in lancers do
+			for _, m in if i <= dores then DORE else NORMAL do
+				suite[produit * m] = (suite[produit * m] or 0) + p / 6
+			end
+		end
+		lancers = suite
+	end
+	local r = table.create(#liste, 0)
+	for produit, p in lancers do
+		for i, q in Creatures.taux(liste, produit * mult) do
+			r[i] += p * q
+		end
+	end
+	return r
+end
+
+-- « 23 % », « 4,5 % », « 0,031 % »
+function Economie.pourcent(p: number): string
+	local v = p * 100
+	local decimales = if v >= 99.95 or v < 1e-9 then 0 elseif v >= 10 then 1 else math.min(6, 1 + math.max(0, math.ceil(-math.log10(v))))
+	local t = string.format(`%.{decimales}f`, v)
+	if t:find("%.") then
+		t = t:gsub("0+$", ""):gsub("%.$", "")
+	end
+	return (t:gsub("%.", ",")) .. " %"
+end
+
 -- Prix en cristaux du prochain dé doré.
 Economie.DES_MAX = 9
 function Economie.coutDe(dores: number): number

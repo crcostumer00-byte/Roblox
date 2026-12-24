@@ -48,9 +48,22 @@ local arc = creer("UIGradient", { Color = ARC, Enabled = false }, tVerdict)
 local fBiome = bloc("Biome", 0.13, 0, 900, 66)
 local tBiome = texte({ Size = part(1, 1), Text = "" }, fBiome, 4.5)
 
-local fDes = bloc("Des", 0.88, 1, 700, 112)
-local rangee = creer("Frame", { Size = px(700, 52), BackgroundTransparency = 1 }, fDes)
-local tChance = texte({ Position = px(0, 62), Size = px(700, 48), Text = "", TextColor3 = K.jaune }, fDes, 4)
+local fDes = bloc("Des", 0.885, 1, 900, 144)
+local rangee = creer("Frame", { Position = px(100, 0), Size = px(700, 52), BackgroundTransparency = 1 }, fDes)
+local tChance = texte({ Position = px(100, 62), Size = px(700, 48), Text = "", TextColor3 = K.jaune }, fDes, 4)
+local tTaux = {} -- taux de chaque rareté pour la chance de ce coup : ils bougent à chaque dé
+local gauche = 0
+for i, r in Creatures.raretes do
+	local large = ({ 182, 160, 142, 220, 192 })[i]
+	gauche += large
+	tTaux[i] = texte({ Name = "Taux" .. i, Position = px(gauche - large + 4, 118), Size = px(large - 8, 21), Text = "", TextColor3 = r.couleur:Lerp(BLANC, 0.25) }, fDes, 2.5)
+end
+local function montrerChance(chance: number, cause: string?)
+	tChance.Text = `CHANCE x{Economie.format(chance)}` .. (if cause then "  •  " .. cause else "")
+	for i, p in Creatures.taux(Creatures.raretes, chance) do
+		tTaux[i].Text = `{Creatures.raretes[i].nom} {Economie.pourcent(p)}`
+	end
+end
 
 local fOeuf = bloc("Oeuf", 0.2, 0.5, 700, 90)
 local tOeuf = texte({ Size = part(1, 1), Text = "" }, fOeuf, 5)
@@ -290,15 +303,18 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 	-- dés du gant, puis bonus du coup parfait et de la pluie d'étoiles
 	rangee:ClearAllChildren()
 	local des, chance = {}, 1
-	tChance.Text = "CHANCE x1"
+	montrerChance(1)
 	local n = #d.des
 	for i, de in d.des do
 		local f, montrer = Interface.de({ Position = px(350 - n * 31 + (i - 1) * 62 + 5, 0), Size = px(52, 52) }, rangee, de.dore, 1)
 		des[i] = { cadre = f, montrer = montrer, arret = duree * (0.2 + 0.6 * i / n), fait = false, de = de }
 	end
 	local bonus = {}
+	if d.paliers > 1 then
+		table.insert(bonus, { duree * 0.83, d.paliers, `PALIERS +{math.floor((d.paliers - 1) * 100 + 0.5)} %` })
+	end
 	if d.parfait then
-		table.insert(bonus, { duree * 0.88, 2, "PARFAITISSIMO x2" })
+		table.insert(bonus, { duree * 0.89, Config.PARFAIT_CHANCE, "PARFAITISSIMO x" .. Config.PARFAIT_CHANCE })
 	end
 	if d.etoiles then
 		table.insert(bonus, { duree * 0.95, Config.EVENEMENT_CHANCE, "ÉTOILES x" .. Config.EVENEMENT_CHANCE })
@@ -336,7 +352,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 		q.fait = true
 		q.montrer(q.de.face)
 		chance *= q.de.mult
-		tChance.Text = "CHANCE x" .. Economie.format(chance)
+		montrerChance(chance)
 		surgir(q.cadre)
 		surgir(tChance)
 		Sons.jouer("de", 0.8 + math.log(chance, 2) * 0.08)
@@ -421,7 +437,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 		end
 		while bonus[1] and t >= bonus[1][1] do
 			chance *= bonus[1][2]
-			tChance.Text = `CHANCE x{Economie.format(chance)}  •  {bonus[1][3]}`
+			montrerChance(chance, bonus[1][3])
 			surgir(tChance)
 			table.remove(bonus, 1)
 		end
@@ -462,7 +478,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, fini: () -> ())
 			local voulu = math.min(nb, 1 + math.floor(math.max(0, t - 0.45) / 0.5))
 			if voulu ~= etape then
 				etape = voulu
-				tOeuf.Text = if etape == 1 then `1 SUR {Economie.format(rarete.odds)}` else Creatures.tailles[etape].nom .. " !"
+				tOeuf.Text = if etape == 1 then `{rarete.nom} : {Economie.pourcent(Creatures.taux(Creatures.raretes, d.chance)[fiche.rarete])}` else Creatures.tailles[etape].nom .. " !"
 				tOeuf.TextColor3 = if etape == 1 then rarete.couleur else K.jaune
 				surgir(tOeuf)
 				Sons.jouer("tic", 0.8 + etape * 0.25)
