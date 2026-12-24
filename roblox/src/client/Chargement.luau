@@ -20,7 +20,7 @@ return function()
 			task.wait()
 		end
 	end)
-	Maillages.preparerTout(25)
+	Maillages.preparerTout(45)
 	fini = true
 	ecran:Destroy()
 end

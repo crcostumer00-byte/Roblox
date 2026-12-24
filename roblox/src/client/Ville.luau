@@ -1,15 +1,14 @@
--- La ville japonaise et le paysage autour, dessinés par le code : rien à télécharger, donc toujours visibles.
--- Si les modèles importés se chargent, on les garde et on n'ajoute ici que la rue, les montagnes et les cascades.
+-- La ville japonaise et le paysage autour. Chaque objet est sculpté dans Blender (src/modeles/v-*, voir Maillages) ;
+-- si Roblox refuse les sculptures, OBJETS le dessine en pièces simples. Rien à télécharger, donc toujours visible.
 -- Repère d'un objet : posé au sol, la façade vers +z. Placement : Partage/Plan.
-local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Partage = ReplicatedStorage:WaitForChild("Partage")
-local Catalogue = require(Partage.Catalogue)
 local Config = require(Partage.Config)
 local Plan = require(Partage.Plan)
 local Bestiaire = require(script.Parent.Bestiaire)
+local Maillages = require(script.Parent.Maillages)
 
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local rgb = Color3.fromRGB
@@ -23,7 +22,7 @@ local LUEUR, PIERRE, PIERRE2 = rgb(255, 200, 104), rgb(176, 140, 136), rgb(132, 
 local TERRE, HERBE, HERBE2 = rgb(220, 154, 96), rgb(118, 158, 78), rgb(92, 134, 70)
 local ROSES = { rgb(248, 156, 196), rgb(255, 190, 214), rgb(226, 122, 178), rgb(206, 124, 204) }
 
-local Ville = { modeles = false }
+local Ville = {}
 
 type Pinceau = { parent: Instance, origine: CFrame, pieces: { BasePart }, e: number }
 
@@ -540,6 +539,44 @@ function OBJETS.PorteArmes(q)
 	end
 end
 
+---------------------------------------------------------------- modèles sculptés
+-- Lanternes et feux qui éclairent : portée, force.
+local LUMIERES = {
+	LanternePapier = { 22, 1.6 }, LanternePierre = { 16, 1.2 }, Guirlande = { 30, 1.3 }, LustreLanternes = { 32, 1.4 }, Brasero = { 24, 2 }, Comptoir = { 22, 1.4 },
+	EtalA = { 14, 1 }, EtalB = { 14, 1 }, EtalC = { 14, 1 }, ToriiGeant = { 30, 1.4 }, Boutique = { 26, 1.2 }, PavillonVIP = { 34, 1.2 },
+}
+-- Nuances : deux voisins n'ont pas tout à fait la même teinte.
+local NUANCES = {
+	MaisonA = { BLANC, rgb(255, 226, 214), rgb(226, 238, 255) }, MaisonB = { BLANC, rgb(255, 232, 206), rgb(238, 226, 255) },
+	SakuraA = { BLANC, rgb(255, 222, 236) }, SakuraB = { BLANC, rgb(255, 214, 230) }, SakuraC = { BLANC, rgb(240, 226, 255) },
+	Pin = { BLANC, rgb(255, 250, 206), rgb(222, 244, 255) }, Erable = { BLANC, rgb(255, 214, 196) }, MontagneA = { BLANC, rgb(236, 226, 255) }, MontagneB = { BLANC, rgb(255, 232, 226) },
+}
+local function sculpter(q: Pinceau, nom: string, cf: CFrame, taille: Vector3, n: number): boolean
+	local premiere = #q.pieces + 1
+	if not Maillages.poser(q, "v-" .. nom, cf, taille) then
+		return false
+	end
+	if nom == "PavillonVIP" then
+		Maillages.poser(q, "v-PavillonVIPHaut", cf, taille)
+	end
+	local nuances, lumiere = NUANCES[nom], LUMIERES[nom]
+	for i = premiere, #q.pieces do
+		local o = q.pieces[i]
+		if o.Material == M.Neon then
+			if lumiere then
+				eclairer(o, lumiere[1] * taille.Y, lumiere[2])
+				lumiere = nil
+			end
+		elseif nuances then
+			o.Color = nuances[n % #nuances + 1]
+		end
+		if nom:find("^Petales") or nom:find("^Nuage") then
+			o.CastShadow = false
+		end
+	end
+	return true
+end
+
 ---------------------------------------------------------------- nature
 local function boules(q, liste, couleurs, mat)
 	for i, b in liste do
@@ -682,22 +719,34 @@ function OBJETS.Soleil(q)
 	end
 end
 
+local BANDES = { -- hauteur, rayon, couleur
+	{ -46.252, 949, rgb(255, 178, 118) },
+	{ -29.15, 949.74, rgb(255, 177, 119) },
+	{ 2.732, 949.97, rgb(255, 175, 120) },
+	{ 46.616, 949.41, rgb(249, 160, 124) },
+	{ 101.192, 946.14, rgb(242, 142, 129) },
+	{ 165.616, 938.46, rgb(223, 126, 134) },
+	{ 239.275, 924.405, rgb(199, 110, 141) },
+	{ 321.693, 901.615, rgb(174, 94, 145) },
+	{ 412.487, 867.13, rgb(153, 86, 141) },
+	{ 511.337, 816.91, rgb(131, 76, 137) },
+	{ 617.97, 744.86, rgb(107, 66, 132) },
+	{ 732.149, 640.11, rgb(88, 58, 124) },
+	{ 853.666, 476.817, rgb(73, 50, 113) },
+	{ 917.07, 347.315, rgb(66, 46, 107) },
+}
 -- Anneaux du ciel peint : panneaux lumineux du couchant orange au violet.
 local function ciel(parent: Instance): Model
 	local m = Instance.new("Model")
 	m.Name = "Ciel"
 	local q = { parent = m, origine = CFrame.identity, pieces = {}, e = 1 }
-	local bandes = {}
-	for i = 1, 26 do
-		bandes[i] = Catalogue[string.format("Ciel_%02d_Lueur", i)]
-	end
 	local N = 24
-	for i = 1, 25, 2 do
-		local b, c = bandes[i], bandes[math.min(i + 2, 26)]
-		local r1, r2, y1, y2 = b[5] / 2, c[5] / 2, b[3], c[3]
+	for i = 1, #BANDES - 1 do
+		local b, c = BANDES[i], BANDES[i + 1]
+		local r1, r2, y1, y2 = b[2], c[2], b[1], c[1]
 		local long = math.sqrt((r1 - r2) ^ 2 + (y2 - y1) ^ 2)
 		for k = 0, N - 1 do
-			local o = poser(q, V(2 * r1 * math.tan(PI / N) + 3, long + 4, 1), A(0, k / N * PI * 2, 0) * CF(0, (y1 + y2) / 2, -(r1 + r2) / 2) * A(math.atan2(r1 - r2, y2 - y1), 0, 0), rgb(b[11], b[12], b[13]), M.Neon)
+			local o = poser(q, V(2 * r1 * math.tan(PI / N) + 3, long + 4, 1), A(0, k / N * PI * 2, 0) * CF(0, (y1 + y2) / 2, -(r1 + r2) / 2) * A(math.atan2(r1 - r2, y2 - y1), 0, 0), b[3], M.Neon)
 			o.CastShadow = false
 		end
 	end
@@ -715,17 +764,26 @@ local function cascade(q, a, l: number, h: number)
 	for i = -2, 2 do
 		local hh = h * (1.06 - math.abs(i) * 0.1 + a() * 0.12)
 		if i ~= 0 then
-			poser(q, V(l * 0.62, hh, 26 + a() * 8), CF(i * l * 0.56, hh / 2 - 3, -12 + a() * 4) * A(0, (a() - 0.5) * 0.3, 0), rgb(132, 96, 118):Lerp(rgb(190, 132, 124), a() * 0.6), M.Rock)
-			poser(q, V(l * 0.66, 2.4, 28), CF(i * l * 0.56, hh - 2.6, -12), HERBE:Lerp(HERBE2, a()), M.Grass)
+			local roc = CF((V(i * l * 0.56, -3, -12 + a() * 4)) * e) * A(0, (a() - 0.5) * 0.3 + (if i > 0 then PI else 0), 0)
+			if not sculpter(q, "RocherA", roc, V(l * 0.115, hh / 6.4, 6.4 + a()) * e, i) then
+				poser(q, V(l * 0.62, hh, 26 + a() * 8), CF(i * l * 0.56, hh / 2 - 3, -12 + a() * 4) * A(0, (a() - 0.5) * 0.3, 0), rgb(132, 96, 118):Lerp(rgb(190, 132, 124), a() * 0.6), M.Rock)
+				poser(q, V(l * 0.66, 2.4, 28), CF(i * l * 0.56, hh - 2.6, -12), HERBE:Lerp(HERBE2, a()), M.Grass)
+			end
 			for k = 0, 1 do
 				local p = { parent = q.parent, origine = q.origine * CF(V(i * l * 0.56 + (k - 0.5) * l * 0.3, hh - 2, -8 - k * 8) * e), pieces = q.pieces, e = e }
-				OBJETS[if (i + k) % 2 == 0 then "SakuraC" else "Pin"](p, a, 1)
+				local arbre = if (i + k) % 2 == 0 then "SakuraC" else "Pin"
+				if not sculpter(p, arbre, CF(), Vector3.one * e, k) then
+					OBJETS[arbre](p, a, 1)
+				end
 			end
 		end
 	end
 	local derriere = { parent = q.parent, origine = q.origine * CF(0, 0, -40 * e), pieces = q.pieces, e = e }
-	pic(derriere, a, -l * 0.7, 0, 62, h * 1.7, true)
-	pic(derriere, a, l * 0.9, -6, 56, h * 1.45)
+	for _, m in { { "MontagneB", -l * 0.7, 0, 62, 1.7 }, { "MontagneA", l * 0.9, -6, 56, 1.45 } } do
+		if not sculpter(derriere, m[1], CF(V(m[2], -4, m[3]) * e), V(m[4] / 62, h * m[5] / 96, m[4] / 50) * e, 1) then
+			pic(derriere, a, m[2], m[3], m[4], h * m[5], m[1] == "MontagneB")
+		end
+	end
 	poser(q, V(l * 0.7, h, 20), CF(0, h / 2 - 3, -14), rgb(96, 76, 104), M.Rock)
 	-- trois ressauts : l'eau tombe en marches
 	for i = 0, 2 do
@@ -737,7 +795,10 @@ local function cascade(q, a, l: number, h: number)
 	poser(q, V(l * 1.5, 1.2, 30), CF(0, 0.1, 16), rgb(74, 176, 204), M.Glass, "rond").Transparency = 0.1
 	for i = 0, 11 do
 		local t = -0.25 + i / 11 * (PI + 0.5)
-		poser(q, V(5 + a() * 3, 3.4 + a() * 2, 4.6), CF(math.cos(t) * l * 0.76, 0.5, 15 + math.sin(t) * 15) * A(0, a() * 6, 0), PIERRE2:Lerp(PIERRE, a()), M.Slate, "rond")
+		local bord = CF(math.cos(t) * l * 0.76, -0.4, 15 + math.sin(t) * 15) * A(0, a() * 6, 0)
+		if not sculpter(q, "RocherB", CF(bord.Position * e) * bord.Rotation, V(0.9 + a() * 0.5, 1.2 + a() * 0.7, 1.2) * e, i) then
+			poser(q, V(5 + a() * 3, 3.4 + a() * 2, 4.6), bord + V(0, 0.9, 0), PIERRE2:Lerp(PIERRE, a()), M.Slate, "rond")
+		end
 	end
 	for i = -2, 2 do
 		local b = poser(q, V(l * 0.24, 4, 5), CF(i * l * 0.11, 1.4, 5), rgb(236, 250, 255), nil, "rond")
@@ -796,13 +857,19 @@ dossier.Name = "Ville"
 local compte = 0
 local function objet(nom: string, cf: CFrame, e: number, parent: Instance?)
 	local f = OBJETS[nom]
-	if not f then
+	local sculpte = Maillages.modele("v-" .. nom)
+	if not f and not sculpte then
 		return nil
 	end
 	compte += 1
 	local m = Instance.new("Model")
 	m.Name = nom
-	f({ parent = m, origine = cf, pieces = {}, e = e }, hasard(compte * 7 + 3), compte)
+	local q = { parent = m, origine = cf, pieces = {}, e = e }
+	if sculpte then
+		sculpter(q, nom, CF(), Vector3.one * e, compte)
+	else
+		f(q, hasard(compte * 7 + 3), compte)
+	end
 	m.Parent = parent or dossier
 	if compte % 6 == 0 then
 		task.wait() -- pas de gel au chargement
@@ -820,43 +887,6 @@ local function encre(parent: Instance)
 	h.Parent = parent
 end
 
--- Les modèles importés se chargent-ils sur cet appareil ? Un échec (autorisation, modération, réseau) et on dessine tout.
-local function verifier(decor: Instance?): boolean
-	local essais, vus = {}, {}
-	for _, p in if decor then decor:GetDescendants() else {} do
-		if p:IsA("MeshPart") and not vus[p.MeshId] and p.MeshId ~= "" then
-			vus[p.MeshId] = true
-			table.insert(essais, p.MeshId)
-			if #essais >= 14 then
-				break
-			end
-		end
-	end
-	if #essais == 0 then
-		return false
-	end
-	local bons, rates = 0, 0
-	task.spawn(function()
-		pcall(function()
-			ContentProvider:PreloadAsync(essais, function(_, statut)
-				if statut == Enum.AssetFetchStatus.Success then
-					bons += 1
-				else
-					rates += 1
-				end
-			end)
-		end)
-	end)
-	local limite = os.clock() + 6
-	while bons + rates < #essais and rates == 0 and os.clock() < limite do
-		task.wait(0.1)
-	end
-	if bons < #essais then
-		print(`[Ville] modèles importés non chargés ({bons} sur {#essais}) : la ville est dessinée par le jeu.`)
-	end
-	return bons >= #essais
-end
-
 -- Sol : herbe partout, terre battue dans les rues.
 local function sols(parent: Instance)
 	local terre = workspace.Carte:FindFirstChild("Terre", true)
@@ -867,9 +897,6 @@ local function sols(parent: Instance)
 	for _, z in { -1350, 0, 1000 } do
 		poser(q, V(2000, 2, if z == 0 then 1000 else if z < 0 then 1700 else 1000), CF(0, -0.75, z), HERBE, M.Grass)
 	end
-	if Ville.modeles then
-		return
-	end
 	local function rue(x: number, z: number, l: number, p: number, couleur: Color3?, mat: Enum.Material?, y: number?)
 		poser(q, V(l, 0.5, p), CF(x, (y or 0.5) - 0.25, z), couleur or TERRE, mat or M.Ground)
 	end
@@ -879,10 +906,11 @@ local function sols(parent: Instance)
 	rue(0, 4, 160, 26, nil, nil, 0.49)
 	poser(q, V(112, 0.5, 112), CF(0, 0.25, 0), TERRE, M.Ground, "tube")
 	-- place ronde à trois marches
+	local creux = if Maillages.modele("v-PlaceRonde") then 0.22 else 0 -- sous les dalles sculptées
 	for i, m in { { 44.6, 0.61 }, { 38, 1.28 }, { 31, 1.95 } } do
-		poser(q, V(m[1] * 2, m[2], m[1] * 2), CF(0, 0.5 + m[2] / 2, 0), if i % 2 == 1 then PIERRE else rgb(196, 156, 144), M.Cobblestone, "tube")
+		poser(q, V((m[1] - creux) * 2, m[2], (m[1] - creux) * 2), CF(0, 0.5 + m[2] / 2 - creux, 0), if i % 2 == 1 then PIERRE else rgb(196, 156, 144), M.Cobblestone, "tube")
 	end
-	poser(q, V(17, 0.5, 17), CF(0, 2.5, 0), rgb(120, 74, 58), M.Ground, "tube")
+	poser(q, V(17, 0.5, 17), CF(0, 2.5 + creux, 0), rgb(120, 74, 58), M.Ground, "tube")
 end
 
 -- La grand-rue entre le torii du joueur et le premier biome.
@@ -939,7 +967,10 @@ local function relief(base: CFrame, parent: Instance)
 			local x = s * (206 + math.sin(i * 1.3) * 7)
 			poser(q, V(20, 0.8, 47), CF(x, 0.3, z) * A(0, s * math.cos(i * 1.3) * 0.16, 0), rgb(74, 176, 204), M.Glass).Transparency = 0.08
 			for _, t in { -1, 1 } do
-				poser(q, V(5, 2.4, 5), CF(x + t * 11.5, 0.5, z + (a() - 0.5) * 30) * A(0, a() * 6, 0), PIERRE2, M.Slate, "rond")
+				local bord = CF(x + t * 11.5, 0, z + (a() - 0.5) * 30) * A(0, a() * 6, 0)
+				if not sculpter(q, "RocherC", bord, V(1.8, 1.5, 2), i) then
+					poser(q, V(5, 2.4, 5), bord + V(0, 0.5, 0), PIERRE2, M.Slate, "rond")
+				end
 			end
 		end
 	end
@@ -1006,42 +1037,27 @@ end
 
 -- base : torii du joueur. surCiel : reçoit le ciel à faire suivre, s'il est dessiné ici.
 function Ville.construire(base: CFrame, surCiel: (Model) -> ())
-	local carte = workspace:FindFirstChild("Carte")
-	local decor = carte and carte:FindFirstChild("Decor")
 	dossier.Parent = workspace
-	local verifie = false
-	task.spawn(function()
-		Ville.modeles = verifier(decor)
-		verifie = true
-	end)
 	local rue = Instance.new("Model")
 	rue.Name = "GrandRue"
 	rue.Parent = dossier
 	grandRue(base, rue)
 	encre(rue)
-	while not verifie do
-		task.wait()
-	end
 	sols(dossier)
-	if not Ville.modeles then
-		if decor then
-			decor:ClearAllChildren() -- chez ce joueur seulement : pièces invisibles
+	surCiel(ciel(dossier))
+	local village = Instance.new("Model")
+	village.Name = "Village"
+	village.Parent = dossier
+	for _, o in Plan.objets do
+		local cf = CF(o[2], o[3], o[4]) * A(0, math.rad(o[5]), 0)
+		local l = base:PointToObjectSpace(cf.Position)
+		if o[1] == "Soleil" then
+			objet("Soleil", base * CF(-60, 0, -Config.DEPART_COULOIR - Config.LONGUEUR_BIOME * 10 - 60), 1)
+		elseif not (l.Z < -6 and math.abs(l.X) < 110) or o[1] == "Torii" or o[1] == "Socle" or o[1]:find("^Nuage") then
+			objet(o[1], cf, o[6], if o[1]:find("^Montagne") or o[1]:find("^Nuage") or o[1] == "Fuji" then dossier else village)
 		end
-		surCiel(ciel(dossier))
-		local village = Instance.new("Model")
-		village.Name = "Village"
-		village.Parent = dossier
-		for _, o in Plan.objets do
-			local cf = CF(o[2], o[3], o[4]) * A(0, math.rad(o[5]), 0)
-			local l = base:PointToObjectSpace(cf.Position)
-			if o[1] == "Soleil" then
-				objet("Soleil", base * CF(-60, 0, -Config.DEPART_COULOIR - Config.LONGUEUR_BIOME * 10 - 60), 1)
-			elseif not (l.Z < -6 and math.abs(l.X) < 110) or o[1] == "Torii" or o[1] == "Socle" or o[1]:find("^Nuage") then
-				objet(o[1], cf, o[6], if o[1]:find("^Montagne") or o[1]:find("^Nuage") or o[1] == "Fuji" then dossier else village)
-			end
-		end
-		encre(village)
 	end
+	encre(village)
 	relief(base, dossier)
 	Ville.finie = true
 end

@@ -188,6 +188,9 @@ F.services = {
 				table.insert(m.t, { a, b, c })
 				return #m.t
 			end
+			m.n, m.tn = {}, {}
+			function m:AddNormal(n) assert(math.abs(n.Magnitude - 1) < 1e-3, "normale fausse") table.insert(m.n, n) return #m.n end
+			function m:SetFaceNormals(f, l) assert(m.t[f] and #l == 3 and m.n[l[1]] and m.n[l[2]] and m.n[l[3]], "normales fausses") m.tn[f] = l end
 			function m:SetFaceColors(f, l) assert(m.t[f] and #l == 3 and m.c[l[1]] and m.c[l[2]] and m.c[l[3]], "couleurs fausses") m.tc[f] = l end
 			return m
 		end,

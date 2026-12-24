@@ -15,11 +15,11 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
 - `dist/PoingFinal.rbxl` : le jeu, à ouvrir avec Roblox Studio.
 - `src/partage` : règles sans objet Roblox. `Config` (réglages), `Economie` (précision, portée, dés, mannequins),
   `Biomes`, `Creatures`, `Objets` (attaques et gants), `Quetes` (quêtes du jour, gains hors ligne), `Attaques` (poses et caméras, écrit par `outils/attaques/attaques.py`).
-- `src/serveur` : `Serveur` décide de tout, `Sauvegarde`, `Classement` (scores de tous les joueurs), `Carte` (pose le village selon `Plan` et `Catalogue`).
+- `src/serveur` : `Serveur` décide de tout, `Sauvegarde`, `Classement` (scores de tous les joueurs), `Carte` (sol, limites et collisions du village selon `Plan`).
 - `src/client` : `Client` (déroulé), `Visee` (lunette), `Voyage` (onde, dés, révélation), `Monde` (couloir des biomes),
-  `Ville` (village, grand-rue, montagnes, cascades et ciel dessinés en pièces simples ; reprend seul les modèles importés de `Carte` s'ils se chargent),
+  `Ville` (village, grand-rue, montagnes, cascades et ciel ; modèles sculptés `v-*`, pièces simples si Roblox les refuse),
   `Bestiaire` (créatures), `Enclos`, `Interface` (dont `penche`, le bouton penché du menu et de la boutique), `Boutique`, `Index`, `MesCreatures`, `MesQuetes`, `Palmares` (classement), `Poing`, `Spectacle`, `Effets`, `Sons`.
-- `modeles/` : scripts Blender du village. `outils/attaques/apercu/ecran.cjs` : image de l'écran hors Roblox.
+- `modeles/` : scripts Blender du village en haute définition (textures peintes, 2,9 millions de triangles). `outils/sculpture/ville.py` les allège, copie leurs couleurs sur les triangles et écrit `src/modeles/v-*.txt` : `python3 ville.py [nom…]`. `outils/attaques/apercu/ecran.cjs` : image de l'écran hors Roblox.
 
 - `outils/sculpture/` : sculptures Blender (gants, créatures, plantes, falaises). `lune run outils/sculpture/exporter`, puis `python3 modeles.py [nom…]` dans ce dossier (`pip install bpy numpy scikit-image`) ; image : `python3 montrer.py sortie.png nom…`.
 - `src/modeles/` : les sculptures en texte. `client/Maillages` en fait des maillages au démarrage (aucun import). Si Roblox refuse, le jeu garde ses formes simples et affiche l'erreur dans Studio. Les gants sont fabriqués après le reste, à la demande ; le gant gauche est le miroir du droit. Noms des pièces : `main`, `bras`, `halo` (tourne autour du poing), suffixe `ArcN` = couleur de l'arc-en-ciel décalée de N.
@@ -28,7 +28,7 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
 
 Reconstruire : `python3 outils/generer_carte.py && rojo build -o dist/PoingFinal.rbxl`
 Tester hors Studio : `sh tests/lancer.sh`
-Les modèles du village déjà importés sont dans `carte/village/`. Après un nouvel import : enregistrer la place, puis `lune run outils/extraire_village place.rbxl`.
+`carte/village/` : anciens modèles importés sur le compte Roblox de Charles. Le jeu ne s'en sert plus (refusés tant que le compte est bloqué).
 
 ## Crédits
 

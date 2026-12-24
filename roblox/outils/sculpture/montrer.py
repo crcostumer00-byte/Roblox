@@ -18,9 +18,14 @@ for i, n in enumerate(ids):
             v = (v * [1.45, 1, 1.45] + [0, .676, 0]) if str(d[f"nom_{k}"])[:4] == "bras" else v * [1.26, 1.2, 1.26]
             v = v * [1, -1, -1] + [0, 1.25, 0]  # comme dans la boutique : poing vers le haut
         v = np.stack([-v[:, 0], v[:, 2], v[:, 1]], 1) * float(os.environ.get("ECHELLE", 1))  # Roblox (y en haut, face -z) vers Blender
+        if n.startswith("v-"): v = v * [-1, -1, 1] * (e * .8 / max(np.ptp(np.vstack([d[f"v_{q}"] for q in range(int(d["n"]))]), axis=0)))
         R = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]])
         v = v @ R.T + np.array([(i % col - (col - 1) / 2) * e, (i // col) * e * 1.15, 0])
         me = bpy.data.meshes.new(n); me.from_pydata(v.tolist(), [], t.tolist()); me.shade_smooth()
+        if f"k_{k}" in d:  # village : une couleur par coin, arêtes vives au-delà de 40°
+            me.set_sharp_from_angle(angle=.7); c = d[f"k_{k}"].reshape(-1, 3); A = me.color_attributes.new("c", "FLOAT_COLOR", "CORNER")
+            lin = np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); A.data.foreach_set("color", np.hstack([lin, np.ones((len(c), 1))]).ravel())
+            o = bpy.data.objects.new(n, me); me.materials.append(M[neon]); S.collection.objects.link(o); continue
         c = d[f"s_{k}"] * d[f"c_{k}"]
         if "Arc" in str(d[f"nom_{k}"]): c = c * colorsys.hsv_to_rgb((int(str(d[f"nom_{k}"]).split("Arc")[1]) * .13) % 1, .62, 1)
         A = me.color_attributes.new("c", "FLOAT_COLOR", "POINT")

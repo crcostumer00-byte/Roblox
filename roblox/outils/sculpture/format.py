@@ -31,3 +31,18 @@ def ecrire(chemin, pieces):
     assert len(x) < 195000, (chemin, len(x))  # limite d'un StringValue
     open(chemin, "w").write(x)
     return total, len(x)
+
+def ecrire_coins(chemin, pieces):
+    """Modèles du village : une couleur par coin de triangle, prise dans une palette. Le jeu calcule les arêtes vives (Maillages.fabriquer).
+    pieces : (nom, matière, sommets, triangles, couleurs [triangle, coin, rvb])."""
+    from scipy.cluster.vq import kmeans2
+    mot = lambda x: struct.pack("<B", len(x.encode())) + x.encode(); b = [struct.pack("<H", len(pieces))]; total = 0
+    for nom, mat, v, t, k in pieces:
+        bas, haut = v.min(0), v.max(0); s = np.maximum(haut - bas, .05); m = (bas + haut) / 2; q = np.round(np.clip((v - m) / s + .5, 0, 1) * 65535).astype("<u2")
+        x = np.clip(k.reshape(-1, 3), 0, 1); u = np.unique(np.round(x * 255), axis=0)
+        P = u / 255 if len(u) <= 256 else kmeans2(x, 256, 12, minit="++", seed=3)[0]
+        i = np.concatenate([((c[:, None] - P[None]) ** 2).sum(2).argmin(1) for c in np.array_split(x, max(1, len(x) // 4000))])
+        assert len(v) < 60000 and len(t) < 20000
+        b += [mot(nom), mot(mat), b"\xff" * 3, struct.pack("<6f", *m, *s), struct.pack("<HHH", 0, len(v), len(t)), struct.pack("<H", len(P)), np.round(P * 255).astype("u1").tobytes(), q.tobytes(), t.astype("<u2").tobytes(), i.astype("u1").tobytes()]
+        total += len(t)
+    x = base64.b64encode(b"".join(b)).decode(); assert len(x) < 195000, (chemin, len(x)); open(chemin, "w").write(x); return total, len(x)

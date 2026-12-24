@@ -642,9 +642,6 @@ if Maillages.erreur then
 		Interface.alerte(`MODÈLES BLENDER REFUSÉS PAR ROBLOX : {Maillages.erreur}`)
 	end
 end
-if (carte:GetAttribute("Manquants") or 0) > 0 and RunService:IsStudio() then
-	Interface.alerte(`VILLAGE INCOMPLET : {carte:GetAttribute("Manquants")} MORCEAUX MANQUENT. ARRÊTE LE TEST ET ROUVRE LE FICHIER D'ORIGINE.`)
-end
 for _, e in emplacements:GetChildren() do
 	local base = baseDe(e.Name)
 	if base then
@@ -656,4 +653,4 @@ while not maBase() do -- le serveur donne un torii à chaque joueur
 end
 Monde.construire(maBase() :: CFrame)
 Ville.construire(maBase() :: CFrame, Monde.surCiel)
-Decor.demarrer(Ville.modeles)
+Decor.demarrer()

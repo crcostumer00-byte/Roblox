@@ -33,7 +33,7 @@ local function decoder(texte: string): buffer
 	return b
 end
 
-type Brut = { nom: string, matiere: string, couleur: Color3, centre: Vector3, taille: Vector3, sommets: { Vector3 }, teintes: { Color3 }, faces: { number } }
+type Brut = { nom: string, matiere: string, couleur: Color3, centre: Vector3, taille: Vector3, sommets: { Vector3 }, teintes: { Color3 }, faces: { number }, coins: { number }? }
 local function lire(nom: string, miroir: boolean?): { Brut }
 	local source = ReplicatedStorage:WaitForChild("Modeles", 5)
 	local valeur = source and source:FindFirstChild(nom) :: StringValue?
@@ -62,14 +62,28 @@ local function lire(nom: string, miroir: boolean?): { Brut }
 	for _ = 1, u16() do
 		local m = { nom = mot(), matiere = mot(), couleur = Color3.fromRGB(u8(), u8(), u8()), centre = v3(), taille = v3(), sommets = {}, teintes = {}, faces = {} }
 		local n, f = u16(), u16()
+		local palette = n == 0 -- village : { 0, sommets, triangles, couleurs }, une couleur de la palette par coin
+		if palette then
+			n, f = f, u16()
+			for i = 1, u16() do
+				m.teintes[i] = Color3.fromRGB(u8(), u8(), u8())
+			end
+		end
 		for i = 1, n do
 			m.sommets[i] = Vector3.new(u16() / 65535 - 0.5, u16() / 65535 - 0.5, u16() / 65535 - 0.5) * m.taille
 		end
-		for i = 1, n do
+		for i = 1, if palette then 0 else n do
 			m.teintes[i] = Color3.fromRGB(u8(), u8(), u8())
 		end
 		for i = 1, f * 3 do
 			m.faces[i] = u16() + 1
+		end
+		if palette then
+			local coins = table.create(f * 3)
+			for i = 1, f * 3 do
+				coins[i] = u8() + 1
+			end
+			m.coins = coins
 		end
 		if miroir then -- gant gauche : même modèle retourné, et ses faces avec lui
 			m.centre *= Vector3.new(-1, 1, 1)
@@ -109,17 +123,54 @@ local function piece(maille: EditableMesh): MeshPart
 	return p
 end
 
+-- Normale de chaque coin : adoucie avec les faces voisines presque dans le même plan, vive au-delà de 40 degrés (murs, poutres, tuiles).
+local function aretes(m: Brut): { Vector3 }
+	local s, f = m.sommets, m.faces
+	local normales, voisins = table.create(#f // 3), table.create(#s)
+	for i = 1, #f, 3 do
+		local n = (s[f[i + 1]] - s[f[i]]):Cross(s[f[i + 2]] - s[f[i]])
+		normales[(i + 2) // 3] = if n.Magnitude > 1e-9 then n.Unit else Vector3.yAxis
+		for k = i, i + 2 do
+			local v = voisins[f[k]]
+			if v then
+				table.insert(v, (i + 2) // 3)
+			else
+				voisins[f[k]] = { (i + 2) // 3 }
+			end
+		end
+	end
+	local r = table.create(#f)
+	for i, sommet in f do
+		local n = normales[(i + 2) // 3]
+		local total = Vector3.zero
+		for _, k in voisins[sommet] do
+			if normales[k]:Dot(n) > 0.76 then
+				total += normales[k]
+			end
+		end
+		r[i] = total.Unit
+	end
+	return r
+end
+
 local function fabriquer(m: Brut, teinte: ((number) -> Color3)?): MeshPart
 	local maille = AssetService:CreateEditableMesh()
 	assert(maille, "mémoire des maillages épuisée")
 	local points, couleurs = table.create(#m.sommets), table.create(#m.sommets)
 	for i, v in m.sommets do
 		points[i] = maille:AddVertex(v)
-		couleurs[i] = maille:AddColor(if teinte then teinte(i) else m.teintes[i], 1)
 	end
+	for i, c in m.teintes do
+		couleurs[i] = maille:AddColor(if teinte then teinte(i) else c, 1)
+	end
+	local coins = m.coins or m.faces
+	local plans = if m.coins then aretes(m) else nil
 	for i = 1, #m.faces, 3 do
-		local a, b, c = m.faces[i], m.faces[i + 1], m.faces[i + 2]
-		maille:SetFaceColors(maille:AddTriangle(points[a], points[b], points[c]), { couleurs[a], couleurs[b], couleurs[c] })
+		local face = maille:AddTriangle(points[m.faces[i]], points[m.faces[i + 1]], points[m.faces[i + 2]])
+		maille:SetFaceColors(face, { couleurs[coins[i]], couleurs[coins[i + 1]], couleurs[coins[i + 2]] })
+		if plans then
+			maille:SetFaceNormals(face, { maille:AddNormal(plans[i]), maille:AddNormal(plans[i + 1]), maille:AddNormal(plans[i + 2]) })
+		end
 	end
 	local ok, p = pcall(piece, maille)
 	maille:Destroy() -- libère la place pour le suivant

@@ -56,6 +56,16 @@ local function ecrirePhotos()
 	local m = {}
 	for i, q in F.maillages do
 		local v, c, t = {}, {}, {}
+		if next(q.tn) then -- arêtes vives : chaque coin a sa couleur et sa normale
+			local n = {}
+			for f, coins in q.t do for k, s in coins do
+				local p, w, o = q.v[s], q.n[q.tn[f][k]], q.c[q.tc[f][k]]
+				for _, x in { p.X, p.Y, p.Z } do table.insert(v, x) end; for _, x in { w.X, w.Y, w.Z } do table.insert(n, x) end; for _, x in { o.R, o.G, o.B } do table.insert(c, x) end
+				table.insert(t, #t)
+			end end
+			m[i] = { v = v, c = c, t = t, n = n }
+			continue
+		end
 		for _, p in q.v do table.insert(v, p.X) table.insert(v, p.Y) table.insert(v, p.Z) end
 		for _, k in q.c do table.insert(c, k.R) table.insert(c, k.G) table.insert(c, k.B) end
 		for _, f in q.t do for _, k in f do table.insert(t, k - 1) end end
@@ -169,6 +179,25 @@ do
 	UI.ouvrir("Classement"); F.avancer(0.2); photo("classement"); UI.ouvrir(nil)
 	local avantCam = F.env.CAMERA.CFrame
 	F.env.CAMERA.CFrame = CF.lookAt(V3.new(0, 9, -128), V3.new(0, 9, -60)); photo("panneaux"); F.env.CAMERA.CFrame = avantCam
+	do
+		local tri, pieces = 0, 0
+		for _, o in F.monde:GetDescendants() do
+			if o:IsA("BasePart") then pieces += 1; local k = o:GetAttribute("Maillage"); if k then tri += #F.maillages[k].t end end
+		end
+		print(`monde : {pieces} pièces, {tri} triangles sculptés`)
+	end
+	for nom, v in { v_rue = { 6, 8, 236, 0, 12, 100 }, v_place = { -30, 9, 62, 14, 14, -20 }, v_haut = { 120, 95, 210, 0, 5, 0 }, v_relief = { 0, 60, -20, 0, 40, -330 } } do
+		F.env.CAMERA.CFrame = CF.lookAt(V3.new(v[1], v[2], v[3]), V3.new(v[4], v[5], v[6])); photo(nom)
+	end
+	for nom, d in { Boutique = { 6, 7, 38, 9 }, PavillonVIP = { 10, 9, 46, 11 }, Trone = { 0, 6, 26, 5 } } do
+		for _, o in charger("src/partage/Plan").objets do
+			if o[1] == nom then
+				local b = CF.new(o[2], o[3], o[4]) * CF.Angles(0, math.rad(o[5]), 0)
+				F.env.CAMERA.CFrame = CF.lookAt((b * CF.new(d[1], d[2], d[3])).Position, (b * CF.new(0, d[4], 0)).Position); photo("v_" .. nom)
+			end
+		end
+	end
+	F.env.CAMERA.CFrame = avantCam
 	-- quêtes : l'aide de test les finit, on prend tout, puis plus rien
 	UI.ouvrir("Quetes"); F.avancer(0.2); photo("quetes")
 	F.evenements.Essai:FireServer(); F.avancer(0.4); assert(UI.ouverte() == "Absence", "pas de fenêtre de retour"); photo("retour")

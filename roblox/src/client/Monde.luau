@@ -121,34 +121,16 @@ function Monde.numero(z: number): number -- biome à cette profondeur
 	return math.clamp(math.floor((z - Config.DEPART_COULOIR) / L) + 1, 1, #Biomes.liste)
 end
 
--- Fuji, montagnes, arbres et rochers du village qui se trouvent sur le passage. (Chez ce joueur seulement.)
+-- Le ciel peint suit le joueur le long du chemin.
 local ciel: Model? = nil
 function Monde.surCiel(m: Model)
 	ciel = m
-end
-local function degager(base: CFrame)
-	local decor = workspace.Carte:FindFirstChild("Decor")
-	for _, m in if decor then decor:GetChildren() else {} do
-		if m.Name == "Ciel" then
-			ciel = m
-		elseif m:IsA("Model") and m.Name ~= "SolTerre" and m.Name ~= "Torii" and m.Name ~= "Socle" and not m.Name:find("^Nuage") then
-			local cf, taille = m:GetBoundingBox()
-			local l = base:PointToObjectSpace(cf.Position)
-			local rayon = math.max(taille.X, taille.Z) * 0.45
-			if m.Name == "Soleil" then
-				m:PivotTo(base * CF(0, 40, -Config.DEPART_COULOIR - #Biomes.liste * L - 60)) -- au bout du chemin
-			elseif l.Z < -6 and math.abs(l.X) - rayon < BORD + 18 then
-				m:Destroy()
-			end
-		end
-	end
 end
 
 function Monde.construire(base: CFrame)
 	if couloir then
 		couloir.dossier:Destroy()
 	end
-	degager(base)
 	local dossier = Instance.new("Folder")
 	dossier.Name = "Couloir"
 	dossier.Parent = workspace
