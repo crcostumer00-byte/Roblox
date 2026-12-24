@@ -19,7 +19,7 @@ local LAQUE, LAQUE2, OR = rgb(206, 50, 40), rgb(140, 34, 40), rgb(240, 176, 62)
 local BOIS, BOIS2, BOIS3 = rgb(150, 92, 58), rgb(104, 62, 46), rgb(66, 40, 44)
 local PLATRE, TUILE, TUILE2 = rgb(238, 200, 152), rgb(74, 62, 122), rgb(178, 62, 48)
 local LUEUR, PIERRE, PIERRE2 = rgb(255, 200, 104), rgb(176, 140, 136), rgb(132, 104, 116)
-local TERRE, HERBE, HERBE2 = rgb(220, 154, 96), rgb(118, 158, 78), rgb(92, 134, 70)
+local TERRE, HERBE, HERBE2 = rgb(214, 188, 150), rgb(126, 170, 88), rgb(98, 146, 78)
 local ROSES = { rgb(248, 156, 196), rgb(255, 190, 214), rgb(226, 122, 178), rgb(206, 124, 204) }
 
 local Ville = {}
@@ -49,7 +49,7 @@ end
 
 local function eclairer(o: BasePart, portee: number, force: number)
 	local l = Instance.new("PointLight")
-	l.Color, l.Range, l.Brightness, l.Shadows = rgb(255, 160, 86), portee, force, false
+	l.Color, l.Range, l.Brightness, l.Shadows = rgb(255, 190, 126), portee, force, false
 	l.Parent = o
 end
 
@@ -543,7 +543,7 @@ end
 -- Lanternes et feux qui éclairent : portée, force.
 local LUMIERES = {
 	LanternePapier = { 22, 1.6 }, LanternePierre = { 16, 1.2 }, Guirlande = { 30, 1.3 }, LustreLanternes = { 32, 1.4 }, Brasero = { 24, 2 }, Comptoir = { 22, 1.4 },
-	EtalA = { 14, 1 }, EtalB = { 14, 1 }, EtalC = { 14, 1 }, ToriiGeant = { 30, 1.4 }, Boutique = { 26, 1.2 }, PavillonVIP = { 34, 1.2 },
+	EtalA = { 14, 1 }, EtalB = { 14, 1 }, EtalC = { 14, 1 }, ToriiGeant = { 30, 1.4 }, Boutique = { 26, 1.2 }, PavillonVIP = { 34, 1.2 }, AbriEtable = { 26, 1.1 }, AbriPortail = { 20, 1.2 },
 }
 -- Nuances : deux voisins n'ont pas tout à fait la même teinte.
 local NUANCES = {
@@ -715,27 +715,27 @@ function OBJETS.Fuji(q)
 end
 function OBJETS.Soleil(q)
 	for i, r in { 196, 176 } do
-		poser(q, V(r, 1.4, r), CF(0, 100, i * 0.8) * A(PI / 2, 0, 0), if i == 1 then rgb(255, 142, 62) else rgb(255, 186, 84), M.Neon, "tube")
+		poser(q, V(r, 1.4, r), CF(0, 100, i * 0.8) * A(PI / 2, 0, 0), if i == 1 then rgb(255, 232, 186) else rgb(255, 246, 220), M.Neon, "tube")
 	end
 end
 
 local BANDES = { -- hauteur, rayon, couleur
-	{ -46.252, 949, rgb(255, 178, 118) },
-	{ -29.15, 949.74, rgb(255, 177, 119) },
-	{ 2.732, 949.97, rgb(255, 175, 120) },
-	{ 46.616, 949.41, rgb(249, 160, 124) },
-	{ 101.192, 946.14, rgb(242, 142, 129) },
-	{ 165.616, 938.46, rgb(223, 126, 134) },
-	{ 239.275, 924.405, rgb(199, 110, 141) },
-	{ 321.693, 901.615, rgb(174, 94, 145) },
-	{ 412.487, 867.13, rgb(153, 86, 141) },
-	{ 511.337, 816.91, rgb(131, 76, 137) },
-	{ 617.97, 744.86, rgb(107, 66, 132) },
-	{ 732.149, 640.11, rgb(88, 58, 124) },
-	{ 853.666, 476.817, rgb(73, 50, 113) },
-	{ 917.07, 347.315, rgb(66, 46, 107) },
+	{ -46.252, 949, rgb(255, 226, 196) },
+	{ -29.15, 949.74, rgb(255, 226, 196) },
+	{ 2.732, 949.97, rgb(254, 224, 196) },
+	{ 46.616, 949.41, rgb(252, 220, 200) },
+	{ 101.192, 946.14, rgb(244, 217, 208) },
+	{ 165.616, 938.46, rgb(230, 215, 218) },
+	{ 239.275, 924.405, rgb(212, 213, 227) },
+	{ 321.693, 901.615, rgb(193, 210, 233) },
+	{ 412.487, 867.13, rgb(174, 204, 236) },
+	{ 511.337, 816.91, rgb(156, 196, 236) },
+	{ 617.97, 744.86, rgb(140, 187, 234) },
+	{ 732.149, 640.11, rgb(126, 178, 230) },
+	{ 853.666, 476.817, rgb(114, 169, 226) },
+	{ 917.07, 347.315, rgb(108, 164, 223) },
 }
--- Anneaux du ciel peint : panneaux lumineux du couchant orange au violet.
+-- Anneaux du ciel peint : panneaux lumineux, crème à l'horizon puis bleu clair (fin d'après-midi).
 local function ciel(parent: Instance): Model
 	local m = Instance.new("Model")
 	m.Name = "Ciel"
@@ -750,7 +750,7 @@ local function ciel(parent: Instance): Model
 			o.CastShadow = false
 		end
 	end
-	local toit2 = poser(q, V(720, 2, 720), CF(0, 940, 0), rgb(66, 46, 107), M.Neon)
+	local toit2 = poser(q, V(720, 2, 720), CF(0, 940, 0), rgb(108, 164, 223), M.Neon)
 	toit2.CastShadow = false
 	m.WorldPivot = CFrame.identity
 	m.Parent = parent
@@ -821,6 +821,45 @@ local function cascade(q, a, l: number, h: number)
 	brume.Parent = poser(q, V(l * 0.5, 1, 4), CF(0, 1, 7), rgb(74, 176, 204), M.Glass)
 end
 
+-- abris des créatures, formes de secours
+function OBJETS.AbriEtable(q)
+	poser(q, V(38, 0.5, 9), CF(0, 0.25, 0), rgb(222, 178, 108), M.Ground)
+	poser(q, V(38, 9.4, 0.5), CF(0, 5, -4.2), BOIS, M.WoodPlanks)
+	for i = 0, 5 do
+		poser(q, V(0.9, 9, 0.9), CF(-18.5 + i * 7.4, 4.9, 4.2), LAQUE, M.Wood, "tube")
+		poser(q, V(0.4, 2.8, 8), CF(-18.5 + i * 7.4, 1.9, 0), BOIS2, M.WoodPlanks)
+	end
+	toit(q, 40, 14.8, 9.7, 4.6, TUILE)
+end
+function OBJETS.AbriPortail(q)
+	for _, s in { -1, 1 } do
+		poser(q, V(1.4, 10, 1.4), CF(s * 5.9, 5, 0), LAQUE, M.Wood, "tube")
+	end
+	poser(q, V(15.6, 0.9, 0.9), CF(0, 9.8, 0), LAQUE, M.Wood)
+	toit(q, 18.8, 7.8, 10.3, 3.1, TUILE)
+end
+function OBJETS.AbriMur(q)
+	poser(q, V(8, 1.1, 1.3), CF(0, 0.55, 0), PIERRE2, M.Slate)
+	poser(q, V(8, 2.2, 0.9), CF(0, 2.2, 0), PLATRE)
+	toit(q, 7, 2.5, 3.3, 0.9, TUILE)
+end
+function OBJETS.AbriSocle(q)
+	poser(q, V(7.4, 0.7, 7.4), CF(0, 0.35, 0), PIERRE, M.Slate, "tube")
+	poser(q, V(6, 0.84, 6), CF(0, 0.42, 0), HERBE, M.Grass, "tube")
+end
+function OBJETS.AbriFoin(q)
+	for i, p in { { -2.6, 0.8, -1.4 }, { 1, 0.8, -1.5 }, { -0.8, 2.4, -1.5 } } do
+		poser(q, V(3.4, 1.6, 2), CF(p[1], p[2], p[3]) * A(0, i * 0.1, 0), rgb(226, 178, 96), M.Grass)
+	end
+	poser(q, V(4.6, 1, 1.6), CF(2.2, 1.1, 1.9), BOIS, M.WoodPlanks)
+end
+function OBJETS.Pont(q)
+	poser(q, V(24, 0.4, 7.4), CF(0, 2.6, 0), BOIS, M.WoodPlanks)
+	for _, s in { -1, 1 } do
+		rambarde(q, CF(0, 2.8, s * 3.6), 24, 2.4, LAQUE)
+	end
+end
+
 function OBJETS.Pin(q, a)
 	local h = 15 + a() * 6
 	poser(q, V(1.3, h * 0.6, 1.3), CF(0, h * 0.28, 0), TRONC, M.Wood, "tube")
@@ -887,7 +926,63 @@ local function encre(parent: Instance)
 	h.Parent = parent
 end
 
--- Sol : herbe partout, terre battue dans les rues.
+-- Rue pavée : carrés de pierres raccordés et bordures. r : { x1, z1, x2, z2 } dans le repère base ; passages : rues qui coupent les bordures.
+function Ville.paver(parent: Instance, base: CFrame, r: { number }, passages: { { number } })
+	local q = { parent = parent, origine = base, pieces = {}, e = 1 }
+	local l, p = r[3] - r[1], r[4] - r[2]
+	local long = l > p -- la rue va le long de x
+	local travers = math.max(1, math.round(math.min(l, p) / 12))
+	local pas = math.min(l, p) / travers
+	local nx, nz = if long then math.round(l / pas) else travers, if long then travers else math.round(p / pas)
+	for i = 0, nx - 1 do
+		for k = 0, nz - 1 do
+			local cf, t = CF(r[1] + (i + 0.5) * l / nx, 0, r[2] + (k + 0.5) * p / nz), V(l / nx / 12, 1, p / nz / 12)
+			if not sculpter(q, ({ "PaveA", "PaveB", "PaveC" })[(i * 5 + k * 7 + i // 3) % 3 + 1], cf, t, i) then
+				poser(q, V(l / nx, 0.2, p / nz), cf, if (i + k) % 2 == 0 then rgb(204, 190, 170) else rgb(192, 176, 162), M.Cobblestone)
+			end
+		end
+	end
+	for _, s in { 1, 2 } do -- les deux longs côtés, sauf là où une autre rue arrive
+		local fixe = if long then r[s * 2] else r[s * 2 - 1]
+		local bouts = { { if long then r[1] else r[2], if long then r[3] else r[4] } }
+		for _, o in passages do
+			local a, b = if long then o[2] else o[1], if long then o[4] else o[3]
+			if o ~= r and a - 0.6 < fixe and fixe < b + 0.6 then
+				local d, f = if long then o[1] else o[2], if long then o[3] else o[4]
+				local reste = {}
+				for _, t in bouts do
+					if f <= t[1] or d >= t[2] then
+						table.insert(reste, t)
+					else
+						if d - t[1] > 1 then
+							table.insert(reste, { t[1], d })
+						end
+						if t[2] - f > 1 then
+							table.insert(reste, { f, t[2] })
+						end
+					end
+				end
+				bouts = reste
+			end
+		end
+		for _, t in bouts do
+			local n = math.max(1, math.round((t[2] - t[1]) / 12))
+			local e = (t[2] - t[1]) / n
+			for i = 0, n - 1 do
+				local c = t[1] + (i + 0.5) * e
+				local cf = if long then CF(c, 0, fixe) else CF(fixe, 0, c) * A(0, PI / 2, 0)
+				if not sculpter(q, "Bordure", cf, V(e / 12, 1, 1), i) then
+					poser(q, V(e, 0.6, 0.9), cf, PIERRE, M.Slate)
+				end
+			end
+		end
+	end
+	for _, o in q.pieces do
+		o.CastShadow = false
+	end
+end
+
+-- Sol : herbe partout, terre claire sous les rues.
 local function sols(parent: Instance)
 	local terre = workspace.Carte:FindFirstChild("Terre", true)
 	if terre then
@@ -901,8 +996,9 @@ local function sols(parent: Instance)
 		poser(q, V(l, 0.5, p), CF(x, (y or 0.5) - 0.25, z), couleur or TERRE, mat or M.Ground)
 	end
 	rue(0, 146, 46, 220)
-	rue(0, -100, 34, 120)
-	rue(0, -150, 344, 58, nil, nil, 0.48)
+	rue(0, -100, 20, 120)
+	rue(0, -159, 344, 38, nil, nil, 0.48)
+	rue(0, -92.5, 344, 15, nil, nil, 0.47)
 	rue(0, 4, 160, 26, nil, nil, 0.49)
 	poser(q, V(112, 0.5, 112), CF(0, 0.25, 0), TERRE, M.Ground, "tube")
 	-- place ronde à trois marches
@@ -911,6 +1007,25 @@ local function sols(parent: Instance)
 		poser(q, V((m[1] - creux) * 2, m[2], (m[1] - creux) * 2), CF(0, 0.5 + m[2] / 2 - creux, 0), if i % 2 == 1 then PIERRE else rgb(196, 156, 144), M.Cobblestone, "tube")
 	end
 	poser(q, V(17, 0.5, 17), CF(0, 2.5 + creux, 0), rgb(120, 74, 58), M.Ground, "tube")
+	-- rues pavées : { x1, z1, x2, z2 }
+	local rues = {
+		{ -11, 46, 11, 250 }, -- grand-rue du marché
+		{ -7, -87.5, 7, -45 }, { -6, -140, 6, -97.5 }, -- place, puis toriis
+		{ -173, -97.5, 173, -87.5 }, -- devant les portails des abris
+		{ -62, -1, -44, 13 }, { 44, -3, 63, 11 }, -- boutique, salle VIP
+	}
+	local TX, T = Config.TORIIS, 12.7 -- entre les tatamis des toriis
+	for i = 0, #TX do
+		table.insert(rues, { if i == 0 then -173 else TX[i] + T, -166, if i == #TX then 173 else TX[i + 1] - T, -140.6 })
+	end
+	local passages = table.clone(rues)
+	for _, x in Config.TORIIS do -- les allées des abris coupent les bordures
+		table.insert(passages, { x - 5, -141, x + 5, -97 })
+		table.insert(passages, { x - 13, -167, x + 13, -140 })
+	end
+	for _, r in rues do
+		Ville.paver(parent, CF(0, 0.5, 0), r, passages)
+	end
 end
 
 -- La grand-rue entre le torii du joueur et le premier biome.
@@ -918,9 +1033,7 @@ local function grandRue(base: CFrame, parent: Instance)
 	local L, y = Config.DEPART_COULOIR, -0.4
 	local q = { parent = parent, origine = base, pieces = {}, e = 1 }
 	poser(q, V(40, 1, L), CF(0, y - 0.4, -L / 2 - 2), TERRE, M.Ground)
-	for i = 0, math.floor(L / 8) do -- dalles au milieu
-		poser(q, V(9 + i % 2 * 2, 0.3, 6.6), CF(if i % 2 == 0 then -0.6 else 0.6, y + 0.1, -7 - i * 8), PIERRE:Lerp(PLATRE, i % 3 * 0.15), M.Cobblestone)
-	end
+	Ville.paver(parent, base * CF(0, y + 0.1, 0), { -8, -L - 2, 8, -3 }, {})
 	local n = math.floor((L - 24) / 38)
 	for i = 0, n - 1 do
 		for _, s in { -1, 1 } do
@@ -948,11 +1061,14 @@ end
 local function relief(base: CFrame, parent: Instance)
 	local bx = base.X
 	local a = hasard(41)
+	local function geants(x: number, z: number, marge: number): boolean -- la place de l'oni et de la tortue (client/Geants)
+		return math.abs(x) > 214 - marge and math.abs(x) < 350 + marge and z > -235 - marge and z < 5 + marge
+	end
 	local function libre(x: number, z: number, marge: number): boolean -- ni dans le village, ni dans le couloir
-		return not (math.abs(x) < 184 + marge and z > -206 - marge and z < 262 + marge) and not (z < -160 and math.abs(x - bx) < 62 + marge)
+		return not geants(x, z, marge) and not (math.abs(x) < 184 + marge and z > -206 - marge and z < 262 + marge) and not (z < -160 and math.abs(x - bx) < 62 + marge)
 	end
 	-- cascades : deux de part et d'autre de la rue, les autres face au village
-	for i, c in { { bx - 112, -350, 0.3, 2 }, { bx + 112, -350, -0.3, 2 }, { -262, -40, PI / 2, 1.4 }, { 262, 60, -PI / 2, 1.4 }, { -70, 330, PI, 1.3 }, { bx - 104, -760, PI / 2, 1.3 }, { bx + 104, -1090, -PI / 2, 1.3 } } do
+	for i, c in { { bx - 112, -350, 0.3, 2 }, { bx + 112, -350, -0.3, 2 }, { -262, 80, PI / 2, 1.4 }, { 262, 110, -PI / 2, 1.4 }, { -70, 330, PI, 1.3 }, { bx - 104, -760, PI / 2, 1.3 }, { bx + 104, -1090, -PI / 2, 1.3 } } do
 		local m = Instance.new("Model")
 		m.Name = "Cascade"
 		cascade({ parent = m, origine = CF(c[1], 0.4, c[2]) * A(0, c[3], 0), pieces = {}, e = c[4] }, a, 34, 62)
@@ -991,6 +1107,9 @@ local function relief(base: CFrame, parent: Instance)
 		end
 	end
 	for i, p in places do
+		if geants(p[1], p[2], 10) then
+			p[1] += math.sign(p[1]) * 95 -- la montagne recule derrière le géant
+		end
 		if libre(p[1], p[2], 26) then
 			objet(if i % 4 == 0 then "MontagneB" else "MontagneA", CF(p[1], 0, p[2]) * A(0, a() * 6, 0), p[3], parent)
 		end
@@ -1015,7 +1134,7 @@ local function relief(base: CFrame, parent: Instance)
 			break
 		end
 		local x, z = (a() - 0.5) * 340, -90 + a() * 330
-		local gene = math.abs(x) < 46 or math.abs(z - 4) < 24
+		local gene = math.abs(x) < 46 or math.abs(z - 4) < 24 or z < -78
 		for _, o in Plan.objets do
 			gene = gene or (o[1] ~= "SolTerre" and math.abs(o[2] - x) < 26 and math.abs(o[4] - z) < 26)
 		end
@@ -1054,6 +1173,9 @@ function Ville.construire(base: CFrame, surCiel: (Model) -> ())
 		if o[1] == "Soleil" then
 			objet("Soleil", base * CF(-60, 0, -Config.DEPART_COULOIR - Config.LONGUEUR_BIOME * 10 - 60), 1)
 		elseif not (l.Z < -6 and math.abs(l.X) < 110) or o[1] == "Torii" or o[1] == "Socle" or o[1]:find("^Nuage") then
+			if o[1]:find("^Petales") and o[3] < 1 then
+				cf += V(0, 0.14, 0) -- au-dessus des pavés
+			end
 			objet(o[1], cf, o[6], if o[1]:find("^Montagne") or o[1]:find("^Nuage") or o[1] == "Fuji" then dossier else village)
 		end
 	end

@@ -1,6 +1,13 @@
 """Écriture d'un modèle pour le jeu (lu par src/client/Maillages.luau) et pour les rendus."""
 import base64, struct, numpy as np
 
+def nombres(q, grand=False):
+    """Suite de nombres sous 4096 : deux nombres sur trois octets. grand : deux octets par nombre."""
+    q = np.asarray(q).ravel()
+    if grand: return q.astype("<u2").tobytes()
+    q = np.append(q, 0) if len(q) % 2 else q; a, b = q[::2].astype(int), q[1::2].astype(int)
+    return np.stack([a & 255, a >> 8 | (b & 15) << 4, b >> 4], 1).astype("u1").tobytes()
+
 def reunir(pieces, yeux=False):
     """Réunit les pièces de même nom et de même matière : fabriquer une pièce coûte cher au jeu, sa taille non.
     Plusieurs couleurs : elles vont toutes sur les sommets et la pièce est blanche. La lumière (Neon) reste par couleur."""
@@ -20,11 +27,11 @@ def ecrire(chemin, pieces):
     total = volume = 0
     for nom, mat, c, v, t, teintes in pieces:
         bas, haut = v.min(0), v.max(0); s = np.maximum(haut - bas, .05); m = (bas + haut) / 2
-        q = np.round(np.clip((v - m) / s + .5, 0, 1) * 65535).astype("<u2")
+        q = np.round(np.clip((v - m) / s + .5, 0, 1) * 4095).astype(int)
         volume += np.einsum("ij,ij->", v[t[:, 0]], np.cross(v[t[:, 1]], v[t[:, 2]]))
         assert len(v) < 60000 and len(t) < 20000 and t.max() < len(v)
         b += [mot(nom), mot(mat), bytes(np.round(np.clip(c, 0, 1) * 255).astype("u1")), struct.pack("<6f", *m, *s), struct.pack("<HH", len(v), len(t)),
-              q.tobytes(), np.round(teintes * 255).astype("u1").tobytes(), t.astype("<u2").tobytes()]
+              nombres(q), np.round(teintes * 255).astype("u1").tobytes(), nombres(t, len(v) > 4096)]
         total += len(t)
     assert volume > 0, "faces à l'envers"  # Roblox ne dessine que la face avant
     x = base64.b64encode(b"".join(b)).decode()
@@ -38,11 +45,11 @@ def ecrire_coins(chemin, pieces):
     from scipy.cluster.vq import kmeans2
     mot = lambda x: struct.pack("<B", len(x.encode())) + x.encode(); b = [struct.pack("<H", len(pieces))]; total = 0
     for nom, mat, v, t, k in pieces:
-        bas, haut = v.min(0), v.max(0); s = np.maximum(haut - bas, .05); m = (bas + haut) / 2; q = np.round(np.clip((v - m) / s + .5, 0, 1) * 65535).astype("<u2")
+        bas, haut = v.min(0), v.max(0); s = np.maximum(haut - bas, .05); m = (bas + haut) / 2; q = np.round(np.clip((v - m) / s + .5, 0, 1) * 4095).astype(int)
         x = np.clip(k.reshape(-1, 3), 0, 1); u = np.unique(np.round(x * 255), axis=0)
         P = u / 255 if len(u) <= 256 else kmeans2(x, 256, 12, minit="++", seed=3)[0]
         i = np.concatenate([((c[:, None] - P[None]) ** 2).sum(2).argmin(1) for c in np.array_split(x, max(1, len(x) // 4000))])
         assert len(v) < 60000 and len(t) < 20000
-        b += [mot(nom), mot(mat), b"\xff" * 3, struct.pack("<6f", *m, *s), struct.pack("<HHH", 0, len(v), len(t)), struct.pack("<H", len(P)), np.round(P * 255).astype("u1").tobytes(), q.tobytes(), t.astype("<u2").tobytes(), i.astype("u1").tobytes()]
+        b += [mot(nom), mot(mat), b"\xff" * 3, struct.pack("<6f", *m, *s), struct.pack("<HHH", 0, len(v), len(t)), struct.pack("<H", len(P)), np.round(P * 255).astype("u1").tobytes(), nombres(q), nombres(t, len(v) > 4096), i.astype("u1").tobytes()]
         total += len(t)
     x = base64.b64encode(b"".join(b)).decode(); assert len(x) < 195000, (chemin, len(x)); open(chemin, "w").write(x); return total, len(x)

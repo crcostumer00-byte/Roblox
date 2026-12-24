@@ -23,6 +23,7 @@ local Decor = require(script.Parent.Decor)
 local Effets = require(script.Parent.Effets)
 local Enclos = require(script.Parent.Enclos)
 local Gants = require(script.Parent.Gants)
+local Geants = require(script.Parent.Geants)
 local Index = require(script.Parent.Index)
 local Interface = require(script.Parent.Interface)
 local Maillages = require(script.Parent.Maillages)
@@ -653,4 +654,5 @@ while not maBase() do -- le serveur donne un torii à chaque joueur
 end
 Monde.construire(maBase() :: CFrame)
 Ville.construire(maBase() :: CFrame, Monde.surCiel)
+Geants.demarrer()
 Decor.demarrer()

@@ -9,14 +9,34 @@ sys.path.insert(0, ICI + "/../../modeles")
 BUDGET = dict(MaisonA=5400, MaisonB=5400, Pagode=8100, Boutique=9000, PavillonVIP=7500, PavillonVIPHaut=5500, Torii=1700, ToriiGeant=2200, EtalA=2600, EtalB=2600, EtalC=2600, GrandArbre=5200, SakuraA=1900,
     SakuraB=1500, SakuraC=1300, Erable=1300, Pin=1200, MontagneA=1700, MontagneB=1700, Fuji=1200, Bassin=1500, Bambous=1700, LanternePapier=1900, LanternePierre=700, LanterneCiel=260, LionA=1700, LionB=1700, Dragon=2400,
     ChatFortune=2900, Trone=1300, Bonsai=1300, LustreLanternes=1300, TasPiecesA=500, TasPiecesB=900, TasPiecesC=1300, NuageA=420, NuageB=420, NuageC=420, Coffre=1100, Comptoir=1300, Banniere=900,
-    Barriere=320, Guirlande=800, Banc=350, Tonneau=900, Caisse=450, SacRiz=600, Jarre=360, Brasero=800, PanneauVIP=1800, Paravent=1100, PorteArmes=1000, TableBasse=900, TapisVIP=700, Tatami=420,
+    Barriere=320, Guirlande=800, Banc=350, Tonneau=900, Caisse=450, SacRiz=600, Jarre=360, Brasero=800, PanneauVIP=1800, Paravent=1100, PorteArmes=1000, TableBasse=900, TapisVIP=700,
     Socle=250, Buisson=600, HerbeTouffe=420, Roseaux=700, RocherA=360, RocherB=300, RocherC=200, BambouSol=900, PlaceRonde=900,
+    AbriEtable=8300, AbriPortail=3600, AbriMur=700, AbriSocle=520, AbriFoin=1300, Pont=1500,
     PetalesSolA=190, PetalesSolB=140, PetalesSolC=220, PetalesSolD=110)
 LUEURS = 260
-CLAIR = dict(Buisson=.5, HerbeTouffe=.65, Roseaux=.65, Bambous=.7, SakuraA=.68, SakuraB=.68, SakuraC=.68, GrandArbre=.68, Erable=.95)
+CLAIR = dict(AbriEtable=.7, AbriPortail=.75, AbriMur=.72, AbriSocle=.75, AbriFoin=.75, Buisson=.5, HerbeTouffe=.65, Roseaux=.65, Bambous=.7, SakuraA=.68, SakuraB=.68, SakuraC=.68, GrandArbre=.68, Erable=.95)
 # part du budget gardée pour les motifs peints
-PEINTURE = dict(Tatami=.7, TapisVIP=.8, Paravent=.7, EtalA=.4, EtalB=.3, EtalC=.4, Banniere=.45, Caisse=.4, Jarre=.4, LanterneCiel=.5, PlaceRonde=.4, Banc=.3, Fuji=.4, LanternePapier=.55, PavillonVIP=.25)
+PEINTURE = dict(TapisVIP=.8, Paravent=.7, EtalA=.4, EtalB=.3, EtalC=.4, Banniere=.45, Caisse=.4, Jarre=.4, LanterneCiel=.5, PlaceRonde=.4, Banc=.3, Fuji=.4, LanternePapier=.55, PavillonVIP=.25)
 def vers_srgb(c): return np.where(c <= .0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - .055)
+
+def apaiser_tronc(c):  # écorce bordeaux : brun chaud
+    l = c.mean(-1, keepdims=True); return np.clip(l * np.array([1.62, 1.12, .8]) * 1.12, 0, 1)
+
+def apaiser(c, nom):
+    """Les modèles ont été peints sous un couchant violet : on ramène leurs violets vers le bleu ardoise, la roche vers le gris vert, les fleurs vers le rose clair."""
+    c = np.clip(c, 0, 1); M, m = c.max(-1), c.min(-1); d = np.maximum(M - m, 1e-6); r, g, b = c[..., 0], c[..., 1], c[..., 2]
+    h = np.where(M == r, ((g - b) / d) % 6, np.where(M == g, (b - r) / d + 2, (r - g) / d + 4)) / 6; s = d / np.maximum(M, 1e-6); v = M
+    if "Sakura" in nom or nom == "GrandArbre" or "Petales" in nom:
+        k = np.clip((h - .72) / .04, 0, 1) * np.clip((s - .12) / .1, 0, 1) * np.clip((v - .36) / .1, 0, 1); h = h + k * (.925 - h) * .85; s = s * (1 - .28 * k); v = v + k * (1 - v) * .52
+        if np.median(b[M > .1]) < .32: return apaiser_tronc(c)
+    elif "Montagne" in nom or "Rocher" in nom or nom == "Fuji":
+        k = np.clip((h - .55) / .06, 0, 1); s = s * (1 - .72 * k); h = h + k * (.58 - h) * .6; v = v + k * (1 - v) * .16
+    elif nom in ("PlaceRonde", "Socle"): k = (h > .55).astype(float); h = h + k * (.1 - h); s = s * .55; v = v + (1 - v) * .28
+    elif "Nuage" in nom: s = s * .45; v = v + (1 - v) * .55
+    else:
+        k = np.clip((h - .64) / .04, 0, 1) * np.clip((.88 - h) / .06, 0, 1) * np.clip((s - .1) / .1, 0, 1); h = h - k * (h - .612) * .8; s = s * (1 - .12 * k); v = v + k * (1 - v) * .06
+    i = np.floor(h * 6).astype(int) % 6; f = h * 6 - np.floor(h * 6); p, q, t = v * (1 - s), v * (1 - s * f), v * (1 - s * (1 - f))
+    return np.stack([np.choose(i, x) for x in ((v, q, p, p, t, v), (t, v, v, q, p, p), (p, p, t, v, v, q))], -1)
 
 def lire(fichier):
     import glb
@@ -65,6 +85,56 @@ def pin():
         u = np.clip((v[:, 1:2] / e + .4) / 1.4, 0, 1) * h.uniform(.85, 1.15, (len(v), 1)); ajouter(v + [x, y, z], F, np.array([.10, .25, .24]) * (1 - u) + np.array([.42, .60, .30]) * u)
     V, T, C = np.vstack(V), np.vstack(T), np.vstack(C)
     return [("Pin", False, V, T, None, None, C)]
+
+def pavage(graine):
+    """Carré de 12 studs de pierres irrégulières. Les bords se raccordent d'un carré à l'autre, quelle que soit la graine."""
+    from scipy.spatial import Voronoi
+    P, n = 12., 5; pas = P / n; h, g = np.random.default_rng(7), np.random.default_rng(graine); S = []
+    for i in range(n):
+        for j in range(n):
+            a, b = h.uniform(-.3, .3, 2), g.uniform(-.32, .32, 2); S.append(np.array([i + .5, j + .5]) + (a if i in (0, n - 1) or j in (0, n - 1) else b))
+    S = np.array(S) * pas; T = np.vstack([S + [x * P, y * P] for x, y in [(0, 0)] + [(x, y) for x in (-1, 0, 1) for y in (-1, 0, 1) if x or y]]); R = Voronoi(T); V, F, C = [], [], []
+    for k in range(n * n):
+        q = R.vertices[R.regions[R.point_region[k]]]; m = q.mean(0); q = q[np.argsort(np.arctan2(*(q - m).T[::-1]))]; q = m + (q - m) * (1 - .09 / np.maximum(np.linalg.norm(q - m, axis=1, keepdims=True), .3))
+        e, z = len(q), g.uniform(.13, .22); base = np.array([(.80, .74, .66), (.74, .68, .64), (.84, .77, .68), (.70, .66, .65), (.78, .70, .62)][g.integers(5)]) * g.uniform(.95, 1.04)
+        haut = m + (q - m) * .84; b = len(V); V += [(x, 0, y) for x, y in q] + [(x, z, y) for x, y in haut]
+        for i in range(e):
+            j = (i + 1) % e
+            for t, c in (((b + i, b + e + i, b + j), (.62, .8, .8)), ((b + j, b + e + i, b + e + j), (.62, .8, .8))): F.append(t); C.append([base * (.62 if x < b + e else .95) for x in t])
+        for i in range(1, e - 1): F.append((b + e, b + e + i + 1, b + e + i)); C.append([base * g.uniform(.96, 1.05) for _ in range(3)])
+    V = np.array(V) - [P / 2, 0, P / 2]; return [("pave", "SmoothPlastic", V, np.array(F), np.clip(np.array(C), 0, 1))]
+
+def tatami():
+    """Estrade d'entraînement de 24 studs : huit nattes de paille à liserés bleus dans un cadre de bois."""
+    V, F, C = [], [], []; g = np.random.default_rng(4)
+    def dalle(x1, z1, x2, z2, y1, y2, c, biseau=.05):
+        b, c = len(V), np.array(c); V.extend([(x1, y1, z1), (x2, y1, z1), (x2, y1, z2), (x1, y1, z2), (x1 + biseau, y2, z1 + biseau), (x2 - biseau, y2, z1 + biseau), (x2 - biseau, y2, z2 - biseau), (x1 + biseau, y2, z2 - biseau)])
+        for q, k in [((b + i, b + 4 + i, b + 4 + (i + 1) % 4, b + (i + 1) % 4), .72) for i in range(4)] + [((b + 4, b + 7, b + 6, b + 5), 1.)]: F.extend([(q[0], q[1], q[2]), (q[0], q[2], q[3])]); C.extend([[c * k] * 3] * 2)
+    bois, u = (.50, .27, .20), 5.65
+    for a in (-1, 1): dalle(*sorted((a * 12, a * 11.3))[:1], -12, max(a * 12, a * 11.3), 12, 0, .44, bois); dalle(-11.3, min(a * 12, a * 11.3), 11.3, max(a * 12, a * 11.3), 0, .4, (.56, .31, .22))
+    dalle(-11.3, -11.3, 11.3, 11.3, 0, .16, (.30, .22, .22), 0)
+    for i, k, l, p in ((0, 0, 2, 1), (2, 0, 1, 2), (3, 0, 1, 2), (0, 1, 1, 2), (1, 1, 1, 2), (2, 2, 2, 1), (0, 3, 2, 1), (2, 3, 2, 1)):
+        x, z, e = i * u - 11.3 + .08, k * u - 11.3 + .08, g.uniform(.96, 1.04); X, Z = x + l * u - .16, z + p * u - .16; n = 14
+        for j in range(n):  # bandes de paille tressée, en travers
+            c = np.array((.86, .80, .54) if j % 2 else (.80, .75, .49)) * e
+            if l > p: dalle(x + (X - x) * j / n, z + .5, x + (X - x) * (j + 1) / n, Z - .5, .1, .36, c, 0)
+            else: dalle(x + .5, z + (Z - z) * j / n, X - .5, z + (Z - z) * (j + 1) / n, .1, .36, c, 0)
+        for s in (0, 1):
+            if l > p: dalle(x, [z, Z - .5][s], X, [z + .5, Z][s], .1, .38, (.22, .32, .58))
+            else: dalle([x, X - .5][s], z, [x + .5, X][s], Z, .1, .38, (.22, .32, .58))
+    return [("tatami", "SmoothPlastic", np.array(V, float), np.array(F), np.clip(np.array(C), 0, 1))]
+
+def bordure():
+    """Bord de rue : 12 studs de longues pierres, posées le long de x."""
+    g = np.random.default_rng(3); c = np.r_[0, np.cumsum(g.uniform(.8, 1.2, 5))]; c = c / c[-1] * 12 - 6; V, F, C = [], [], []
+    for a, d in zip(c, c[1:]):
+        z, base, b = g.uniform(.34, .42), np.array([.66, .60, .60]) * g.uniform(.92, 1.08), len(V)
+        for y, r in ((0, 0), (z - .1, 0), (z, .1)): V += [(a + .04 + r, y, -.45 + r), (d - .04 - r, y, -.45 + r), (d - .04 - r, y, .45 - r), (a + .04 + r, y, .45 - r)]
+        def quad(q, f): F.extend([(q[0], q[1], q[2]), (q[0], q[2], q[3])]); C.extend([[base * x for x in (f[0], f[1], f[2])], [base * x for x in (f[0], f[2], f[3])]])
+        for k in (0, 4):
+            for i in range(4): j = (i + 1) % 4; quad([b + k + i, b + k + 4 + i, b + k + 4 + j, b + k + j], (.6, .9, .9, .6) if k == 0 else (.95, 1.2, 1.2, .95))
+        quad([b + 8, b + 11, b + 10, b + 9], (1.08, 1.12, 1.06, 1.1))
+    return [("bord", "SmoothPlastic", np.array(V, float), np.array(F), np.clip(np.array(C), 0, 1))]
 
 def souder(v, t):
     q, i = np.unique(np.round(v, 3), axis=0, return_inverse=True); t = i.ravel()[t]
@@ -143,9 +213,11 @@ def raffiner(V, T, lire_couleur, but):
 def faire(nom):
     try:
         from format import ecrire_coins
-        d = time.time(); L = FAITS[nom]() if nom in FAITS else lire(glob.glob(f"{GLB}/*/{nom.removesuffix('Haut')}.glb")[0])
+        d = time.time()
+        if nom in DIRECTS: pieces = DIRECTS[nom](); return finir(nom, pieces, d)
+        L = FAITS[nom]() if nom in FAITS else lire(glob.glob(f"{GLB}/*/{nom.removesuffix('Haut')}.glb")[0])
         if "Pavillon" in nom: L = [x for x in L if ("Toit" in x[0] or "Plafond" in x[0]) == nom.endswith("Haut")]  # en deux fichiers : limite d'un StringValue
-        pieces = []
+        L = [x if x[1] or x[4] is None else (*x[:4], apaiser(x[4], nom), *x[5:]) for x in L]; pieces = []
         # le jeu éclaire moins que Blender : peinture éclaircie, feuillages un peu rosés
         g = CLAIR.get(nom, .82); L = [x if x[1] or x[4] is None else (*x[:4], np.clip(x[4] ** g * ([1.06, 1, .99] if "Sakura" in nom or nom == "GrandArbre" else [.85, 1.25, .75] if nom == "Buisson" else [1, 1, 1]), 0, 1), *x[5:]) for x in L]
         corps = [x for x in L if not x[1]]; tot = sum(len(x[3]) for x in corps)
@@ -163,13 +235,18 @@ def faire(nom):
             if x[1]:
                 v, t = souder(x[2], x[3]); a, b = trier(v, t, 1e9, None); q = [souder(v, a)] * (len(a) > 0) + [reduire(*souder(v, b), LUEURS if "Pavillon" not in nom else 400)] * (len(b) > 0)
                 n = np.cumsum([0] + [len(v) for v, _ in q]); t = np.vstack([t + k for (_, t), k in zip(q, n)]); pieces.append(("lueur", "Neon", np.vstack([v for v, _ in q]), t, np.tile(x[4], (len(t), 3, 1))))
-        r = ecrire_coins(f"{SRC}/v-{nom}.txt", pieces)
-        np.savez_compressed(f"{ICI}/sortie/v-{nom}.npz", n=len(pieces), **{f"{k}_{i}": x for i, p in enumerate(pieces) for k, x in zip(("nom", "mat", "v", "t", "k"), p)})
-        return nom, tot, "->", *r, round(time.time() - d, 1)
+        return finir(nom, pieces, d)
     except Exception: return nom, "ECHEC", traceback.format_exc()
 
+def finir(nom, pieces, d):
+    from format import ecrire_coins
+    r = ecrire_coins(f"{SRC}/v-{nom}.txt", pieces)
+    np.savez_compressed(f"{ICI}/sortie/v-{nom}.npz", n=len(pieces), **{f"{k}_{i}": x for i, p in enumerate(pieces) for k, x in zip(("nom", "mat", "v", "t", "k"), p)})
+    return nom, "->", *r, round(time.time() - d, 1)
+
 FAITS = dict(Erable=erable, Pin=pin)
+DIRECTS = dict(PaveA=lambda: pavage(1), PaveB=lambda: pavage(2), PaveC=lambda: pavage(5), Bordure=bordure, Tatami=tatami)
 if __name__ == "__main__":
     os.makedirs(ICI + "/sortie", exist_ok=True)
     with Pool(4) as p:
-        for x in p.imap_unordered(faire, [n for n in BUDGET if not sys.argv[1:] or n in sys.argv[1:]]): print(*x, flush=True)
+        for x in p.imap_unordered(faire, [n for n in [*BUDGET, *DIRECTS] if not sys.argv[1:] or n in sys.argv[1:]]): print(*x, flush=True)

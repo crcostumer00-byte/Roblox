@@ -58,6 +58,15 @@ local function lire(nom: string, miroir: boolean?): { Brut }
 		o += n
 		return buffer.readstring(b, o - n, n)
 	end
+	local function nombres(n: number): { number } -- sous 4096 : deux nombres sur trois octets
+		local l = table.create(n + 1)
+		for i = 1, n, 2 do
+			local x = buffer.readu8(b, o) + buffer.readu16(b, o + 1) * 256
+			l[i], l[i + 1] = x % 4096, x // 4096
+			o += 3
+		end
+		return l
+	end
 	local r = {}
 	for _ = 1, u16() do
 		local m = { nom = mot(), matiere = mot(), couleur = Color3.fromRGB(u8(), u8(), u8()), centre = v3(), taille = v3(), sommets = {}, teintes = {}, faces = {} }
@@ -69,14 +78,16 @@ local function lire(nom: string, miroir: boolean?): { Brut }
 				m.teintes[i] = Color3.fromRGB(u8(), u8(), u8())
 			end
 		end
+		local p = nombres(n * 3)
 		for i = 1, n do
-			m.sommets[i] = Vector3.new(u16() / 65535 - 0.5, u16() / 65535 - 0.5, u16() / 65535 - 0.5) * m.taille
+			m.sommets[i] = Vector3.new(p[i * 3 - 2] / 4095 - 0.5, p[i * 3 - 1] / 4095 - 0.5, p[i * 3] / 4095 - 0.5) * m.taille
 		end
 		for i = 1, if palette then 0 else n do
 			m.teintes[i] = Color3.fromRGB(u8(), u8(), u8())
 		end
+		local t = if n > 4096 then nil else nombres(f * 3)
 		for i = 1, f * 3 do
-			m.faces[i] = u16() + 1
+			m.faces[i] = (if t then t[i] else u16()) + 1
 		end
 		if palette then
 			local coins = table.create(f * 3)

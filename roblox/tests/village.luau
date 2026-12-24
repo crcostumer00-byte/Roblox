@@ -18,12 +18,18 @@ for _, o in Plan.objets do -- tout ce qui est posé est sculpté, sauf le sol, l
 	assert(fs.isFile("src/modeles/v-" .. o[1] .. ".txt") or o[1] == "SolTerre" or o[1] == "Ciel" or o[1] == "Soleil", o[1])
 end
 
-for _, o in Plan.objets do -- enclos, mannequin et panneaux : rien du village dedans
-	for i = 1, 8 do
-		local x, z = o[2] - (-180 + i * 40), o[4] + 170
-		local dedans = math.abs(x) < 18 and z > 29 and z < 55
-		assert(not dedans or o[1]:find("^Sol"), `{o[1]} dans l'enclos {i}`)
+local Config = charger("src/partage/Config")
+for _, o in Plan.objets do -- abris : rien du village dedans, et un torii devant chacun
+	for i, tx in Config.TORIIS do
+		local x, z = o[2] - tx, o[4] + 170
+		local dedans = math.abs(x) < 28 and z > 26 and z < 73
+		assert(not dedans or o[3] > 20, `{o[1]} dans l'abri {i}`)
 	end
+end
+for i, tx in Config.TORIIS do
+	local vu = false
+	for _, o in Plan.objets do vu = vu or (o[1] == "Torii" and o[2] == tx) end
+	assert(vu, `pas de torii pour l'abri {i}`)
 end
 for _, c in { { -27, -76 }, { 27, -76 } } do -- panneaux du classement (Palmares.PLACES) : rien à moins de 11 studs
 	for _, o in Plan.objets do
@@ -32,7 +38,8 @@ for _, c in { { -27, -76 }, { 27, -76 } } do -- panneaux du classement (Palmares
 end
 local jeu = roblox.deserializePlace(fs.readFile("dist/PoingFinal.rbxl"))
 local carte = jeu:GetService("Workspace").Carte
-assert(#carte.Emplacements:GetChildren() == charger("src/partage/Config").NB_EMPLACEMENTS)
+assert(#carte.Emplacements:GetChildren() == Config.NB_EMPLACEMENTS and #Config.TORIIS == Config.NB_EMPLACEMENTS)
+for i, tx in Config.TORIIS do assert(math.abs(carte.Emplacements[tostring(i)].Repere.CFrame.Position.X - tx) < 0.01, "repère " .. i) end
 local client = jeu:GetService("StarterPlayer").StarterPlayerScripts:FindFirstChild("Client")
-for _, n in { "Voyage", "Visee", "Enclos", "Monde", "Bestiaire", "MesCreatures", "Index", "Ville", "MesQuetes", "Palmares" } do assert(client:FindFirstChild(n), n) end
+for _, n in { "Voyage", "Visee", "Enclos", "Monde", "Bestiaire", "MesCreatures", "Index", "Ville", "MesQuetes", "Palmares", "Geants" } do assert(client:FindFirstChild(n), n) end
 print("VILLAGE ET FICHIER : bons")

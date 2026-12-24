@@ -12,7 +12,7 @@ local carte = I("Folder"); carte.Name = "Carte"; carte:SetAttribute("Prete", tru
 local emplacements = I("Folder"); emplacements.Name = "Emplacements"; emplacements.Parent = carte
 for i = 1, Config.NB_EMPLACEMENTS do
 	local e = I("Folder"); e.Name = tostring(i); e:SetAttribute("Proprio", 0); e.Parent = emplacements
-	local r = I("Part"); r.Name = "Repere"; r.Size = V3.new(18, 1, 1); r.CFrame = CF.new(-180 + i * 40, 1.4, -170); r.Position = r.CFrame.Position; r.Parent = e
+	local r = I("Part"); r.Name = "Repere"; r.Size = V3.new(18, 1, 1); r.CFrame = CF.new(Config.TORIIS[i], 1.4, -170); r.Position = r.CFrame.Position; r.Parent = e
 end
 F.cache["src/serveur/Carte"] = { construire = function() end, position = function() return CF.new(0, 0, 50) end }
 local corps = I("Model"); corps.Name = "Perso"
@@ -30,11 +30,11 @@ moi.Character = corps
 
 F.lancer("src/serveur/Serveur.server.luau")
 F.avancer(0.2)
-local E = moi:GetAttribute("Emplacement"); assert(E == "4", "emplacement " .. tostring(E))
-local base = CF.new(-20, 0.9, -170)
+local E = moi:GetAttribute("Emplacement"); assert(E == "3", "emplacement " .. tostring(E))
+local base = CF.new(Config.TORIIS[3], 0.9, -170)
 corps:PivotTo(base * CF.new(0, 3.5, 20))
 F.lancer("src/client/Client.client.luau")
-F.avancer(1.5)
+F.avancer(4) -- la ville et les géants se posent sur une centaine d'images
 local UIS, UI, Visee, Voy = F.services.UserInputService, charger("src/client/Interface"), charger("src/client/Visee"), charger("src/client/Voyage")
 assert(charger("src/client/Monde").pret(), "couloir pas construit")
 local function trouver(nom, racine) for _, o in (racine or F.gui):GetDescendants() do if o.Name == nom then return o end end end

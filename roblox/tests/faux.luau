@@ -110,6 +110,7 @@ roblox.implementMethod("MeshPart", "ApplyMesh", function(o, p) o:SetAttribute("M
 roblox.implementMethod("Sound", "Play", function() end)
 roblox.implementProperty("BasePart", "AssemblyLinearVelocity", function() return roblox.Vector3.zero end, function() end)
 roblox.implementProperty("Attachment", "WorldPosition", function() return roblox.Vector3.zero end, function() end)
+roblox.implementMethod("ParticleEmitter", "Emit", function() end)
 roblox.implementMethod("Folder", "BulkMoveTo", function(_, liste, cadres)
 	assert(#liste == #cadres, "BulkMoveTo : listes inégales")
 	for i, p in liste do

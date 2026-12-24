@@ -1,4 +1,5 @@
--- Devant chaque torii : l'enclos où vivent les créatures du joueur, son mannequin et ses deux panneaux en bois.
+-- Devant chaque torii : le mannequin du joueur et ses deux panneaux en bois, puis l'abri de ses créatures
+-- (portail, deux étables, socles d'herbe, mare et son pont, coin du foin).
 -- Repère : base du torii, l'enclos est vers +z. Construit chez chaque client à partir des attributs des joueurs.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +12,7 @@ local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
 local Bestiaire = require(script.Parent.Bestiaire)
 local Interface = require(script.Parent.Interface)
+local Ville = require(script.Parent.Ville)
 local K = Interface.COULEURS
 local creer, texte = Interface.creer, Interface.texte
 local piece = Bestiaire.piece
@@ -18,7 +20,8 @@ local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local rgb = Color3.fromRGB
 local moi = Players.LocalPlayer
 
-local AVANT, ARRIERE, DEMI = 30, 54, 17 -- limites de l'enclos
+local AVANT, ARRIERE, DEMI = 30, 72, 27 -- limites de l'abri : côté torii, côté village, demi-largeur
+local ETABLE = 19.3 -- milieu des étables
 local TERRE = CF(0, -0.4, 0) -- hors du tatami, le sol est plus bas que le pied du torii
 local BOIS, BOIS2, LAQUE = rgb(150, 92, 60), rgb(112, 66, 46), rgb(190, 48, 44)
 
@@ -118,11 +121,17 @@ local function majPanneaux(p: Parcelle)
 	prix(b.lignes[3], b.invite, Economie.places[places])
 end
 
----------------------------------------------------------------- créatures : trois colonnes de chaque côté de l'allée
+---------------------------------------------------------------- créatures : de chaque côté de l'allée, quatre socles d'herbe puis cinq stalles
+local function socle(cote: number, k: number): CFrame -- k : 0 à 3
+	return CF(cote * (8.4 + k % 2 * 2.6), 0, AVANT + 5 + k * 6.6)
+end
 local function place(i: number): CFrame
 	local cote = if i % 2 == 1 then -1 else 1
 	local k = (i - 1) // 2 -- 0 à 8
-	return CF(cote * (6.6 + k % 3 * 4), 0, ARRIERE - 4 - k // 3 * 8 - (k % 3) * 1.2) * A(0, math.pi - cote * 0.35, 0)
+	if k < 4 then
+		return socle(cote, k) * CF(0, 0.84, 0) * A(0, cote * 1.15, 0)
+	end
+	return CF(cote * (ETABLE - 0.6), 1, (AVANT + ARRIERE) / 2 + (k - 6) * 7.4) * A(0, cote * math.pi / 2, 0)
 end
 
 local function majBetes(p: Parcelle)
@@ -157,28 +166,64 @@ local function majBetes(p: Parcelle)
 end
 
 ---------------------------------------------------------------- parcelle
-local function cloture(p: Parcelle)
-	local q = { parent = p.dossier, origine = p.base * TERRE, pieces = {} }
-	local function rangee(x0: number, z0: number, x1: number, z1: number)
-		local d = V(x1 - x0, 0, z1 - z0)
-		local n = math.max(1, math.floor(d.Magnitude / 6 + 0.5))
-		for i = 0, n do
-			local o = V(x0, 0, z0) + d * (i / n)
-			piece(q, V(0.7, 3, 0.7), CF(o + V(0, 1.5, 0)), BOIS2, "bloc")
-			piece(q, V(1, 0.5, 1), CF(o + V(0, 3.1, 0)), LAQUE, "bloc")
+-- Mur invisible : le muret arrête le joueur (chez chaque client, comme le décor).
+local function bloquer(p: Parcelle, centre: Vector3, taille: Vector3)
+	local o = creer("Part", { Name = "Limite", Anchored = true, Transparency = 1, CanTouch = false, CanQuery = false, CastShadow = false, Size = taille, CFrame = p.base * TERRE * CF(centre) }, p.dossier)
+	return o
+end
+
+local function abri(p: Parcelle)
+	local sol = p.base * TERRE
+	local milieu = (AVANT + ARRIERE) / 2
+	local decor = creer("Model", { Name = "Abri" }, p.dossier)
+	local function pose(nom: string, cf: CFrame, e: number?)
+		return Ville.objet(nom, sol * cf, e or 1, decor)
+	end
+	local q = { parent = p.dossier, origine = sol, pieces = {} }
+	piece(q, V(DEMI * 2, 0.12, ARRIERE - AVANT), CF(0, 0.02, milieu), rgb(142, 184, 98), "bloc").Material = Enum.Material.Grass
+	Ville.paver(p.dossier, sol * CF(0, 0.02, 0), { -4, AVANT, 4, ARRIERE }, {})
+	-- murets : le voisin de gauche a déjà dessiné le sien
+	local function muret(x1: number, z1: number, x2: number, z2: number)
+		local a, b = V(x1, 0, z1), V(x2, 0, z2)
+		local n = math.max(1, math.round((b - a).Magnitude / 8))
+		for i = 0, n - 1 do
+			local m = pose("AbriMur", CFrame.lookAt(a:Lerp(b, (i + 0.5) / n), b) * A(0, math.pi / 2, 0))
+			for _, o in if m then m:GetChildren() else {} do
+				if o:IsA("MeshPart") then
+					o.Size *= V((b - a).Magnitude / n / 8, 1, 1)
+				end
+			end
 		end
-		for _, y in { 1.2, 2.3 } do
-			piece(q, V(0.28, 0.42, d.Magnitude), CFrame.lookAt(V(x0, y, z0) + d / 2, V(x1, y, z1)), BOIS, "bloc")
+		local d = b - a
+		bloquer(p, (a + b) / 2 + V(0, 4, 0), V(math.max(1.2, math.abs(d.X)), 8, math.max(1.2, math.abs(d.Z))))
+	end
+	local partage = false
+	for _, x in Config.TORIIS do
+		partage = partage or math.abs(p.base.X - x - DEMI * 2) < 1
+	end
+	if not partage then
+		muret(-DEMI, AVANT, -DEMI, ARRIERE)
+	end
+	muret(DEMI, AVANT, DEMI, ARRIERE)
+	for _, s in { -1, 1 } do
+		muret(s * 6.6, ARRIERE, s * DEMI, ARRIERE)
+		muret(s * 6.6, AVANT, s * DEMI, AVANT)
+		pose("LanternePierre", CF(s * 6, 0, AVANT))
+		pose("AbriEtable", CF(s * ETABLE, 0, milieu) * A(0, -s * math.pi / 2, 0))
+		bloquer(p, V(s * (ETABLE + 4.2), 5, milieu), V(0.8, 10, 38))
+		for k = 0, 3 do
+			pose("AbriSocle", socle(s, k) * A(0, k * 1.3 + s, 0))
 		end
 	end
-	rangee(-DEMI, AVANT, -DEMI, ARRIERE)
-	rangee(DEMI, AVANT, DEMI, ARRIERE)
-	for _, z in { AVANT, ARRIERE } do
-		rangee(-DEMI, z, -5, z)
-		rangee(5, z, DEMI, z)
-	end
-	piece(q, V(DEMI * 2, 0.12, ARRIERE - AVANT), CF(0, 0.02, (AVANT + ARRIERE) / 2), rgb(132, 168, 84), "bloc")
-	piece(q, V(7, 0.14, ARRIERE - AVANT), CF(0, 0.04, (AVANT + ARRIERE) / 2), rgb(206, 160, 112), "bloc")
+	pose("AbriPortail", CF(0, 0, ARRIERE))
+	-- mare à gauche, foin et cerisier à droite
+	pose("Bassin", CF(-9.4, -0.1, ARRIERE - 8.6) * A(0, math.pi / 2, 0), 0.36)
+	pose("Pont", CF(-9.4, 0.05, ARRIERE - 8.6), 0.36)
+	pose("Roseaux", CF(-6.4, 0, ARRIERE - 3.4), 0.6)
+	pose("AbriFoin", CF(9.6, 0, ARRIERE - 10.4) * A(0, -0.5, 0))
+	pose("SakuraC", CF(10, 0, ARRIERE - 3.6) * A(0, p.base.X, 0), 0.8)
+	pose("Buisson", CF(-13.4, 0, ARRIERE - 2.6), 0.7)
+	creer("Highlight", { Name = "Encre", FillTransparency = 1, OutlineColor = K.noir, DepthMode = Enum.HighlightDepthMode.Occluded }, decor)
 end
 
 local function proprietaire(p: Parcelle, id: number)
@@ -210,11 +255,11 @@ end
 function Enclos.creer(emplacement: Instance, base: CFrame)
 	local p: Parcelle = { nom = emplacement.Name, base = base, dossier = creer("Folder", { Name = "Enclos" }, workspace), proprio = nil, betes = {}, cleBetes = "", mannequin = nil, niveau = 0, panneaux = nil, liens = {} }
 	parcelles[p.nom] = p
-	cloture(p)
 	proprietaire(p, emplacement:GetAttribute("Proprio") or 0)
 	emplacement:GetAttributeChangedSignal("Proprio"):Connect(function()
 		proprietaire(p, emplacement:GetAttribute("Proprio") or 0)
 	end)
+	abri(p)
 end
 
 function Enclos.maj()

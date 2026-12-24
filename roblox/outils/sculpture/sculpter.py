@@ -130,7 +130,7 @@ def rattacher(formes):
                 f.o, f.bas, f.haut = f.o + m, f.bas + m, f.haut + m
 
 
-def sculpter(formes, budget=2600, sol=True, portee=None, bruit=None, membres=False, marge=.06):
+def sculpter(formes, budget=2600, sol=True, portee=None, bruit=None, membres=False, marge=.06, voile=OMBRE):
     """membres : pièces articulées, on garde ce qui est caché dans le membre voisin. bruit(g) : relief ajouté à un groupe."""
     if not membres:
         rattacher(formes)
@@ -186,7 +186,7 @@ def sculpter(formes, budget=2600, sol=True, portee=None, bruit=None, membres=Fal
             ao = np.clip((ao - .25) / .7, 0, 1) ** .85
             h = (v[:, 1] - bas) / max(haut - bas, .1)
             lum = np.clip(.5 + .5 * n[:, 1], 0, 1)
-            ombre = 1 - (1 - (CHAUD if base[0] > .85 and base[0] - base[2] > .3 else NEUTRE if membres else OMBRE)) * ((1 - ao) * .85 + (1 - lum) * .22 + (1 - h) * .16)[:, None]
+            ombre = 1 - (1 - (CHAUD if base[0] > .85 and base[0] - base[2] > .3 else NEUTRE if membres else voile)) * ((1 - ao) * .85 + (1 - lum) * .22 + (1 - h) * .16)[:, None]
             coul = base * np.clip(ombre, 0, 1)
             clair = np.clip(lum * ao - .62, 0, 1)[:, None] * .55
             coul += (np.array([1, .95, .8]) - coul) * clair * (.35 + .3 * base.max())

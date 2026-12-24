@@ -1,6 +1,7 @@
 -- Tous les réglages du jeu. C'est ici qu'on équilibre.
 return {
-	NB_EMPLACEMENTS = 8,
+	NB_EMPLACEMENTS = 6,
+	TORIIS = { -145, -91, -37, 37, 91, 145 }, -- leur x ; z = -170 (mêmes valeurs dans modeles/plan.py et outils/generer_carte.py)
 	VITESSE = 24, -- marche, en studs par seconde (16 dans Roblox par défaut)
 
 	-- Salle VIP : numéro du game pass. Tant qu'il vaut 0, tout le monde entre (pratique pour tester).

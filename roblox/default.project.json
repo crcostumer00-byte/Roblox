@@ -72,53 +72,53 @@
       "$properties": {
         "Ambient": [
           0.5,
-          0.36,
-          0.46
+          0.5,
+          0.55
         ],
         "OutdoorAmbient": [
-          0.58,
-          0.42,
-          0.54
+          0.6,
+          0.6,
+          0.64
         ],
-        "Brightness": 2.6,
+        "Brightness": 2.5,
         "ColorShift_Top": [
-          1,
-          0.62,
-          0.34
+          0.36,
+          0.27,
+          0.14
         ],
         "ColorShift_Bottom": [
-          0.45,
-          0.28,
-          0.45
+          0.1,
+          0.1,
+          0.16
         ],
-        "ClockTime": 16.3,
+        "ClockTime": 15.6,
         "GeographicLatitude": 20,
         "GlobalShadows": true,
         "ShadowSoftness": 0.15,
         "EnvironmentDiffuseScale": 0.25,
         "EnvironmentSpecularScale": 0.2,
-        "ExposureCompensation": 0.1,
+        "ExposureCompensation": 0.05,
         "LightingStyle": "Realistic"
       },
       "Couleurs": {
         "$className": "ColorCorrectionEffect",
         "$properties": {
-          "Contrast": 0.08,
-          "Saturation": 0.12,
+          "Contrast": 0.06,
+          "Saturation": 0.1,
           "Brightness": 0.0,
           "TintColor": [
             1,
-            0.94,
-            0.88
+            0.985,
+            0.96
           ]
         }
       },
       "Halo": {
         "$className": "BloomEffect",
         "$properties": {
-          "Intensity": 0.45,
-          "Size": 28,
-          "Threshold": 1.7
+          "Intensity": 0.3,
+          "Size": 24,
+          "Threshold": 1.8
         }
       },
       "Rayons": {
@@ -131,19 +131,19 @@
       "Air": {
         "$className": "Atmosphere",
         "$properties": {
-          "Density": 0.2,
+          "Density": 0.18,
           "Offset": 0,
-          "Haze": 1.2,
+          "Haze": 0.8,
           "Glare": 0,
           "Color": [
-            0.94,
-            0.62,
-            0.56
+            0.86,
+            0.89,
+            0.94
           ],
           "Decay": [
-            0.56,
-            0.34,
-            0.52
+            0.9,
+            0.82,
+            0.76
           ]
         }
       },
