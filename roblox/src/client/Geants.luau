@@ -46,7 +46,7 @@ end
 
 -- Accroche un objet du village (arbre, pagode) à un os.
 local function accrocher(g: Geant, nom: string, os: number, cf: CFrame, e: number)
-	local m = Ville.objet(nom, CFrame.identity, e, g.modele)
+	local m = Ville.mobile(nom, e, g.modele)
 	for _, o in if m then m:GetDescendants() else {} do
 		if o:IsA("BasePart") then
 			table.insert(g.pieces, o)
@@ -305,14 +305,23 @@ function Geants.demarrer()
 			local g, vie = naissance()
 			vie(os.clock())
 			bouger(g)
+			for _, o in g.pieces do
+				o.CastShadow = false -- grands et toujours en mouvement : leur ombre serait redessinée à chaque image
+			end
 			g.modele.Parent = dossier
 			table.insert(vivants, { g = g, vie = vie })
 			task.wait()
 		end
 	end)
+	local image = 0
 	RunService.Heartbeat:Connect(function()
 		local t = os.clock()
-		for _, x in vivants do
+		image += 1
+		for i, x in vivants do
+			local p = x.g.pieces[1]
+			if (image + i) % 2 == 0 and p and (p.CFrame.Position - workspace.CurrentCamera.CFrame.Position).Magnitude > 260 then
+				continue -- de loin, une image sur deux
+			end
 			x.vie(t)
 			bouger(x.g)
 		end

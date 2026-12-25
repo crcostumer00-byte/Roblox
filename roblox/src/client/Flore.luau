@@ -186,7 +186,7 @@ function Flore.planter(p: Pinceau, cf: CFrame, e: number, b, a: () -> number)
 		end
 	end
 	local v = math.min(math.floor(a() * #choix), #choix - 1) + 1
-	if #choix == 0 or not Maillages.poser(p, choix[v], cf, V(e, e, e)) then
+	if #choix == 0 or not Maillages.poser(p, choix[v], cf, V(e, e, e), nil, true) then
 		Flore.dessiner(p, cf, e, b, a)
 	end
 end

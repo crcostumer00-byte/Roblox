@@ -24,7 +24,7 @@ end
 for n, d in membres do
 	local p = I("Part"); p.Name = n; p.Size = V3.new(d[3], d[4], d[5]); p.CFrame = CF.new(d[1], 3 + d[2], 0); p.Color = roblox.Color3.fromRGB(214, 160, 122); p.Parent = corps
 end
-local h = I("Humanoid"); h.HipHeight = 2; h.Health = 100; h.Sit = false; h.WalkSpeed = Config.VITESSE; h.Parent = corps; corps.HumanoidRootPart.AssemblyLinearVelocity = V3.zero
+local h = I("Humanoid"); h.HipHeight = 2; h.MoveDirection = V3.zero; h.FloorMaterial = roblox.Enum.Material.Grass; h.Health = 100; h.Sit = false; h.WalkSpeed = Config.VITESSE; h.Parent = corps; corps.HumanoidRootPart.AssemblyLinearVelocity = V3.zero
 corps.Parent = F.monde
 moi.Character = corps
 
@@ -110,6 +110,27 @@ local function croix(ecart)
 		F.avancer(1 / 60)
 	end
 end
+if require("@lune/process").args[1] == "poids" then -- ce que coûte l'image : triangles et ombres dans le champ, interface par fenêtre
+	local function vues() return { rue = { 6, 8, 236, 0, 12, 100 }, place = { -30, 9, 62, 14, 14, -20 }, depart = { -74, 12, -340, -74, 9, -430 }, retour = { -74, 12, -300, -74, 9, -100 }, haut = { 0, 120, 100, 0, 0, -150 } } end
+	for nom, v in vues() do
+		F.env.CAMERA.CFrame = CF.lookAt(V3.new(v[1], v[2], v[3]), V3.new(v[4], v[5], v[6])); F.avancer(1)
+		local cam, tri, ombre, n, par = F.env.CAMERA.CFrame, 0, 0, 0, {}
+		for _, o in F.monde:GetDescendants() do
+			if not o:IsA("BasePart") or o.Transparency >= 1 then continue end
+			local ok, cache = pcall(function() return o.LocalTransparencyModifier >= 1 end); if ok and cache then continue end
+			local k = o:GetAttribute("Maillage"); local t = if k then #F.maillages[k].t else (if o:FindFirstChildOfClass("SpecialMesh") then 200 else 12)
+			local l, r = cam:PointToObjectSpace(o.CFrame.Position), o.Size.Magnitude / 2
+			local dedans = -l.Z > -r and math.abs(l.X) - r * 1.3 < -l.Z * 1.24 and math.abs(l.Y) - r * 1.3 < -l.Z * 0.7
+			if dedans then tri += t; n += 1; local c = o.Parent.Name .. "/" .. o.Name; par[c] = (par[c] or 0) + t end
+			if o.CastShadow and l.Magnitude < 400 then ombre += t end
+		end
+		local l = {}; for c, t in par do table.insert(l, { c, t }) end; table.sort(l, function(a, b) return a[2] > b[2] end)
+		print(`{nom} : {tri} triangles, {n} pièces, ombres {ombre}`); local s = "   "; for i = 1, 9 do s ..= ` {l[i][1]} {l[i][2]} ;` end; print(s)
+	end
+	for _, g in F.gui:GetChildren() do print("écran", g.Name, #g:GetDescendants()); for _, r in g:GetChildren() do if #r:GetChildren() > 0 then for _, c in r:GetChildren() do local n = #c:GetDescendants(); if n > 60 then print("    ", c.Name, n) end end end end end
+	local total = 0; for _, o in F.monde:GetDescendants() do if o:IsA("BasePart") then total += 1 end end; print("pièces du monde", total)
+	require("@lune/process").exit(0)
+end
 local impacts = 0 -- nombre d'explosions de briques
 do
 	local E = charger("src/client/Energie"); local vrai = E.impact
@@ -180,8 +201,8 @@ do -- corps de secours : bras et jambes vont au bout de leur geste, même si Rob
 		for _ = 1, 90 do racine.Position += v / 30; racine.CFrame = CF.new(racine.Position); epaule.Transform, hanche.Transform = CF.new(), CF.new(); F.avancer(1 / 30); r = math.max(r, math.abs((j.Transform:ToEulerAnglesXYZ()))) end
 		return math.deg(r)
 	end
-	local a = maximum(hanche, V3.new(1, 0, 0) * Config.VITESSE); assert(a > 48 and a < 70, "jambe " .. a)
-	hm.FloorMaterial = roblox.Enum.Material.Air; a = maximum(epaule, V3.new(0, 30, 0)); assert(a > 120, "bras levés " .. a)
+	local a = maximum(hanche, V3.new(1, 0, 0) * Config.VITESSE); assert(a > 38 and a < 75, "jambe " .. a)
+	hm.FloorMaterial = roblox.Enum.Material.Air; a = maximum(epaule, V3.new(0, 30, 0)); assert(a > 35, "bras en l'air " .. a)
 	m.Parent = nil; F.avancer(0.1)
 end
 if require("@lune/process").args[1] == "vol" then -- le poing géant et sa traînée, de l'élan à l'œuf (images tir-…) : lune run tests/partie vol

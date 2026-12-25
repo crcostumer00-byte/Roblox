@@ -37,6 +37,9 @@ local function regler()
 	pcall(function() -- anciens fichiers : l'éclairage converti par Studio
 		(Lighting :: any).LightingStyle = (Enum :: any).LightingStyle.Realistic
 	end)
+	pcall(function() -- la fluidité avant tout
+		(Lighting :: any).PrioritizeLightingQuality = false
+	end)
 	for _, o in Lighting:GetChildren() do
 		if o.ClassName == "ColorGradingEffect" then
 			o:Destroy()

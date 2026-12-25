@@ -76,7 +76,7 @@ function Monde.biome(n: number, entree: CFrame): Folder
 			local x = s * (BORD + 12 + a() * 4)
 			local grotte = i % 3 == 1
 			local modele = if grotte then "falaise-grotte" else `falaise-{1 + (i + n) % 3}`
-			if not Maillages.poser(p, modele, CF(x, -1, -(z + l / 2)) * A(0, if s == 1 then 0 else math.pi, 0), V(1.7, (h + 1) / 27, (l + 0.6) / 24), { roche = { b.roche:Lerp(NOIR, a() * 0.1) }, mousse = { b.mousse } }) then
+			if not Maillages.poser(p, modele, CF(x, -1, -(z + l / 2)) * A(0, if s == 1 then 0 else math.pi, 0), V(1.7, (h + 1) / 27, (l + 0.6) / 24), { roche = { b.roche:Lerp(NOIR, a() * 0.1) }, mousse = { b.mousse } }, true) then
 				piece(p, V(29, h, l), CF(x, h / 2 - 1, -(z + l / 2)), b.roche:Lerp(NOIR, a() * 0.14), "bloc")
 				piece(p, V(30.4, h * 0.34, l * 0.7), CF(x - s * 1.6, h * 0.17 - 1, -(z + l * 0.42)), b.roche:Lerp(BLANC, 0.1), "bloc") -- pied de falaise
 				piece(p, V(31.2, 3.4, l + 0.8), CF(x, h - 0.4, -(z + l / 2)), b.mousse, "bloc")
@@ -158,19 +158,36 @@ function Monde.construire(base: CFrame)
 	end
 	for n in Biomes.liste do
 		local entree = base * CF(0, 0, -Config.DEPART_COULOIR - (n - 1) * L)
-		table.insert(couloir.biomes, { dossier = Monde.biome(n, entree), centre = (entree * CF(0, 0, -L / 2)).Position, entree = entree, betes = {} })
+		local biome = Monde.biome(n, entree)
+		local pieces, relief = {}, biome:FindFirstChild("Relief") :: Instance
+		for _, o in biome:GetChildren() do
+			if o ~= relief then
+				table.insert(pieces, { o = o, parent = biome })
+			end
+		end
+		for _, o in relief:GetChildren() do
+			table.insert(pieces, { o = o, parent = relief })
+			o.Parent = nil -- il se pose petit à petit, quand on approche
+		end
+		for _, q in pieces do
+			q.o.Parent = nil
+		end
+		biome.Parent = dossier
+		table.insert(couloir.biomes, { dossier = biome, morceaux = pieces, poses = 0, centre = (entree * CF(0, 0, -L / 2)).Position, entree = entree, betes = {} })
 		task.wait() -- un biome par image : pas de gel au chargement
 	end
 	-- fond du monde
 	local fin = base * CF(0, 0, -Config.DEPART_COULOIR - #Biomes.liste * L)
-	piece({ parent = couloir.biomes[#couloir.biomes].dossier, origine = fin, pieces = {} }, V(LARG + 70, 52, 12), CF(0, 24, -5), Biomes.liste[#Biomes.liste].roche, "bloc")
+	local dernier = couloir.biomes[#couloir.biomes]
+	local fond = piece({ parent = dernier.dossier, origine = fin, pieces = {} }, V(LARG + 70, 52, 12), CF(0, 24, -5), Biomes.liste[#Biomes.liste].roche, "bloc")
+	fond.Parent = nil
+	table.insert(dernier.morceaux, { o = fond, parent = dernier.dossier })
 	for n, v in couloir.biomes do
 		local a = hasard(n * 31 + 5)
 		for i = 1, 5 do
 			local m = Instance.new("Model")
 			local pieces, places = Bestiaire.construire({ id = Biomes.liste[n].creatures[i % 3 + 1].id, taille = 1, teinte = 1 }, CF(0, -500, 0), m)
 			table.insert(v.betes, { modele = m, pieces = pieces, places = places, x = (a() * 2 - 1) * 32, z = -(i - 0.5) * L / 5, cadres = {}, cap = a() * 6, tourne = a() * 6, fuite = 0, pas = a() * 6, phase = a() * 10, vitesse = 4 + a() * 4 })
-			m.Parent = v.dossier
 		end
 		task.wait()
 	end
@@ -185,16 +202,40 @@ end
 local visibles, dernierTri = {}, 0
 local cielPose: CFrame? = nil
 local function trier(camera: Vector3)
-	local change = false
 	for n, v in (couloir :: any).biomes do
 		local d = (v.centre - camera).Magnitude
 		local voulu = d < (if entier then 1000 else 560)
-		if voulu ~= (visibles[n] == true) and not change then -- un biome à la fois : pas de saccade
-			change = true
-			visibles[n] = voulu
-			v.dossier.Parent = if voulu then (couloir :: any).dossier else nil
-		end
+		visibles[n] = voulu
+		v.voulu, v.loin = voulu, d
 		v.proche = d < 330
+	end
+end
+-- Pose ou retire quelques morceaux par image, le biome le plus proche d'abord : jamais tout un monde d'un coup.
+local function poser()
+	local reste = 14
+	while reste > 0 do
+		local choix = nil
+		for _, v in (couloir :: any).biomes do
+			if (if v.voulu then v.poses < #v.morceaux else v.poses > 0) and (not choix or v.loin < choix.loin) then
+				choix = v
+			end
+		end
+		if not choix then
+			return
+		end
+		for _ = 1, reste do
+			if choix.voulu and choix.poses < #choix.morceaux then
+				choix.poses += 1
+				local q = choix.morceaux[choix.poses]
+				q.o.Parent = q.parent
+			elseif not choix.voulu and choix.poses > 0 then
+				choix.morceaux[choix.poses].o.Parent = nil
+				choix.poses -= 1
+			else
+				break
+			end
+			reste -= 1
+		end
 	end
 end
 
@@ -221,14 +262,17 @@ function Monde.scene(position: Vector3?, rayon: number?)
 	plateau = if position then { ou = position, rayon = rayon or 40 } else nil
 	if not position then
 		for _, x in obstacles do
-			x.o.LocalTransparencyModifier = 0
+			x.o.LocalTransparencyModifier = if Maillages.caches[x.o] then 1 else 0
 		end
 		table.clear(obstacles)
 	end
 end
 -- À appeler pendant le vol : relève les pièces de décor autour de l'arrivée.
+local releve = 0
 function Monde.reperer(position: Vector3)
 	table.clear(obstacles)
+	releve += 1
+	local numero = releve
 	local dossiers = { workspace:FindFirstChild("Ville") }
 	for n, v in (couloir :: any).biomes do
 		if visibles[n] and (v.centre - position).Magnitude < 420 then
@@ -237,14 +281,27 @@ function Monde.reperer(position: Vector3)
 	end
 	table.insert(dossiers, (couloir :: any).dossier)
 	local vus: { [Instance]: boolean } = {}
+	task.spawn(function() -- quelques centaines de pièces par image : le vol reste fluide
+	local n = 0
 	for _, d in dossiers do
 		for _, o in d:GetDescendants() do
+			n += 1
+			if n % 400 == 0 then
+				task.wait()
+				if numero ~= releve or not o.Parent then
+					if numero ~= releve then
+						return
+					end
+					continue
+				end
+			end
 			if o:IsA("BasePart") and not vus[o] and o.Transparency < 1 and (o.CFrame.Position - position).Magnitude < 170 and o.CFrame.Position.Y + o.Size.Y / 2 > position.Y + 1.6 and math.max(o.Size.X, o.Size.Z) < 120 then
 				vus[o] = true
 				table.insert(obstacles, { o = o, voile = 0 })
 			end
 		end
 	end
+	end)
 end
 -- La vue est-elle bouchée ? Test exact de la boîte de chaque pièce, un peu agrandie.
 function Monde.degager(camera: Vector3, cible: Vector3)
@@ -256,6 +313,9 @@ function Monde.degager(camera: Vector3, cible: Vector3)
 	local axe, pres = (cible - camera).Unit, (cible - camera).Magnitude * 0.5
 	for _, x in obstacles do
 		local o = x.o
+		if Maillages.caches[o] then
+			continue
+		end
 		local a, d = o.CFrame:PointToObjectSpace(camera), o.CFrame:VectorToObjectSpace((cible - camera) * 0.86)
 		local demi = o.Size / 2 + V(3, 3, 3)
 		local entre, sort = 0, 1
@@ -276,7 +336,7 @@ function Monde.degager(camera: Vector3, cible: Vector3)
 			bouche = d2 > 0 and d2 - math.max(o.Size.X, o.Size.Z) / 2 < pres and (vers - axe * d2).Magnitude - o.Size.Magnitude / 2 < d2 * 0.75
 		end
 		local voulu = if bouche then 1 else 0
-		if x.voile ~= voulu then
+		if x.voile ~= voulu or (voulu == 1 and o.LocalTransparencyModifier == 0) then
 			x.voile = if voulu > x.voile then math.min(1, x.voile + 0.34) else math.max(0, x.voile - 0.2)
 			o.LocalTransparencyModifier = x.voile
 		end
@@ -293,6 +353,7 @@ RunService.Heartbeat:Connect(function(dt)
 		dernierTri = t
 		trier(camera)
 	end
+	poser()
 	-- le ciel peint suit la caméra : on ne sort jamais du décor
 	if ciel then
 		local loin = couloir.base:PointToObjectSpace(camera).Z < -20
@@ -303,13 +364,18 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 	end
 	for _, v in couloir.biomes do
-		if not v.proche then
+		if not v.proche then -- trop loin : ses créatures ne sont ni dessinées ni animées
+			for _, b in if v.vivant then v.betes else {} do
+				b.cachee, b.modele.Parent = true, nil
+			end
+			v.vivant = false
 			continue
 		end
+		v.vivant = true
 		for _, b in v.betes do
 			local ici = (v.entree * CF(b.x, SOL, b.z)).Position
 			local cachee = plateau ~= nil and (ici - plateau.ou).Magnitude < plateau.rayon
-			if cachee ~= (b.cachee == true) then
+			if cachee ~= (b.cachee ~= false) then
 				b.cachee = cachee
 				b.modele.Parent = if cachee then nil else v.dossier
 			end

@@ -16,7 +16,7 @@ local function reprendre(co, ...)
 	if ok then return end
 	local pile = debug.traceback(co, tostring(e))
 	-- un monstre vendu juste avant son cri : Roblox répond « plus dans le monde » pour un objet détruit, lune lève une erreur
-	if pile:find("has been destroyed", 1, true) and pile:find("EffetsMonstres", 1, true) then return end
+	if pile:find("has been destroyed", 1, true) and (pile:find("EffetsMonstres", 1, true) or pile:find("Figurine", 1, true)) then return end
 	error(pile, 0)
 end
 local function planifier(delai, f, ...)

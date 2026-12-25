@@ -137,7 +137,7 @@ end
 ---------------------------------------------------------------- l'onde de choc
 -- Un vrai poing géant et sa traînée, rien d'autre. Il naît petit en vrillant, comme un vrai direct, puis file droit.
 -- style (facultatif, voir Cosmetiques) ; vitrine : vrai dans une fenêtre 3D de l'interface, sans traînée ; peau : celle du joueur local par défaut.
-local TRAINEE = 22
+local TRAINEE = 15
 local function construireOnde(parent: Instance, couleur: Color3, e: number, style, vitrine: boolean?, peau: Color3?)
 	local poser = Energie.geant(parent, couleur, peau or Energie.peau(Players.LocalPlayer), style, if vitrine then -1 else TRAINEE)
 	return function(cf: CFrame, t: number)
@@ -489,7 +489,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 			flanc = if (Monde.point(-20, 5, la.Z).Position - ici).Magnitude <= (Monde.point(20, 5, la.Z).Position - ici).Magnitude then 1 else -1
 		end
 		local depart = Bestiaire.doux(x * duree / (if flanc == 1 then 0.95 else 1.25))
-		local angle = 2.1 * flanc * (1 - depart) + (0.5 + 0.12 * math.sin(t * 0.8)) * depart
+		local angle = 2.1 * flanc * (1 - depart) + (0.6 + 0.12 * math.sin(t * 0.8)) * depart
 		angle *= 0.4 + 0.6 * math.max(libre, 1 - depart) -- entre les arbres de l'avenue, elle reste dans l'axe
 		local leve = if flanc == 1 then 0 else math.sin(depart * math.pi) -- elle passe par-dessus et derrière lui
 		local loin = 24 + 11 * depart * math.min(1, vite) + 2 * plonge + 3 * leve

@@ -179,10 +179,35 @@ def accrocher(plans, pcs):
     g = lambda p: (p[0], p[1], max(p[2], -3.05))  # jamais dans le mur
     return [[(t, g(f(p, t)), f(c, t), *r) for t, p, c, *r in q] for q in plans]
 
-def cuire(cles, duree):
-    images = []; avant = None
+def amortir(p, u, fin):
+    """après le contact, le corps ne se fige pas : le buste dépasse, revient, et les genoux encaissent. u : secondes depuis le contact"""
+    f = np.exp(-7*u)*np.clip((fin-u)/.15, 0, 1); p = {k: v.copy() for k, v in p.items()}
+    p["tR"] += np.array([9, -4, 2.])*np.sin(19*u)*f; p["bR"][0] += 5*np.sin(19*u-.6)*f*min(1, u*12); p["hR"] += np.array([0, 5, 0.])*np.sin(19*u-1)*f*min(1, u*12)
+    p["bassin"] += np.array([0, -.16, -.14])*np.sin(15*u)*f; return p
+
+def glisser(a, b, u):
+    """d'une rotation à l'autre par le plus court chemin"""
+    p, q = quat(a), quat(b); q = -q if p @ q < 0 else q; w = np.arccos(np.clip(p @ q, -1, 1))
+    r = p+(q-p)*u if w < 1e-3 else (p*np.sin((1-u)*w)+q*np.sin(u*w))/np.sin(w); x, y, z, s = r/np.linalg.norm(r)
+    return np.array([[1-2*(y*y+z*z), 2*(x*y-z*s), 2*(x*z+y*s)], [2*(x*y+z*s), 1-2*(x*x+z*z), 2*(y*z-x*s)], [2*(x*z-y*s), 2*(y*z+x*s), 1-2*(x*x+y*y)]])
+
+def membres(cles, fixes, t, L):
+    """entre deux poses clés, les bras tournent aux articulations au lieu de viser un point : la main qui passe près de l'épaule
+    ne retourne plus le bras d'un coup. Pareil pour une jambe en l'air ; un pied posé reste calculé par sa place au sol."""
+    for i, ((t0, _, a), (t1, e, b)) in enumerate(zip(cles, cles[1:])):
+        if t <= t1+1e-9:
+            u = 0. if e == "fixe" else EASE[e](max(0, (t-t0)/(t1-t0)))
+            for c, p in (("Right", "pD"), ("Left", "pG")):
+                noms = [c+"Shoulder", c+"Elbow"]+([c+"Hip", c+"Knee", c+"Ankle"] if max(a[p][1], b[p][1]) > .6 and a["bassin"][1] > 2.2 or min(a[p][1], b[p][1]) > .6 else [])
+                for n in noms: L[n] = glisser(fixes[i][n], fixes[i+1][n], u)
+            return
+
+def cuire(cles, duree, contact=None):
+    images = []; avant = None; fixes = [resoudre(p)[1] for _, _, p in cles]
     for i in range(int(round(duree*FPS))+1):
-        dec, L = resoudre(interpoler(cles, i/FPS)); q = []
+        p = interpoler(cles, i/FPS); u = i/FPS-contact if contact is not None else -1
+        if u > 0: p = amortir(p, u, duree-contact)
+        dec, L = resoudre(p); membres(cles, fixes, i/FPS, L); q = []
         for j, a in enumerate(ORDRE):
             k = quat(L[a])
             if avant is not None and k @ avant[j] < 0: k = -k
@@ -198,7 +223,7 @@ if __name__ == "__main__":
     L = ["-- GENERE par outils/attaques/attaques.py : ne pas modifier a la main.", "-- images : décalage du bassin (3) puis un quaternion (4) par articulation, à la suite.",
          "return {", f"\tips = {FPS},", "\tarticulations = { "+", ".join(f'"{a}"' for a in ORDRE)+" },", "\tordre = { "+", ".join(f'"{n}"' for n in NOMS)+" },", "\tattaques = {"]
     for nom, a in tout.items():
-        im = cuire(a["cles"], a["duree"]); pcs = [pieces(d, l) for d, l, _ in im]; a["camera"] = accrocher(a["camera"], pcs)
+        im = cuire(a["cles"], a["duree"], a["touches"][-1] if a["touches"] else None); pcs = [pieces(d, l) for d, l, _ in im]; a["camera"] = accrocher(a["camera"], pcs)
         for t in a["touches"]:
             P = pcs[round(t*FPS)]; bouts = [P[c+"Hand"][0] for c in ("Right", "Left")]; print(f"{nom:8s} contact {t:.2f} s : main à z = {min(b[2] for b in bouts):.2f}")
         bas = min(min((p+R @ (np.array(s)*np.array(TAILLES[k])/2))[1] for s in [(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]) for P in pcs for k, (p, R) in P.items() if k in TAILLES); print(f"{nom:8s} {len(im)} images, point le plus bas {bas:.2f}")

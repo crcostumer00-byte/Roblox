@@ -64,5 +64,5 @@ def pieces(dec, L, racine=V(0, 3, 0)):
         pa, pi, c0, c1 = ART[a]; p, R = P[pa]; R2 = R @ L[a]; o = p+R @ (V(*c0)+(dec if a == "Root" else 0)); P[pi] = (o-R2 @ V(*c1), R2)
     return P
 
-EASE = {"lin": lambda u: u, "in": lambda u: u**3, "in2": lambda u: u*u, "out": lambda u: 1-(1-u)**3, "io": lambda u: u*u*(3-2*u),
+EASE = {"lin": lambda u: u, "in": lambda u: u**2.2, "in2": lambda u: u*u, "out": lambda u: 1-(1-u)**3, "io": lambda u: u*u*(3-2*u),
         "snap": lambda u: 1-(1-u)**5, "dep": lambda u: 1+2.2*(u-1)**3+1.2*(u-1)**2, "fixe": lambda u: 0*u}

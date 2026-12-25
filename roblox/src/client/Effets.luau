@@ -467,27 +467,6 @@ function Effets.faisceau(parent: Instance, pied: CFrame, haut: number, couleur: 
 	end
 end
 
--- Ruban de couleur derrière une main ou un pied : plein au départ, en pointe à la fin.
-function Effets.sillage(membre: BasePart, couleur: Color3, duree: number)
-	local h, b = Instance.new("Attachment"), Instance.new("Attachment")
-	h.Position, b.Position = V(0, 0.42, 0), V(0, -0.42, 0)
-	local t = Instance.new("Trail")
-	t.Attachment0, t.Attachment1 = h, b
-	t.Color = ColorSequence.new(couleur:Lerp(BLANC, 0.55), couleur)
-	t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(0.6, 0.6), NumberSequenceKeypoint.new(1, 1) })
-	t.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) })
-	t.Lifetime, t.MinLength, t.LightInfluence = 0.24, 0.05, 0.4
-	t.FaceCamera = true
-	h.Parent, b.Parent, t.Parent = membre, membre, membre
-	task.delay(duree, function()
-		t.Enabled = false
-		task.wait(0.3)
-		t:Destroy()
-		h:Destroy()
-		b:Destroy()
-	end)
-end
-
 -- Dalles du sol qui basculent vers l'extérieur sous le choc, puis retombent. ouvert : garde libre le côté de la caméra (+z, +x).
 function Effets.solSouleve(cf: CFrame, rayon: number, couleur: Color3, ouvert: boolean?, duree: number?)
 	local n, tient = math.clamp(math.floor(rayon * 1.5), 9, 20), duree or 0.9

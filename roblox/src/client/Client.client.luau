@@ -346,6 +346,9 @@ local function relacher()
 				Effets.finPrise(true)
 				Poing.arreter(personnage)
 				liberer()
+				if Economie.verdict(precision) == "PARFAIT" or Biomes.parId[d.creature.id].rarete >= 3 then
+					Corps.geste(personnage, "Danse", 9) -- danse de victoire, jusqu'à ce qu'il bouge
+				end
 				Mondes.tropCourt(d.biome)
 			end)
 		end, rythme)
@@ -399,7 +402,7 @@ local function majEntrainement()
 	local suivant = Biomes.liste[n + 1]
 	Interface.entrainement(if suivant then `VERS LE MONDE {n + 1}` else "DERNIER MONDE", avancee, if suivant then `{Economie.format(portee)} / {Economie.format(suivant.seuil)}` else Economie.format(portee))
 end
-local dernierCoup = 0
+local dernierCoup, dernierEnchaine, enchaine = 0, 0, 0
 local function coupEntrainement()
 	local personnage = valide()
 	local base = maBase()
@@ -409,11 +412,14 @@ local function coupEntrainement()
 	dernierCoup = os.clock()
 	Evenements.Entrainer:FireServer()
 	local niveau = moi:GetAttribute("Mannequin") or 1
-	Poing.frapper(personnage, "Eclair", function() end, function()
+	enchaine = if os.clock() - dernierEnchaine < 1.2 then enchaine % #Poing.ENTRAINEMENT + 1 else 1 -- droite, gauche, pied : un vrai enchaînement
+	dernierEnchaine = os.clock()
+	local coup = Poing.ENTRAINEMENT[enchaine]
+	Poing.frapper(personnage, coup, function() end, function()
 		if etat ~= "entrainement" then
 			return
 		end
-		local main = Poing.main(personnage, "Eclair")
+		local main = Poing.main(personnage, coup)
 		if main then
 			Effets.couronne(main.Position + base.LookVector * 0.4, -base.LookVector, 0.8, C.jaune)
 		end
@@ -421,7 +427,7 @@ local function coupEntrainement()
 		Sons.mannequin(niveau)
 		local bonus = Objets.bonus(moi:GetAttribute("Attaques"), moi:GetAttribute("Gant")) * Economie.bonusIndex(moi:GetAttribute("Index"))
 		Interface.envoler("+" .. Economie.format(Economie.mannequins[niveau].gain * bonus * Premium.effets(moi, workspace:GetServerTimeNow()).entrainement), Interface.COULEURS.portee, 0.5 + math.random() * 0.12, 0.42, "portee")
-	end)
+	end, 1.5)
 end
 
 local function entrainer()
@@ -779,6 +785,9 @@ changer("libre")
 retrouvailles()
 Palmares.construire()
 Interface.chezSoi(false)
+Corps.couleur = function(joueur) -- le sillage de course prend la couleur du gant, ou celle de l'attaque choisie
+	return Gants.sillage(joueur) or Spectacle.couleur(joueur and joueur:GetAttribute("Attaque") or "Eclair")
+end
 Corps.demarrer()
 Gants.demarrer()
 Cosmetiques.demarrer()

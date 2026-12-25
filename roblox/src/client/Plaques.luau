@@ -7,7 +7,8 @@ local Maillages = require(script.Parent.Maillages)
 
 local Plaques = { origine = Vector3.zero }
 
-local CASE, PAS, RAYON = 8, 2, 104
+local CASE, PAS, RAYON = 8, 2, 96
+local PRES = 44 -- au-delà, seul le dessus des plots est dessiné
 local N = math.ceil(RAYON * 2 / CASE)
 local LOIN = CFrame.new(0, -400, 0)
 
@@ -51,9 +52,9 @@ local function lire(x: number, z: number, c: number): (Zone?, boolean)
 	return nil, false
 end
 
-type Case = { i: number?, j: number?, grand: BasePart, petits: { BasePart }? }
+type Case = { i: number?, j: number?, pres: boolean?, grand: BasePart, loin: BasePart, petits: { BasePart }? }
 local cases: { Case } = {}
-local modeleGrand: BasePart?, modelePetit: BasePart? = nil, nil
+local modeleGrand: BasePart?, modelePetit: BasePart?, modeleLoin: BasePart? = nil, nil, nil
 local dossier: Folder? = nil
 
 local function poser(o: BasePart, q: Zone, x: number, z: number, c: number)
@@ -71,14 +72,16 @@ local function ranger(o: BasePart)
 	end
 end
 
-local function remplir(k: Case, i: number, j: number)
-	k.i, k.j = i, j
+local function remplir(k: Case, i: number, j: number, pres: boolean)
+	k.i, k.j, k.pres = i, j, pres
 	local x, z = Plaques.origine.X + i * CASE, Plaques.origine.Z + j * CASE
 	local q, bord = lire(x, z, CASE)
 	if q and q.couleur then
-		poser(k.grand, q, x, z, CASE)
+		poser(if pres then k.grand else k.loin, q, x, z, CASE)
+		ranger(if pres then k.loin else k.grand)
 	else
 		ranger(k.grand)
+		ranger(k.loin)
 	end
 	if bord then
 		local petits = k.petits
@@ -113,6 +116,8 @@ local function suivre()
 	local vue = camera.LookVector * Vector3.new(1, 0, 1)
 	local p = camera.Position + (if vue.Magnitude > 0.05 then vue.Unit else Vector3.zero) * 52 - Plaques.origine -- surtout devant
 	local ci, cj = math.floor(p.X / CASE), math.floor(p.Z / CASE)
+	local oeil = camera.Position - Plaques.origine
+	local oi, oj = math.floor(oeil.X / CASE), math.floor(oeil.Z / CASE)
 	if ci == centreI and cj == centreJ then
 		return
 	end
@@ -122,8 +127,9 @@ local function suivre()
 		for b = 0, N - 1 do
 			local i, j = ci - demi + a, cj - demi + b
 			local k = cases[i % N * N + j % N + 1]
-			if k.i ~= i or k.j ~= j then
-				remplir(k, i, j)
+			local pres = (i - oi) ^ 2 + (j - oj) ^ 2 < (PRES / CASE) ^ 2 and oeil.Y < 60
+			if k.i ~= i or k.j ~= j or k.pres ~= pres then
+				remplir(k, i, j, pres)
 			end
 		end
 	end
@@ -144,8 +150,8 @@ function Plaques.cacher()
 end
 
 function Plaques.demarrer()
-	modeleGrand, modelePetit = Maillages.tapis(CASE / PAS, PAS), Maillages.tapis(CASE / PAS / 2, PAS)
-	if not modeleGrand or not modelePetit then
+	modeleGrand, modelePetit, modeleLoin = Maillages.tapis(CASE / PAS, PAS), Maillages.tapis(CASE / PAS / 2, PAS), Maillages.tapis(CASE / PAS, PAS, true)
+	if not modeleGrand or not modelePetit or not modeleLoin then
 		return -- Roblox refuse les maillages : le sol reste lisse
 	end
 	local f = Instance.new("Folder")
@@ -155,7 +161,10 @@ function Plaques.demarrer()
 		local o = modeleGrand:Clone()
 		o.CFrame = LOIN
 		o.Parent = f
-		cases[n] = { grand = o }
+		local l = modeleLoin:Clone()
+		l.CFrame = LOIN
+		l.Parent = f
+		cases[n] = { grand = o, loin = l }
 	end
 	f.Parent = workspace
 	RunService.Heartbeat:Connect(suivre)

@@ -1,12 +1,15 @@
--- Mesure la fluidité et allège le décor quand l'appareil peine. Dans Studio, un relevé s'écrit dans la console.
+-- Mesure la fluidité et allège le décor quand l'appareil peine, par petites marches. Dans Studio, un relevé s'écrit dans la console.
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
+
+local Maillages = require(script.Parent.Maillages)
 
 local Fluidite = { niveau = 0 }
 
 local FENETRE = 6 -- secondes par mesure
-local SEUIL = 27 -- images par seconde en dessous desquelles on allège
--- Ce qu'on retire, dans l'ordre : petites plantes, puis ombres.
+-- Images par seconde en dessous desquelles on allège, marche après marche : le détail se resserre autour du joueur, puis les
+-- petites plantes disparaissent, puis les ombres.
+local SEUILS = { 50, 44, 36, 28 }
 local details: { Instance } = {}
 function Fluidite.detail(o: Instance)
 	table.insert(details, o)
@@ -14,7 +17,9 @@ end
 
 local function alleger()
 	Fluidite.niveau += 1
-	if Fluidite.niveau == 1 then
+	if Fluidite.niveau <= 2 then
+		Maillages.portee = if Fluidite.niveau == 1 then 0.75 else 0.55
+	elseif Fluidite.niveau == 3 then
 		for _, o in details do
 			o.Parent = nil
 		end
@@ -40,8 +45,8 @@ function Fluidite.demarrer(moment: () -> string)
 			releves += 1
 			print(string.format("[PoingFinal] fluidité : %d images/s, pire image %d ms, %d images lentes, %s", math.round(ips), math.round(pire * 1000), lentes, moment()))
 		end
-		suite = if ips < SEUIL then suite + 1 else 0
-		if suite >= 2 and Fluidite.niveau < 2 then
+		suite = if ips < (SEUILS[Fluidite.niveau + 1] or 0) then suite + 1 else 0
+		if suite >= 2 then
 			suite = 0
 			alleger()
 		end

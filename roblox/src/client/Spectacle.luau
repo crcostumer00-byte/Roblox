@@ -6,6 +6,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Partage").Config)
 local Attaques = require(ReplicatedStorage:WaitForChild("Partage").Attaques)
 local Effets = require(script.Parent.Effets)
 local Energie = require(script.Parent.Energie)
+local Sillages = require(script.Parent.Sillages)
 local C = Config.COULEURS
 
 local rgb = Color3.fromRGB
@@ -30,7 +31,7 @@ local RYTHMES = { Eclair = 0.34, Toupie = 0.62, Dragon = 0.56, Pluie = 0.75, Met
 
 local Spectacle = {}
 
-type Contexte = { personnage: Model, sol: CFrame, couleur: Color3, trainee: Color3, vivant: () -> boolean }
+type Contexte = { nom: string, personnage: Model, sol: CFrame, couleur: Color3, trainee: Color3, vivant: () -> boolean }
 
 local function main(c: Contexte, nom: string): BasePart?
 	local p = c.personnage:FindFirstChild(nom)
@@ -40,7 +41,7 @@ local function sillages(c: Contexte, noms: { string }, duree: number)
 	for _, nom in noms do
 		local p = main(c, nom)
 		if p then
-			Effets.sillage(p, c.trainee, duree)
+			Sillages.membre(p, c.trainee, duree / Spectacle.rythme(c.nom))
 		end
 	end
 end
@@ -79,7 +80,7 @@ local DEROULE: { [string]: { any } } = {
 
 -- vivant() : faux si l'attaque a été interrompue. trainee : couleur donnée par le gant.
 function Spectacle.jouer(personnage: Model, nom: string, sol: CFrame, trainee: Color3?, vivant: () -> boolean)
-	local c: Contexte = { personnage = personnage, sol = sol, couleur = COULEURS[nom], trainee = trainee or COULEURS[nom], vivant = vivant }
+	local c: Contexte = { nom = nom, personnage = personnage, sol = sol, couleur = COULEURS[nom], trainee = trainee or COULEURS[nom], vivant = vivant }
 	for _, etape in DEROULE[nom] do
 		task.delay(etape[1] / Spectacle.rythme(nom), function()
 			if vivant() and personnage.Parent then

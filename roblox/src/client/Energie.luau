@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local Corps = require(script.Parent.Corps)
 local Effets = require(script.Parent.Effets)
 local Maillages = require(script.Parent.Maillages)
+local Sillages = require(script.Parent.Sillages)
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local rgb = Color3.fromRGB
 local BLANC = Color3.new(1, 1, 1)
@@ -85,36 +86,6 @@ function Energie.peau(joueur: Player?): Color3
 	return Corps.peau(joueur and joueur.Character)
 end
 
-local S = NumberSequence.new
-local ARC = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, rgb(240, 96, 84)), ColorSequenceKeypoint.new(0.25, rgb(246, 196, 74)), ColorSequenceKeypoint.new(0.5, rgb(96, 206, 110)),
-	ColorSequenceKeypoint.new(0.75, rgb(86, 160, 240)), ColorSequenceKeypoint.new(1, rgb(190, 104, 230)),
-})
--- Un ruban tendu entre deux points de la pièce porteuse. voile : transparence à la naissance.
-local function ruban(porteur: BasePart, couleur: ColorSequence, voile: number, fin: number): (number, Vector3, number) -> ()
-	local a, b, t = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Trail")
-	a.Parent, b.Parent = porteur, porteur
-	t.Attachment0, t.Attachment1 = a, b
-	t.Color, t.LightEmission, t.LightInfluence = couleur, 0.15, 0.4
-	t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, voile), NumberSequenceKeypoint.new(0.5, voile + (1 - voile) * 0.45), NumberSequenceKeypoint.new(1, 1) })
-	t.WidthScale = S(1, fin)
-	t.FaceCamera, t.MinLength = true, 0.4
-	t.Parent = porteur
-	return function(demi: number, centre: Vector3, vie: number)
-		a.CFrame, b.CFrame = CF(centre + V(0, demi, 0)), CF(centre - V(0, demi, 0))
-		t.Lifetime = vie
-	end
-end
-local function porteur(parent: Instance): BasePart
-	local o = Instance.new("Part")
-	o.Name = "Sillage"
-	o.Size, o.Transparency = V(0.2, 0.2, 0.2), 1
-	o.Anchored, o.CanCollide, o.CanTouch, o.CanQuery, o.CastShadow = true, false, false, false, false
-	o.CFrame = CF(0, -60, 0)
-	o.Parent = parent
-	return o
-end
-
 -- couleur : bandages et traînée. style (voir Cosmetiques) : arc = les couleurs défilent, sombre = poing noir ; un style acheté
 -- teinte aussi la peau. trainee : longueur en studs derrière un poing de taille 1 ; 0 : aucune ; -1 : seulement l'air du poignet.
 -- Renvoie poser(cadre, taille, t) ; le poing frappe vers -z.
@@ -122,7 +93,7 @@ function Energie.geant(parent: Instance, couleur: Color3, peau: Color3, style, t
 	local arc, nuit = style ~= nil and style.arc == true, if style ~= nil and style.sombre then 0.32 else 1
 	local m = Instance.new("Model")
 	m.Name = "PoingGeant"
-	local vif, clair = franc(couleur, 0.92), franc(couleur, 1):Lerp(BLANC, 0.45)
+	local vif = franc(couleur, 0.92)
 	local teinteH, teinteS = couleur:ToHSV()
 	local fort = Color3.fromHSV(teinteH, if teinteS < 0.12 then teinteS else math.clamp(teinteS * 1.15, 0.6, 0.88), 1) -- l'air du coup, franc mais mat
 	if style then
@@ -149,15 +120,7 @@ function Energie.geant(parent: Instance, couleur: Color3, peau: Color3, style, t
 			places[i], tailles[i] = x.cf, x.taille
 		end
 	end
-	local sillage, voiles, fils = nil :: BasePart?, {}, {}
-	if trainee > 0 then
-		local p = porteur(m)
-		sillage = p
-		-- trois rubans l'un dans l'autre : bords doux, cœur clair
-		local teinte = if arc then ARC else ColorSequence.new(fort, franc(couleur, 0.85))
-		voiles = { { ruban(p, teinte, 0.76, 0), 1.5, 1 }, { ruban(p, teinte, 0.6, 0), 0.95, 0.85 }, { ruban(p, ColorSequence.new(clair), 0.35, 0), 0.4, 0.65 } }
-		fils = { ruban(p, ColorSequence.new(clair), 0.35, 0.2), ruban(p, ColorSequence.new(clair), 0.35, 0.2) }
-	end
+	local comete = if trainee > 0 then Sillages.comete(m, couleur, arc) else nil
 	m.Parent = parent
 	local taille, ici, avant, vitesse = 0, nil :: Vector3?, 0, 150
 	return function(cf: CFrame, e: number, t: number)
@@ -173,20 +136,13 @@ function Energie.geant(parent: Instance, couleur: Color3, peau: Color3, style, t
 				o.Color = Color3.fromHSV((t * 0.12 + (if i == 2 then 0.12 else 0)) % 1, if i == 2 then 0.22 else 0.55, 0.98)
 			end
 		end
-		if sillage then
+		if comete then
 			if ici and t > avant then -- la traînée garde sa longueur, quelle que soit la vitesse
 				vitesse += ((cf.Position - ici :: Vector3).Magnitude / (t - avant) - vitesse) * 0.3
 			end
 			ici, avant = cf.Position, t
 			local vie = math.clamp(trainee * e / math.max(vitesse, 1), 0.03, 0.8)
-			sillage.CFrame = cf * CF(0, 0, 4.4 * e)
-			for _, x in voiles do
-				x[1](x[2] * e, Vector3.zero, vie * x[3])
-			end
-			for i, fil in fils do
-				local a = t * 9 + i * PI
-				fil(0.1 * e, V(math.cos(a) * 2.6, math.sin(a) * 2.6, -2) * e, vie)
-			end
+			comete(cf * CF(0, 0, 4.2 * e), e, vie)
 		end
 	end
 end
@@ -262,7 +218,7 @@ function Energie.charger(main: BasePart, sol: CFrame, couleur: Color3, rang: num
 			if not eclate then
 				eclate = os.clock() - depart
 				depuis = CF(main.Position) * sol.Rotation
-				onde = Energie.geant(m, couleur, peau or PEAU, style, -1)
+				onde = Energie.geant(m, couleur, peau or PEAU, style, 12)
 			end
 		end,
 		finir = function()
@@ -274,11 +230,15 @@ end
 ---------------------------------------------------------------- le contact
 -- face : point d'impact, +z vers le joueur. force 0 à 1. Un choc net : un anneau, des traits d'air, la poussière chassée des pieds.
 function Energie.impact(face: CFrame, sol: CFrame, couleur: Color3, rang: number, force: number)
-	local clair = franc(couleur, 0.98):Lerp(BLANC, 0.3)
+	local tons = Sillages.palette(couleur)
+	local clair = tons[1]:Lerp(BLANC, 0.2)
 	local grand = (0.8 + 0.4 * force) * (0.85 + rang * 0.2)
 	Effets.sol = sol.Position.Y
 	Effets.onde(face * CF(0, 0, -1.5), 0.8, 7.5 * grand, clair, 0.42)
-	Effets.traits(face, 12 + rang * 2, 3 * grand, 6 * grand, clair, 0.34)
+	Effets.onde(face * CF(0, 0, -2.6), 0.5, 5 * grand, tons[4], 0.5) -- un second anneau, d'une couleur voisine
+	for i = 1, 3 do -- traits d'air de trois couleurs
+		Effets.traits(face, 4 + rang, 3 * grand, 6 * grand, tons[i], 0.34)
+	end
 	Effets.nuages((sol * CF(0, 0.3, 0)).Position, sol.LookVector * 3, 9 + rang * 3, rgb(226, 206, 178), 0.9 + rang * 0.12)
 	Effets.eclat(face.Position, 2.4 * grand, clair, 0.3)
 	Effets.particules("cailloux", 5 + rang * 4, sol * CF(0, 0.4, 0.8), rgb(196, 176, 158), sol.Position.Y)

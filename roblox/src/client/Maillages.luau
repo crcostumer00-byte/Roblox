@@ -20,6 +20,15 @@ local CODE = {}
 for i = 1, 64 do
 	CODE[("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"):byte(i)] = i - 1
 end
+-- Pendant la partie, la fabrication rend la main toutes les 3 ms de travail : on ne la sent pas.
+local douces: { [thread]: number } = {}
+local function souffler()
+	local t = douces[coroutine.running()]
+	if t and os.clock() - t > 0.003 then
+		task.wait()
+		douces[coroutine.running()] = os.clock()
+	end
+end
 local function decoder(texte: string): buffer
 	local n = #texte // 4 * 3
 	local b = buffer.create(n)
@@ -29,6 +38,9 @@ local function decoder(texte: string): buffer
 		buffer.writeu8(b, i * 3, x // 65536)
 		buffer.writeu8(b, i * 3 + 1, x // 256 % 256)
 		buffer.writeu8(b, i * 3 + 2, x % 256)
+		if i % 1024 == 0 then
+			souffler()
+		end
 	end
 	return b
 end
@@ -181,6 +193,7 @@ local function lire(nom: string, miroir: boolean?): { Brut }
 		end
 		retourner(m)
 		table.insert(r, m)
+		souffler()
 	end
 	return r
 end
@@ -234,6 +247,9 @@ local function aretes(m: Brut): { Vector3 }
 				voisins[f[k]] = { (i + 2) // 3 }
 			end
 		end
+		if i % 768 == 1 then
+			souffler()
+		end
 	end
 	local r = table.create(#f)
 	for i, sommet in f do
@@ -245,6 +261,9 @@ local function aretes(m: Brut): { Vector3 }
 			end
 		end
 		r[i] = total.Unit
+		if i % 512 == 0 then
+			souffler()
+		end
 	end
 	return r
 end
@@ -255,6 +274,9 @@ local function fabriquer(m: Brut, teinte: ((number) -> Color3)?): MeshPart
 	local points, couleurs = table.create(#m.sommets), table.create(#m.sommets)
 	for i, v in m.sommets do
 		points[i] = maille:AddVertex(v)
+		if i % 256 == 0 then
+			souffler()
+		end
 	end
 	for i, c in m.teintes do
 		couleurs[i] = maille:AddColor(if teinte then teinte(i) else c, 1)
@@ -277,6 +299,9 @@ local function fabriquer(m: Brut, teinte: ((number) -> Color3)?): MeshPart
 		maille:SetFaceColors(face, { couleurs[coins[i]], couleurs[coins[i + 1]], couleurs[coins[i + 2]] })
 		if plans then
 			maille:SetFaceNormals(face, { normale(plans[i]), normale(plans[i + 1]), normale(plans[i + 2]) })
+		end
+		if i % 384 == 1 then
+			souffler()
 		end
 	end
 	local ok, p = pcall(piece, maille)
@@ -324,6 +349,7 @@ local function geant(nom: string): boolean
 end
 local function travailler()
 	actif = true
+	douces[coroutine.running()] = os.clock()
 	while #file > 0 do
 		local c = table.remove(file, 1) :: Commande
 		local s = sorte(c.nom)
@@ -344,6 +370,7 @@ local function travailler()
 		task.wait()
 	end
 	actif = false
+	douces[coroutine.running()] = nil
 	print(`[PoingFinal] gants : {faitsPar[GANT]} fabriqués, {rates[GANT]} refusés ; monstres : {faitsPar[MONSTRE]} fabriqués, {rates[MONSTRE]} refusés | {raison}`)
 end
 
@@ -428,9 +455,12 @@ function Maillages.preparerTout(limite: number)
 	end)
 	local faits, fini, manques, depart = 0, false, 0, os.clock()
 	Maillages.preparerBriques()
-	task.spawn(function()
+	local suivant, ouvriers = 0, 3 -- trois modèles à la fois : Roblox travaille pendant que le jeu lit le suivant
+	local function ouvrier()
 		local debut = os.clock()
-		for i, nom in noms do
+		while suivant < #noms do
+			suivant += 1
+			local nom = noms[suivant]
 			local ok, e = pcall(preparer, nom)
 			if not ok then
 				Maillages.erreur = Maillages.erreur or `{nom} : {e}`
@@ -441,11 +471,15 @@ function Maillages.preparerTout(limite: number)
 			else
 				faits += 1
 			end
-			Maillages.avancee = i / #noms
+			Maillages.avancee = math.max(Maillages.avancee, (faits + manques) / #noms)
 			if os.clock() - debut > 0.012 then
 				task.wait()
 				debut = os.clock()
 			end
+		end
+		ouvriers -= 1
+		if ouvriers > 0 then
+			return
 		end
 		fini = true
 		print(`[PoingFinal] sculptures : {faits}/{#noms} modèles, {comptes.fige} pièces figées, {comptes.fixe} fixes, {math.floor((os.clock() - depart) * 10) / 10} s, refus : {refus.fige or "aucun"} | {Maillages.erreur or "aucune erreur"}`)
@@ -454,7 +488,10 @@ function Maillages.preparerTout(limite: number)
 				commander(v.Name, false, false, nil, true)
 			end
 		end
-	end)
+	end
+	for _ = 1, ouvriers do
+		task.spawn(ouvrier)
+	end
 	local t = os.clock()
 	while not fini and os.clock() - t < limite do
 		task.wait()
@@ -513,7 +550,7 @@ end
 
 ---------------------------------------------------------------- briques blanches, à teinter avec Color
 -- nx x nz plots espacés de pas ; haut : hauteur de la brique sous les plots (0 : plots seuls) ; plot : hauteur d'un plot.
-local function moule(nx: number, nz: number, pas: number, haut: number, plot: number, cotes: number): BasePart
+local function moule(nx: number, nz: number, pas: number, haut: number, plot: number, cotes: number, dessus: boolean?): BasePart
 	local m = { nom = "Brique", matiere = "SmoothPlastic", couleur = Color3.new(1, 1, 1), centre = Vector3.zero, taille = Vector3.zero, sommets = {}, teintes = if haut == 0 then { Color3.new(0.97, 0.97, 0.97), Color3.new(1, 1, 1), Color3.new(1, 1, 1) } else { Color3.new(0.86, 0.86, 0.86), Color3.new(1, 1, 1), Color3.new(0.95, 0.95, 0.95) }, faces = {}, coins = {}, plots = haut == 0 }
 	local bas, r = -(haut + plot) / 2, pas * 0.31
 	local function triangle(b: number, x: number, y: number, z: number, t: number)
@@ -540,7 +577,7 @@ local function moule(nx: number, nz: number, pas: number, haut: number, plot: nu
 				table.insert(m.sommets, c + Vector3.new(math.cos(a) * r, e * plot, math.sin(a) * r))
 			end
 		end
-		for k = 1, cotes do
+		for k = 1, if dessus and i > 0 then 0 else cotes do -- le premier plot garde ses côtés : le carreau a la bonne épaisseur
 			local d = k % cotes + 1
 			triangle(b, k, d + cotes, d, 1)
 			triangle(b, k, k + cotes, d + cotes, 1)
@@ -557,9 +594,9 @@ local function moule(nx: number, nz: number, pas: number, haut: number, plot: nu
 	return fabriquer(m :: any)
 end
 
--- Un carreau de sol : les plots seuls. Six côtés suffisent, on les voit de haut.
-function Maillages.tapis(n: number, pas: number): BasePart?
-	local ok, p = pcall(moule, n, n, pas, 0, pas * 0.085, 8)
+-- Un carreau de sol : les plots seuls. loin : le dessus des plots seulement, cinq fois moins de triangles.
+function Maillages.tapis(n: number, pas: number, loin: boolean?): BasePart?
+	local ok, p = pcall(moule, n, n, pas, 0, pas * 0.085, if loin then 6 else 8, loin)
 	return if ok then p else nil
 end
 
@@ -596,36 +633,77 @@ function Maillages.modele(nom: string): { Gabarit }?
 	return modeles[nom]
 end
 
--- Les plots trop loin pour être vus ne sont pas dessinés : un plot disparaît quand il ferait moins d'un pixel ou deux.
-local reliefs: { { o: BasePart, portee: number, cache: boolean } } = {}
+-- Ce qui est loin coûte peu : le décor a deux dessins (le vrai de près, une version légère de loin : outils/sculpture/loin.py),
+-- les plots et les petits objets s'effacent quand ils ne feraient plus que quelques pixels, et les lampes lointaines s'éteignent.
+type Suivi = { o: BasePart, de: number, a: number, cache: boolean, place: Vector3?, rayon: number, lampe: Light? }
+local suivis: { Suivi } = {}
+local caches: { [BasePart]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+Maillages.caches = caches -- pièces effacées par la distance
 local tour = 0
+Maillages.portee = 1 -- appareil en peine : tout s'allège plus près (client/Fluidite)
+local function suivre(o: BasePart, de: number, a: number, place: Vector3?, lampe: Light?)
+	table.insert(suivis, { o = o, de = de, a = a, cache = false, place = place, rayon = o.Size.Magnitude / 2, lampe = lampe })
+end
+-- Une lampe du décor : elle n'éclaire que de près.
+function Maillages.lampe(l: Light, o: BasePart, portee: number)
+	suivre(o, 0, portee, o.CFrame.Position, l)
+end
 game:GetService("RunService").Heartbeat:Connect(function()
-	local camera, n = workspace.CurrentCamera.CFrame.Position, #reliefs
-	for _ = 1, math.min(n, math.ceil(n / 12)) do -- un douzième par image
-		tour = if tour <= 1 then #reliefs else tour - 1
-		local q = reliefs[tour]
+	local camera, n, k = workspace.CurrentCamera.CFrame.Position, #suivis, Maillages.portee
+	for _ = 1, math.min(n, math.ceil(n / 14)) do -- un quatorzième par image
+		tour = if tour <= 1 then #suivis else tour - 1
+		local q = suivis[tour]
 		if not q then
 			break
-		elseif q.o.Parent == nil then -- objet détruit
-			reliefs[tour] = reliefs[#reliefs]
-			reliefs[#reliefs] = nil
+		elseif q.o.Parent == nil then -- objet détruit, ou décor rangé pour l'instant
+			if q.place then
+				continue
+			end
+			suivis[tour] = suivis[#suivis]
+			suivis[#suivis] = nil
 			continue
 		end
-		local cache = (q.o.CFrame.Position - camera).Magnitude - q.o.Size.Magnitude / 2 > q.portee
+		local d = if q.place then (q.place - camera).Magnitude else (q.o.CFrame.Position - camera).Magnitude - q.rayon
+		local marge = if q.cache then 0 else 3 -- pas d'hésitation à la limite
+		local cache = d < q.de * k - marge or d >= q.a * k + marge
 		if q.cache ~= cache then
 			q.cache = cache
-			q.o.LocalTransparencyModifier = if cache then 1 else 0
+			if q.lampe then
+				q.lampe.Enabled = not cache
+			else
+				q.o.LocalTransparencyModifier = if cache then 1 else 0
+				caches[q.o] = if cache then true else nil
+			end
 		end
 	end
 end)
 
+-- Demi-taille d'un modèle, pour savoir jusqu'où il se voit.
+local rayons: { [string]: number } = {}
+local function rayonDe(nom: string): number
+	if not rayons[nom] then
+		local r = 0
+		for _, g in modeles[nom] do
+			r = math.max(r, g.cadre.Position.Magnitude * 0.6 + g.piece.Size.Magnitude * 0.42)
+		end
+		rayons[nom] = r
+	end
+	return rayons[nom]
+end
+
 -- Pose un modèle dans p.parent. taille : étirement ; habits : { nom de pièce = { couleur } }.
-function Maillages.poser(p: { parent: Instance, origine: CFrame, pieces: { BasePart } }, nom: string, cf: CFrame, taille: Vector3, habits: { [string]: { any } }?): boolean
+-- decor : objet immobile du décor, avec sa version légère de loin.
+function Maillages.poser(p: { parent: Instance, origine: CFrame, pieces: { BasePart } }, nom: string, cf: CFrame, taille: Vector3, habits: { [string]: { any } }?, decor: boolean?): boolean
 	local modele = modeles[nom]
 	if not modele then
 		return false
 	end
-	for _, g in modele do
+	local rayon = rayonDe(nom) * math.max(taille.X, taille.Y, taille.Z)
+	local lieu = if decor then (p.origine * cf).Position else nil
+	local leger = if decor and not habits then modeles["loin-" .. nom] else nil
+	local limite = if leger then math.clamp(rayon * 4, 40, 105) + rayon else 1e9 -- à partir d'où la version légère suffit
+	local fin = if decor and rayon < 5 then rayon * 34 + 24 else 1e9 -- les petites choses disparaissent
+	local function mettre(g: Gabarit, de: number, a: number, ombre: boolean)
 		local o = g.piece:Clone()
 		o.Size = g.piece.Size * taille
 		o.CFrame = p.origine * cf * CFrame.new(g.cadre.Position * taille)
@@ -633,11 +711,30 @@ function Maillages.poser(p: { parent: Instance, origine: CFrame, pieces: { BaseP
 		if h then
 			o.Color = h[1]
 		end
-		o.Parent = p.parent
+		if not ombre then
+			o.CastShadow = false
+		end
 		if g.relief then
-			table.insert(reliefs, { o = o, portee = math.max(70, g.relief * taille.Y * 420), cache = false })
+			a = math.min(a, (if lieu then rayon else 0) + math.max(48, g.relief * taille.Y * 230))
+		end
+		if de > 0 then
+			o.LocalTransparencyModifier = 1
+		end
+		o.Parent = p.parent
+		if de > 0 or a < 1e8 then
+			suivre(o, de, a, lieu)
+			suivis[#suivis].cache = de > 0
+			caches[o] = if de > 0 then true else nil
 		end
 		table.insert(p.pieces, o)
+	end
+	for _, g in modele do
+		mettre(g, 0, math.min(limite, fin), not decor or rayon > 1.9)
+	end
+	if leger and limite < fin then
+		for _, g in leger do
+			mettre(g, limite, fin, rayon > 8)
+		end
 	end
 	return true
 end

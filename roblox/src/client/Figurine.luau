@@ -49,7 +49,10 @@ function Figurine.nouvelle(vitrine: ViewportFrame)
 		corps[nom].Name = nom
 	end
 	local bandeau, cheveux = piece(V(1.26, 0.2, 1.26), C.rouge, vitrine), piece(V(1.3, 0.5, 1.3), C.encre, vitrine)
-	local f = { vitrine = vitrine, gants = {}, corps = corps, bandeau = bandeau, cheveux = cheveux }
+	local f = { vitrine = vitrine, gants = {}, gant = nil :: any, corps = corps, bandeau = bandeau, cheveux = cheveux }
+	vitrine.Destroying:Once(function() -- un gant fabriqué après coup ne s'enfile pas sur une vitrine fermée
+		f.gant = nil
+	end)
 	return setmetatable(f, { __index = Figurine })
 end
 

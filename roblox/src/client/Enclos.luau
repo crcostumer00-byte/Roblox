@@ -342,8 +342,10 @@ local function chemin(p: Parcelle)
 	for z = debut, fin, -9 do -- flèches : des chevrons presque au ras des pavés, vers le lancement
 		local l = {}
 		local pose = { parent = decor, origine = sol, pieces = l }
-		if Maillages.poser(pose, "v-Fleche", CF(0, 0.02, z), V(0.72, 0.5, 0.72)) then
-			l[1].Color, l[1].CastShadow = OR, false
+		if Maillages.poser(pose, "v-Fleche", CF(0, 0.02, z), V(0.72, 0.5, 0.72), nil, true) then
+			for _, o in l do
+				o.Color, o.CastShadow = OR, false
+			end
 		else
 			for _, s in { -1, 1 } do
 				piece(pose, V(3.2, 0.1, 0.8), CF(s * 1.1, 0.06, z) * A(0, -s * 0.62, 0), OR, "bloc").CastShadow = false

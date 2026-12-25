@@ -54,6 +54,7 @@ local function eclairer(o: BasePart, portee: number, force: number)
 	local l = Instance.new("PointLight")
 	l.Color, l.Range, l.Brightness, l.Shadows = rgb(255, 190, 126), portee * 0.8, force * 0.2, false
 	l.Parent = o
+	Maillages.lampe(l, o, 120)
 end
 
 -- Texte peint sur la face avant (+z) d'une pièce.
@@ -554,13 +555,14 @@ local NUANCES = {
 	SakuraA = { BLANC, rgb(255, 222, 236) }, SakuraB = { BLANC, rgb(255, 214, 230) }, SakuraC = { BLANC, rgb(240, 226, 255) },
 	Pin = { BLANC, rgb(255, 250, 206), rgb(222, 244, 255) }, Erable = { BLANC, rgb(255, 214, 196) }, MontagneA = { BLANC, rgb(236, 226, 255) }, MontagneB = { BLANC, rgb(255, 232, 226) },
 }
+local mobile = false -- objet porté par un géant : il bouge
 local function sculpter(q: Pinceau, nom: string, cf: CFrame, taille: Vector3, n: number): boolean
 	local premiere = #q.pieces + 1
-	if not Maillages.poser(q, "v-" .. nom, cf, taille) then
+	if not Maillages.poser(q, "v-" .. nom, cf, taille, nil, not mobile) then
 		return false
 	end
 	if nom == "PavillonVIP" then
-		Maillages.poser(q, "v-PavillonVIPHaut", cf, taille)
+		Maillages.poser(q, "v-PavillonVIPHaut", cf, taille, nil, true)
 	end
 	local nuances, lumiere = NUANCES[nom], LUMIERES[nom]
 	for i = premiere, #q.pieces do
@@ -949,6 +951,12 @@ local function objet(nom: string, cf: CFrame, e: number, parent: Instance?, loin
 	return m
 end
 Ville.objet = objet
+function Ville.mobile(nom: string, e: number, parent: Instance): Instance?
+	mobile = true
+	local m = objet(nom, CFrame.identity, e, parent, true)
+	mobile = false
+	return m
+end
 
 -- Rue pavée : carrés de pierres raccordés et bordures. r : { x1, z1, x2, z2 } dans le repère base ; passages : rues qui coupent les bordures.
 function Ville.paver(parent: Instance, base: CFrame, r: { number }, passages: { { number } }, carreau: number?)
