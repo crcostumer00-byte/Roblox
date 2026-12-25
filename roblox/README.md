@@ -19,7 +19,7 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
 - `src/serveur` : `Serveur` décide de tout, `Sauvegarde`, `Classement` (scores de tous les joueurs), `Carte` (sol, limites et collisions du village selon `Plan`).
 - `src/client` : `Client` (déroulé), `Visee` (lunette), `Voyage` (onde, dés, révélation), `Monde` (couloir des biomes),
   `Ville` (village, grand-rue, montagnes, cascades et ciel ; modèles sculptés `v-*`, pièces simples si Roblox les refuse),
-  `Bestiaire` (créatures), `Enclos`, `Interface` (boîte à outils à plots et écran de jeu), `Frise` (les dix mondes), `Reglages`, `Boutique`, `Index`, `MesCreatures`, `MesQuetes`, `Mondes` (barre du haut, paliers, taux de drop), `Palmares` (classement), `Poing`, `Spectacle`, `Effets`, `Sons`.
+  `Bestiaire` (créatures), `Enclos`, `Interface` (boîte à outils « bonbon arc-en-ciel » et écran de jeu), `Etal` (grille et vitrine communes aux deux boutiques), `Frise` (les dix mondes), `Reglages`, `Boutique`, `Index`, `MesCreatures`, `MesQuetes`, `Mondes` (barre du haut, paliers, taux de drop), `Palmares` (classement), `Poing`, `Spectacle`, `Effets`, `Sons`.
 - `modeles/` : scripts Blender du village en haute définition (textures peintes, 2,9 millions de triangles). `outils/sculpture/ville.py` les allège, copie leurs couleurs sur les triangles et écrit `src/modeles/v-*.txt` : `python3 ville.py [nom…]`. `outils/attaques/apercu/ecran.cjs` : image de l'écran hors Roblox.
 
 - `outils/sculpture/` : sculptures Blender (gants, plantes, falaises). `lune run outils/sculpture/exporter`, puis `python3 modeles.py [nom…]` dans ce dossier (`pip install bpy numpy scikit-image`) ; image : `python3 montrer.py sortie.png nom…`.
@@ -54,6 +54,7 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
 - `lune run tests/partie premium` : images de la boutique Robux et des deux animations (environ 40 s).
 - `lune run tests/monstres [id…]` : images des monstres au repos (`m_<id>`) et en plein rugissement (`r_<id>`), et contrôle qu'aucune pièce ne saute. `lune run tests/partie monstres` : gardiens dans la base ; avec `4` ou `5` : réveil LEGENDARIO ou DIVINO. Un seul test à images à la fois : ils écrivent dans le même fichier.
 - `lune run tests/partie vol` : le poing géant et sa traînée, de l'élan à l'œuf (images `tir-…`, environ 40 s).
+- `lune run tests/partie ath` : images de l'écran, des deux boutiques et de toutes les fenêtres (environ 35 s). `lune run tests/partie souplesse` (PAS=0.0166667 devant) : à-coups de la caméra et des créatures.
 - `lune run tests/partie visee` : images de la lunette, d'un coup, des fenêtres et du corps de secours (environ 15 s).
 - `lune run tests/vues` : images rapides du village, des abris et des géants (environ 5 s).
 - `client/EffetsGants` : arc-en-ciel, ronde et ruban des 25 gants (aucune particule sur le joueur ; les recettes servent aux auras). Pour un gant neuf : une ligne dans `Objets.gants`, un dessin dans `outils/sculpture/gants_lisses.py` (`gants.py` est l'ancienne version en blocs).

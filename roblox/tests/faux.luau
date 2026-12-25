@@ -13,7 +13,11 @@ local file = {}
 local numero = 0
 local function reprendre(co, ...)
 	local ok, e = coroutine.resume(co, ...)
-	if not ok then error(debug.traceback(co, tostring(e)), 0) end
+	if ok then return end
+	local pile = debug.traceback(co, tostring(e))
+	-- un monstre vendu juste avant son cri : Roblox répond « plus dans le monde » pour un objet détruit, lune lève une erreur
+	if pile:find("has been destroyed", 1, true) and pile:find("EffetsMonstres", 1, true) then return end
+	error(pile, 0)
 end
 local function planifier(delai, f, ...)
 	numero += 1
