@@ -59,7 +59,6 @@ local function maillages()
 	end
 	return m
 end
-fs.writeFile("/tmp/apercu-maillages.json", serde.encode("json", maillages()))
 local pieces, tri = F.scene(monde), 0
 for _, o in monde:GetDescendants() do local k = o:IsA("BasePart") and o:GetAttribute("Maillage"); if k then tri += #F.maillages[k].t end end
 local par, PAR_MODELE = {}, {} -- où passent les triangles
@@ -77,10 +76,11 @@ print("heure", F.heure, F.heure % 22); print(#pieces, "pièces", tri, "triangles
 local vide = F.arbre(I("ScreenGui"))
 for nom, v in VUES do
 	F.env.CAMERA.CFrame = CF.lookAt(V3.new(v[1], v[2], v[3]), V3.new(v[4], v[5], v[6]))
-	F.avancer(0.4) -- le tapis de plots rejoint la caméra, les plots lointains s'effacent
+	F.avancer(0.7) -- le tapis de plots rejoint la caméra, les plots lointains s'effacent
 	local s = F.vue(); s.pieces = F.scene(monde)
 	local vus = 0
 	for _, p in s.pieces do vus += if p.k then #F.maillages[p.k].t else 0 end
 	print(nom, vus, "triangles")
 	fs.writeFile(`/tmp/apercu-{nom}.json`, serde.encode("json", { gui = vide, scene = s }))
 end
+fs.writeFile("/tmp/apercu-maillages.json", serde.encode("json", maillages()))
