@@ -156,13 +156,13 @@ end
 local PORTEES = 32
 local TX, TL, TH, TY = 0.7, 0.082, 0.8, 0.46 -- distance au centre, largeur, hauteur et milieu, en part du diamètre
 local jauges = creer("Frame", { Name = "Jauges", BackgroundTransparency = 1, Size = part(1, 1), ZIndex = 6 }, zone)
-local ETEINT = rgb(40, 40, 54)
+local ETEINT = K.fond
 local ARC = {}
-for i = 0, 6 do
-	ARC[i + 1] = ColorSequenceKeypoint.new(i / 6, Color3.fromHSV((i / 6 + 0.93) % 1, 0.72, 1))
+for i, c in Interface.ARC do
+	ARC[i] = ColorSequenceKeypoint.new((i - 1) / 6, c)
 end
 local function tube(nom: string, cote: number): (Frame, Frame, Frame)
-	local f = cadre({ Name = nom, AnchorPoint = CENTRE, Position = part(0.5 + cote * TX, TY), Size = part(TL, TH), BackgroundColor3 = rgb(16, 15, 22) }, jauges, 9, 5)
+	local f = cadre({ Name = nom, AnchorPoint = CENTRE, Position = part(0.5 + cote * TX, TY), Size = part(TL, TH), BackgroundColor3 = K.noir }, jauges, 9, 5)
 	local dedans = creer("Frame", { Name = "Dedans", BackgroundTransparency = 1, Size = part(1, 1) }, f)
 	-- reflet de verre et bouchon du haut
 	cadre({ Position = part(0.14, 0.02), Size = part(0.14, 0.96), BackgroundColor3 = BLANC, BackgroundTransparency = 0.62, ZIndex = 3 }, f, 0.5)
@@ -185,8 +185,8 @@ end
 local tubePrecision, dansPrecision, curseurPrecision = tube("TubePrecision", 1)
 local fondPrecision = cadre({ Size = part(1, 1), BackgroundColor3 = BLANC }, dansPrecision, 8)
 local COULEURS_PRECISION = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, rgb(110, 196, 120)), ColorSequenceKeypoint.new(1 - Config.SUPER, rgb(186, 210, 104)), ColorSequenceKeypoint.new(1 - Config.BIEN, rgb(240, 192, 98)),
-	ColorSequenceKeypoint.new(1, rgb(214, 84, 72)),
+	ColorSequenceKeypoint.new(0, K.vert), ColorSequenceKeypoint.new(1 - Config.SUPER, rgb(190, 232, 70)), ColorSequenceKeypoint.new(1 - Config.BIEN, K.jaune),
+	ColorSequenceKeypoint.new(1, K.rouge),
 })
 local degradePrecision = creer("UIGradient", { Rotation = 90, Color = COULEURS_PRECISION }, fondPrecision)
 for _, v in { Config.BIEN, Config.SUPER } do
@@ -224,8 +224,9 @@ local tPrecision = texte({ Name = "Precision", AnchorPoint = V2(0.5, 1), Positio
 local repere = creer("Frame", { Name = "Portee", BackgroundTransparency = 1, AnchorPoint = V2(1, 0.5), Size = px(172, 88), ZIndex = 8 }, ecran)
 Interface.redimensionnable(repere)
 local plaque = cadre({ Size = part(1, 1), BackgroundColor3 = K.rouge }, repere, 9, 4)
-Interface.degrade(plaque, 170)
-Interface.plots(plaque, 172, 88, 34, 0.7)
+Interface.degrade(plaque, 220)
+Interface.lisere(plaque, 172, 88, 13, 2.5)
+Interface.pois(plaque, 172, 88, 34, 0.7)
 local fleche = cadre({ AnchorPoint = CENTRE, Position = UDim2.new(1, 3, 0.5, 0), Size = px(18, 18), Rotation = 45, BackgroundColor3 = BLANC, ZIndex = 0 }, repere, 3, 4)
 local tPortee = texte({ Position = px(8, 7), Size = px(156, 32), Text = "", ZIndex = 3 }, plaque, 3.4)
 local tBiome = texte({ Position = px(8, 44), Size = px(156, 36), Text = "", TextWrapped = true, ZIndex = 3 }, plaque, 2)

@@ -23,17 +23,19 @@ local tReste = texte({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 
 
 local function prime(parent, x: number, couleur: Color3, icone: string): TextLabel
 	Interface.icone(icone, { Position = px(x, 47), Size = px(28, 28) }, parent)
-	return texte({ Position = px(x + 32, 49), Size = px(78, 24), Text = "", TextColor3 = couleur, TextXAlignment = GAUCHE }, parent, 2)
+	return texte({ Position = px(x + 32, 49), Size = px(78, 24), Text = "", TextColor3 = couleur:Lerp(K.blanc, 0.6), TextXAlignment = GAUCHE }, parent, 2)
 end
 
 local lignes = {}
 for i = 1, 4 do
 	local coffre = i == 4
-	local f = cadre({ Name = "Quete" .. i, Position = px(4, 4 + (i - 1) * (LIGNE + 10)), Size = px(LARGEUR - 36, LIGNE), BackgroundColor3 = if coffre then K.jaune:Lerp(K.noir, 0.55) else K.fond2 }, corps, 12, 3)
+	local f = cadre({ Name = "Quete" .. i, Position = px(4, 4 + (i - 1) * (LIGNE + 10)), Size = px(LARGEUR - 36, LIGNE), BackgroundColor3 = ({ K.rouge, K.bleu, K.vert, K.jaune })[i]:Lerp(K.noir, 0.12) }, corps, 12, 3)
+	Interface.degrade(f, 220)
+	Interface.lisere(f, LARGEUR - 36, LIGNE, 18, 3)
 	local titre = texte({ Position = px(14, 8), Size = px(420, 28), Text = "", TextXAlignment = GAUCHE }, f, 2.5)
-	local fond = cadre({ Position = px(14, 48), Size = px(210, 24), BackgroundColor3 = K.noir }, f, 12, 2)
-	local plein = cadre({ Size = UDim2.fromScale(0, 1), BackgroundColor3 = K.vert }, fond, 12)
-	creer("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 170, 190)) }, plein)
+	local fond = cadre({ Position = px(14, 48), Size = px(210, 24), BackgroundColor3 = K.noir }, f, 12, 2.5)
+	local plein = cadre({ Size = UDim2.fromScale(0, 1), BackgroundColor3 = K.blanc }, fond, 12)
+	Interface.arc(plein)
 	local compte = texte({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = px(200, 21), Text = "", ZIndex = 3 }, fond, 2)
 	local cristaux = prime(f, 238, K.cristal, "cristal")
 	local argent = nil

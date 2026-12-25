@@ -29,7 +29,7 @@ local OR, OR2 = Color3.fromRGB(222, 156, 62), Color3.fromRGB(240, 200, 104)
 
 local Revelation = {}
 local DUREES = { [4] = 3.8, [5] = 7 }
-local REVEILS = { [4] = 5.6, [5] = 7 }
+local REVEILS = { [4] = 6.4, [5] = 7.6 }
 local CIEL = 560 -- hauteur de la chambre noire des DIVINO, au-dessus du décor
 local SOL_DU_CIEL = -34 -- et de son sol, sous l'œuf
 
@@ -52,6 +52,12 @@ local function voile(couleur: Color3, force: number, duree: number)
 	TweenService:Create(eclair, TweenInfo.new(duree, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { BackgroundTransparency = 1 }):Play()
 end
 Revelation.voile = voile
+-- L'image entière s'assombrit : u de 0 à 1, réglé à chaque image.
+function Revelation.nuit(u: number)
+	if u > 0 then
+		eclair.BackgroundColor3, eclair.BackgroundTransparency = Color3.fromRGB(7, 5, 18), 1 - u
+	end
+end
 
 local lettres = {}
 local grandeur = 1 -- Roblox ne grossit pas un texte au-delà de 100 pixels : on agrandit la lettre entière
@@ -99,7 +105,7 @@ local function battement(t: number, instants: { number }): number
 	local r = 0
 	for _, i in instants do
 		if t >= i then
-			r = math.max(r, math.exp(-(t - i) * 5))
+			r = math.max(r, Effets.choc(t - i, 4))
 		end
 	end
 	return r
@@ -137,8 +143,6 @@ local function legendario(scene: Instance, sol: CFrame, poser, e: number)
 		{ 0, function() Sons.jouer("grave", 0.7) end },
 		{ 0.45, function()
 			Sons.jouer("supersonique", 0.8)
-			Effets.secouer(0.7)
-			Effets.pousser(6)
 			Effets.onde(sol * CF(0, 0.6, 0) * A(math.pi / 2, 0, 0), 1, 30, OR2, 0.8)
 			Effets.solSouleve(sol, 6 + 2 * e, Color3.fromRGB(128, 108, 122), true, 2.6)
 		end },
@@ -152,7 +156,6 @@ local function legendario(scene: Instance, sol: CFrame, poser, e: number)
 	for i, q in BATS do
 		table.insert(temps, { q, function()
 			Sons.jouer("roche", 0.9 + i * 0.15)
-			Effets.pousser(-3 - i)
 			Effets.onde(sol * CF(0, 0.6, 0) * A(math.pi / 2, 0, 0), 2, 14 + 4 * i, OR2, 0.55)
 			Effets.particules("etincelles", 8 + 3 * i, sol * CF(0, 6, 0), OR2)
 		end })
@@ -163,12 +166,12 @@ local function legendario(scene: Instance, sol: CFrame, poser, e: number)
 	return function(t: number): (CFrame, number)
 		jouer(t)
 		penombre.Brightness, penombre.Contrast = -0.05 * doux(t / 0.8), 0.05 * doux(t / 0.8)
-		local ouvre = doux((t - 0.4) / 0.35)
+		local ouvre = doux((t - 0.3) / 0.8)
 		local serre = doux((t - fin + 0.6) / 0.6) -- la caméra se rapproche juste avant l'ouverture
 		local bat = battement(t, BATS)
 		local y = 5 * doux((t - 0.5) / 1.3)
 		local gros = e * (1 + 0.12 * bat + 0.16 * serre)
-		local tremble = math.sin(t * 34) * 0.04 * serre
+		local tremble = math.sin(t * 15) * 0.03 * serre
 		poser(sol * CF(0, y + math.sin(t * 1.6) * 0.25, 0) * A(0, t * t * 0.35 + t * 0.5, 0) * A(0, 0, 0.05 * math.sin(t * 2.1) + tremble), gros, 1 + 0.16 * bat - 0.06 * serre)
 		local coeur = sol * CF(0, y + 2.1 * gros, 0)
 		colonne(ouvre * (0.6 + 0.4 * bat + 0.3 * serre), (5 + 2 * e) * ouvre * (1 + 0.5 * bat + 0.6 * serre))
@@ -218,7 +221,7 @@ local function divino(scene: Instance, sol: CFrame, poser, e: number, onde, tein
 		cercles[i] = Scene.cercle(scene, teinte(i / 4), 0.18)
 	end
 	local poing = nil
-	local mange, avale = 0, -9 -- mondes déjà avalés, et l'instant du dernier
+	local avale = -9 -- instant du dernier monde avalé
 	local temps = {
 		{ 0, function() Sons.jouer("tremblement", 0.7) end },
 		{ 0.5, function()
@@ -234,7 +237,7 @@ local function divino(scene: Instance, sol: CFrame, poser, e: number, onde, tein
 			Sons.jouer("poing", 0.5)
 			Sons.jouer("explosion", 0.6)
 			Sons.jouer("tremblement", 0.9)
-			Effets.secouer(1)
+			Effets.secouer(0.6)
 			for i = 0, 3 do
 				task.delay(i * 0.16, function()
 					if scene.Parent and mot.Visible then
@@ -248,7 +251,7 @@ local function divino(scene: Instance, sol: CFrame, poser, e: number, onde, tein
 	}
 	for i = 1, #Biomes.liste do
 		table.insert(temps, { NOIR + 0.5 + i * 0.2, function()
-			mange, avale = i, NOIR + 0.5 + i * 0.2
+			avale = NOIR + 0.5 + i * 0.2
 			teindre(Frise.vive(Biomes.liste[i].sol))
 			Sons.jouer("de", 0.7 + i * 0.11)
 			Sons.jouer("cristal", 0.7 + i * 0.08, 0.5)
@@ -271,21 +274,21 @@ local function divino(scene: Instance, sol: CFrame, poser, e: number, onde, tein
 		local soir = doux(t / NOIR)
 		penombre.Brightness = if t < NOIR then -0.3 * soir else 0
 		if t < NOIR then -- encore au sol : l'œuf tremble, le jour s'éteint
-			local agite = math.sin(t * 10) * 0.05 * soir
-			poser(sol * CF(0, math.abs(math.sin(t * 5)) * 0.2, 0) * A(0, 0, agite), e)
+			local agite = math.sin(t * 7) * 0.045 * soir
+			poser(sol * CF(0, 0.25 * (1 - math.cos(t * 4)), 0) * A(0, 0, agite), e)
 			local r = 13 + 5 * e - 6 * soir
 			return CFrame.lookAt((sol * CF(-r * 0.3, 3, r)).Position, (sol * CF(0, 2 * e, 0)).Position), 60 - 14 * soir
 		end
 		local s = t - NOIR
 		local choc = t - COUP
-		local gros = e * (1 + mange * 0.035)
+		local gros = e * (1 + 0.35 * doux((t - NOIR - 0.5) / 2.2))
 		local monte = -16 * (1 - doux(s / 0.8))
 		local tremble = if choc < 0 and choc > -1 then math.sin(t * 12) * 0.03 else 0
 		-- frappé, l'œuf recule d'un coup puis flotte, au ralenti
 		local recul = if choc > 0 then 4 * (1 - math.exp(-choc * 3)) else 0
 		local pose = ciel * CF(recul, monte + math.sin(s * 2) * 0.4 - 1.5, 0) * A(0, s * 0.9, tremble - recul * 0.05)
-		local bat = if t >= avale then math.exp(-(t - avale) * 8) else 0
-		local plat = if choc > 0 then math.exp(-choc * 6) * math.cos(choc * 16) else 0 -- écrasé par le coup, il reprend sa forme
+		local bat = Effets.choc(t - avale, 6)
+		local plat = if choc > 0 then -math.exp(-choc * 5) * math.sin(choc * 10) else 0 -- écrasé par le coup, il reprend sa forme
 		gros *= 1 + 0.07 * bat
 		poser(pose, gros, 1 + 0.08 * bat + 0.32 * plat)
 		if choc > 0 then
@@ -301,7 +304,7 @@ local function divino(scene: Instance, sol: CFrame, poser, e: number, onde, tein
 		end
 		for i, poserCercle in cercles do
 			local a = t * (0.6 + 0.25 * i) + i * 1.7
-			local souffle = if choc > 0 then 1 + 0.35 * math.exp(-choc * 3) * math.cos(choc * 7) else 1
+			local souffle = if choc > 0 then 1 + 0.35 * math.exp(-choc * 3) * math.sin(choc * 7) else 1
 			poserCercle(CF(coeur) * A(0.7 * math.sin(a), a * 0.5, 0.6 * math.cos(a * 0.7 + i)), (3.4 + 0.8 * i) * gros * souffle, doux((s - 0.4 - i * 0.25) / 0.6) * 0.85, teinte(i / 4 + t * 0.06))
 		end
 		colonne(doux((s - 0.5) / 1.5) * (0.35 + 0.3 * bat) + (if choc > 0 then 0.35 else 0), 6 + 4 * gros * (if choc > 0 then 1.6 else 1), teinte(t * 0.08))
@@ -358,14 +361,20 @@ function Revelation.reveiller(rarete: number, scene: Instance, lieu: CFrame, id:
 	local c1, c2 = EffetsMonstres.couleurs(id)
 	local h, large = b.haut, b.large
 	-- il sort du sol, ses yeux s'allument, il rugit
-	local SORT, YEUX, CRI = 0.7, if divin then 3 else 2.2, if divin then 3.7 else 2.8
+	local SORT, YEUX, CRI = 0.5, if divin then 3.3 else 2.6, if divin then 4 else 3.2
 	mot.Visible = false
 	penombre.Enabled = true
-	local vraies = {}
-	for i, o in b.pieces do
-		vraies[i] = { o = o, c = o.Color, neon = o.Material == Enum.Material.Neon }
-		o.Color = OMBRE
+	-- son corps est une ombre au contour de sa couleur, qui fond d'un seul geste ; ses yeux et ses runes, eux, s'allument avant
+	local chair, vraies = creer("Model", { Name = "Corps" }, b.modele), {}
+	for _, o in b.pieces do
+		if o.Material == Enum.Material.Neon then
+			table.insert(vraies, { o = o, c = o.Color })
+			o.Color = OMBRE
+		else
+			o.Parent = chair
+		end
 	end
+	local ombre = creer("Highlight", { Name = "Ombre", FillColor = OMBRE, FillTransparency = 0, OutlineColor = c1:Lerp(BLANC, 0.25), OutlineTransparency = 0.35, DepthMode = Enum.HighlightDepthMode.Occluded, Adornee = chair }, chair)
 	if s then
 		s.calme = true
 	end
@@ -420,10 +429,9 @@ function Revelation.reveiller(rarete: number, scene: Instance, lieu: CFrame, id:
 		{ 0.75, function() Sons.jouer("grave", 0.4, 0.8) end },
 		{ SORT + 0.1, function()
 			Sons.jouer("tremblement", 0.5)
-			Effets.secouer(0.8)
+			Effets.secouer(0.35)
 			Effets.nuages((lieu * CF(0, 1, 0)).Position, Vector3.yAxis * 6, 14, OMBRE:Lerp(c1, 0.2), 2.2)
 		end },
-		{ SORT + 1, function() Effets.secouer(0.6) end },
 		{ YEUX, function() Sons.jouer("cristal", 0.5) end },
 		{ CRI, function()
 			Sons.jouer("souffle", 0.5)
@@ -434,7 +442,7 @@ function Revelation.reveiller(rarete: number, scene: Instance, lieu: CFrame, id:
 		end },
 		{ CRI + 0.62, function()
 			Sons.jouer("explosion", 0.6)
-			Effets.secouer(1)
+			Effets.secouer(0.6)
 			Effets.particules("confettis", 40, lieu * CF(0, h * 0.5, 0), c1)
 			Effets.particules("etincelles", 40, lieu * CF(0, h * 0.4, 0), c2)
 			voile(c1, if divin then 0.4 else 0.28, 0.9)
@@ -442,15 +450,17 @@ function Revelation.reveiller(rarete: number, scene: Instance, lieu: CFrame, id:
 	}
 	local jouer = minuterie(temps)
 	local function couleurs(tout: number, yeux: number)
+		ombre.FillTransparency, ombre.OutlineTransparency = tout, 0.35 + 0.65 * tout
+		ombre.Enabled = tout < 1
 		for _, q in vraies do
-			q.o.Color = OMBRE:Lerp(q.c, if q.neon then math.max(tout, yeux) else tout)
+			q.o.Color = OMBRE:Lerp(q.c, math.max(tout, yeux))
 		end
 	end
 	local peint = -1
 	local function vue(t: number): (CFrame, number)
 		jouer(t)
-		local sort, cri = doux((t - SORT) / (YEUX - SORT)), doux((t - CRI - 0.5) / 0.35)
-		local yeux = doux((t - YEUX) / 0.5)
+		local sort, cri = Bestiaire.doux((t - SORT) / (YEUX + 0.3 - SORT)), doux((t - CRI - 0.45) / 0.7)
+		local yeux = doux((t - YEUX) / 0.7)
 		if peint ~= cri + yeux then
 			peint = cri + yeux
 			couleurs(cri, yeux)
@@ -459,13 +469,12 @@ function Revelation.reveiller(rarete: number, scene: Instance, lieu: CFrame, id:
 		penombre.Brightness = (if divin then -0.04 else -0.2 * doux(t / 0.7)) * (1 - 0.7 * cri) * reste
 		penombre.Contrast = 0.14 * doux(t / 0.7) * (1 - 0.5 * cri) * reste
 		penombre.TintColor = BLANC:Lerp(c1, 0.22 * doux(t / 0.7) * (1 - cri))
-		lueur.Brightness = 2.4 * doux(t / 0.8) + 0.9 * math.sin(t * 4.2) * (1 - cri) * doux(t) + 4 * cri * math.exp(-math.max(0, t - CRI - 0.6))
+		lueur.Brightness = 2.4 * doux(t / 0.8) + 0.9 * math.sin(t * 4.2) * (1 - cri) * doux(t) + 3 * cri * math.exp(-math.max(0, t - CRI - 0.9))
 		if divin then
 			poserLune(t)
 		end
-		-- le sol le recrache : il monte par à-coups adoucis
-		local pousse = sort + 0.018 * math.sin(sort * 25) * (1 - sort)
-		Bestiaire.poser(b, face * CF(0, -h * 1.04 * (1 - pousse), 0), 1)
+		-- il monte d'un seul élan, très lourd, en se balançant à peine
+		Bestiaire.poser(b, face * CF(0, -h * 1.04 * (1 - sort), 0) * A(0, 0.1 * (1 - sort), 0.025 * math.sin(sort * math.pi)), 1)
 		for i, poserCercle in cercles do -- le vrai cercle du monstre prend leur place à la fin
 			local u = doux((t - 0.12 * i) / 0.7)
 			local reste2 = 1 - doux((t - CRI - 0.3) / 0.4)
@@ -481,7 +490,7 @@ function Revelation.reveiller(rarete: number, scene: Instance, lieu: CFrame, id:
 			o.CFrame = lieu * CF(math.cos(a) * loin, leve * (3 + i % 6 * h * 0.11) + 8 * souffle - 14 * souffle ^ 2 * 0.5 - 1, math.sin(a) * loin) * A(t * 0.4 + i, t * 0.5 + i, 0)
 		end
 		-- la caméra monte de ses pieds à ses yeux, puis recule d'un coup de poumon
-		local monte, recule = doux((t - 0.4) / (CRI - 0.6)), doux((t - CRI - 0.35) / 1.1)
+		local monte, recule = Bestiaire.doux((t - 0.2) / (CRI - 0.1)), Bestiaire.doux((t - CRI - 0.1) / 2)
 		local grand = math.max(h, large * 1.15)
 		local tour = 0.62 - 0.5 * monte - 0.16 * recule + 0.03 * math.max(0, t - CRI)
 		local loin = h * (1.12 - 0.12 * monte) + (grand * 1.62 - h) * recule + large * 0.35 * (1 - recule)

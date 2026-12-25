@@ -13,7 +13,7 @@ local Frise = {}
 
 local function vive(c: Color3): Color3
 	local t, s, v = c:ToHSV()
-	return Color3.fromHSV(t, math.min(1, s * 1.15), math.max(v, 0.86))
+	return Color3.fromHSV(t, math.min(1, s * 1.3), math.max(v, 0.95))
 end
 Frise.vive = vive
 
@@ -27,7 +27,7 @@ function Frise.nouvelle(props, parent: Instance): (Frame, ({ number }, number?) 
 	local plis = {}
 	for i, b in Biomes.liste do
 		local c = vive(b.sol)
-		local case = cadre({ Position = px((i - 1) * pas + 1, 0), Size = px(pas - 2, h), BackgroundColor3 = c:Lerp(K.noir, 0.66) }, f, 4)
+		local case = cadre({ Position = px((i - 1) * pas + 1, 0), Size = px(pas - 2, h), BackgroundColor3 = c:Lerp(K.noir, 0.55) }, f, 4)
 		local plein = cadre({ Size = part(0, 1), BackgroundColor3 = c }, case, 4)
 		Interface.degrade(plein, 170)
 		texte({ AnchorPoint = Vector2.new(0.5, 0.5), Position = part(0.5, 0.5), Size = px(pas - 8, h * 0.72), Text = tostring(i), ZIndex = 3 }, case, 2)

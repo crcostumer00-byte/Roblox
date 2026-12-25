@@ -2,16 +2,27 @@
 -- dit comment il bouge. Au repos le monstre respire, regarde autour de lui, ondule ; de temps en temps il se ramasse puis rugit.
 -- Tout est continu : des sinus, un bruit doux et des fondus, jamais de saut d'une image à l'autre.
 --!native
+local RunService = game:GetService("RunService")
 local Squelettes = require(script.Parent.Squelettes)
 local CF, A = CFrame.new, CFrame.Angles
 local sin, cos = math.sin, math.cos
 
 local Squelette = {}
 
+-- L'heure des images : elle avance exactement comme la caméra. L'horloge du processeur, elle, tremble de quelques millisecondes
+-- d'une image à l'autre, et cela se voit sur un monstre de quarante studs.
+local heure = os.clock()
+RunService:BindToRenderStep("HeureMonstres", Enum.RenderPriority.First.Value, function(dt)
+	heure += math.min(dt, 0.1)
+end)
+function Squelette.heure(): number
+	return heure
+end
+
 type Os = { nom: string, parent: number, repos: CFrame, lien: CFrame, genre: string, rang: number, cote: number, chaine: number }
 export type Corps = {
 	id: string, os: { Os }, echelle: number, phase: number, cri: number, prochain: number, calme: boolean, poses: { CFrame }, liens: { { os: number, cf: CFrame } }, haut: number,
-	regard: number, tourne: number, suite: { (Corps, CFrame, number, number) -> () }, auCri: { (CFrame) -> () }, attente: number, cadre: CFrame?, volant: boolean,
+	regard: number, tourne: number, suite: { (Corps, CFrame, number, number) -> () }, auCri: { (CFrame) -> () }, attente: number, cadre: CFrame?, volant: boolean, vedette: boolean?,
 }
 
 function Squelette.existe(id: string): boolean
@@ -49,14 +60,14 @@ function Squelette.creer(id: string, pieces: { BasePart }, places: { CFrame }, e
 		haut = math.max(haut, l.Position.Y + pieces[i].Size.Y / 2)
 	end
 	return {
-		id = id, os = os_, echelle = e, phase = math.random() * 40, cri = -99, prochain = os.clock() + 4 + math.random() * 9, calme = false, poses = table.create(#os_), liens = liens, haut = haut,
+		id = id, os = os_, echelle = e, phase = math.random() * 40, cri = -99, prochain = heure + 4 + math.random() * 9, calme = false, poses = table.create(#os_), liens = liens, haut = haut,
 		regard = 0, tourne = 0, suite = {}, auCri = {}, attente = 0, cadre = nil, volant = d.volant == true,
 	}
 end
 
 -- Lance le rugissement tout de suite (retard : dans tant de secondes).
 function Squelette.rugir(s: Corps, retard: number?)
-	s.cri = os.clock() + (retard or 0)
+	s.cri = heure + (retard or 0)
 	s.prochain = s.cri + 9 + math.random() * 7
 	for _, f in s.auCri do
 		task.delay((retard or 0) + 0.5, f, s.cadre or CFrame.identity)
@@ -89,11 +100,11 @@ local GESTES: { [string]: (number, number, number, Os, Corps) -> CFrame } = {
 	tete = function(t, r, c, q, s)
 		local n = q.rang * 7.3
 		local cap = (math.noise(t * 0.17, n) * 0.75 + s.regard * 0.6) * (1 - 0.75 * r)
-		return A(0.05 * sin(t * 1.35 + n + 0.5) - 0.24 * c + 0.3 * r + math.noise(t * 7, n) * 0.07 * r, cap + math.noise(t * 6, n + 3) * 0.12 * r, math.noise(t * 0.21, n + 9) * 0.22 * (1 - r))
+		return A(0.05 * sin(t * 1.35 + n + 0.5) - 0.24 * c + 0.3 * r + math.noise(t * 2.6, n) * 0.07 * r, cap + math.noise(t * 2.2, n + 3) * 0.12 * r, math.noise(t * 0.21, n + 9) * 0.22 * (1 - r))
 	end,
 	machoire = function(t, r, c, q)
 		local claque = math.max(0, sin(t * 0.63 + q.rang * 2)) ^ 14 -- de temps en temps, elle claque
-		return A(-(0.05 + 0.05 * sin(t * 1.35 + q.rang) + 0.22 * claque) + 0.12 * c - (0.42 + 0.05 * sin(t * 17)) * r, 0, 0)
+		return A(-(0.05 + 0.05 * sin(t * 1.35 + q.rang) + 0.22 * claque) + 0.12 * c - (0.42 + 0.03 * sin(t * 6)) * r, 0, 0)
 	end,
 	cou = function(t, r, c, q)
 		return A(0.045 * sin(t * 0.75 - q.rang * 0.6) + 0.1 * r - 0.09 * c, 0.075 * sin(t * 0.6 - q.rang * 0.5), 0.02 * sin(t * 0.5))

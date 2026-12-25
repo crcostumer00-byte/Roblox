@@ -5,7 +5,7 @@ local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local CF = roblox.CFrame
 
-local PAS = 1 / 30
+local PAS = tonumber(require("@lune/process").env.PAS) or 1 / 30
 local F = { heure = 100, roblox = roblox }
 
 ---------------------------------------------------------------- tâches
@@ -335,6 +335,7 @@ function F.traces()
 	return l
 end
 
+F.pas = PAS
 -- Fait passer le temps, image par image.
 function F.avancer(duree, chaque)
 	local fin = F.heure + duree
@@ -421,7 +422,7 @@ function F.arbre(o)
 	if o:IsA("ScreenGui") then t.actif, t.ordre, t.plein = o.Enabled, o.DisplayOrder, o.IgnoreGuiInset end
 	if o:IsA("GuiObject") then
 		t.p, t.s, t.a, t.r, t.v, t.z = v2(o.Position), v2(o.Size), { o.AnchorPoint.X, o.AnchorPoint.Y }, o.Rotation, o.Visible, o.ZIndex
-		t.fond, t.ft = c3(o.BackgroundColor3), o.BackgroundTransparency
+		t.fond, t.ft, t.coupe = c3(o.BackgroundColor3), o.BackgroundTransparency, o.ClipsDescendants or nil
 		if not t.v then return t end
 	end
 	if o:IsA("TextLabel") or o:IsA("TextButton") then t.texte, t.c, t.tt, t.x, t.w = o.Text, c3(o.TextColor3), o.TextTransparency, o.TextXAlignment.Name, o.TextWrapped end

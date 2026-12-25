@@ -420,10 +420,10 @@ Evenements.Premium.OnServerEvent:Connect(function(joueur, action, id)
 end)
 
 -- Aide de test, dans Studio seulement. La partie n'est alors plus sauvegardée.
--- rarete : 4 ou 5, le prochain coup donne une créature de cette rareté (pour voir son animation).
+-- rarete : 1 à 5, le prochain coup donne une créature de cette rareté (pour voir son animation).
 Evenements.Essai.OnServerEvent:Connect(function(joueur, rarete)
 	local etat = pret(joueur)
-	if RunService:IsStudio() and etat and (rarete == 4 or rarete == 5) then
+	if RunService:IsStudio() and etat and typeof(rarete) == "number" and Creatures.raretes[rarete] then
 		joueur:SetAttribute("Essai", true)
 		etat.forcee = rarete
 	elseif RunService:IsStudio() and joueur:GetAttribute("Portee") then

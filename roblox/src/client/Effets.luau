@@ -26,13 +26,40 @@ local function calme(): boolean
 end
 Effets.calme = calme
 
+---------------------------------------------------------------- courbes
+-- Trois mouvements qui partent tous à l'arrêt : jamais de saut d'une image à la suivante.
+-- Un choc : monte à 1 en un dixième de seconde, puis retombe.
+function Effets.choc(t: number, chute: number?): number
+	if t <= 0 then
+		return 0
+	end
+	local k = chute or 5
+	return 2 * (math.exp(-k * t) - math.exp(-k * 4.4 * t)) * 0.99
+end
+-- Une arrivée : de 0 à 1 comme un ressort souple qui dépasse à peine. Renvoie aussi sa vitesse.
+function Effets.arrivee(t: number, vif: number): (number, number)
+	if t <= 0 then
+		return 0, 0
+	end
+	local f, w = 0.74 * vif, 0.6726 * vif
+	local e = math.exp(-f * t)
+	return 1 - e * (math.cos(w * t) + f / w * math.sin(w * t)), vif * vif / w * e * math.sin(w * t)
+end
+-- Une poursuite : x rejoint but sans jamais changer brusquement de vitesse. Renvoie la nouvelle place et la nouvelle vitesse.
+function Effets.suivre(x: number, v: number, but: number, vif: number, dt: number): (number, number)
+	local d, e = x - but, math.exp(-vif * dt)
+	local q = (v + vif * d) * dt
+	return but + (d + q) * e, (v - vif * q) * e
+end
+
 ---------------------------------------------------------------- caméra
-local secousse = 0
+local secousse, tremble = 0, 0 -- voulue, et celle qu'on voit : elle monte en un dixième de seconde
 Effets.champLibre = 70 -- s'ouvre un peu quand on court (Mouvement)
 local champLisse = 70
 -- vue : la fonction qui donne la caméra à chaque image (visée, attaque, voyage de l'onde, entraînement) ; nil quand elle a fini.
 type Prise = { vue: (number) -> (CFrame?, number?) }
 local prise: Prise? = nil
+local heureTremble = 0
 local derniereVue: { cf: CFrame, champ: number }? = nil
 local retour = 1 -- 0 -> 1 : retour en douceur vers la caméra normale
 local DUREE_RETOUR = 0.6
@@ -99,12 +126,14 @@ RunService:BindToRenderStep("CameraManga", Enum.RenderPriority.Camera.Value + 1,
 			champBase = derniereVue.champ + (champLisse - derniereVue.champ) * u
 		end
 	end
-	if secousse > 0.01 then
-		local s = secousse
-		local h = os.clock() * 9 -- bruit continu : la caméra vibre sans sauter d'une image à l'autre
+	tremble += (secousse - tremble) * (1 - math.exp(-dt * 18))
+	if tremble > 0.004 then
+		local s = tremble
+		heureTremble += dt * 6
+		local h = heureTremble -- bruit continu : la caméra vibre sans sauter d'une image à l'autre
 		camera.CFrame *= CFrame.new(math.noise(h, 0.3) * s * 1.2, math.noise(h, 7.7) * s * 1.2, 0) * CFrame.Angles(math.noise(h, 3.1) * s * 0.012, 0, math.noise(h, 5.9) * s * 0.045)
-		secousse *= math.exp(-dt * 7)
 	end
+	secousse *= math.exp(-dt * 6)
 	local pas = math.min(dt, 0.033)
 	elanCoup += (-coup * 130 - elanCoup * 15) * pas
 	coup += elanCoup * pas
@@ -472,7 +501,7 @@ function Effets.solSouleve(cf: CFrame, rayon: number, couleur: Color3, ouvert: b
 		o.CastShadow, o.CFrame, o.Parent = true, LOIN, dossier
 		local pose, penche = cf * A(0, -a, 0) * CF(r, 0, 0), 0.55 + math.random() * 0.45
 		vivre({ o }, tient + 0.75, function(_, t)
-			local monte = 1 - math.exp(-t * 16) * math.cos(t * 19) -- un ressort : dépasse, puis se pose
+			local monte = 1 - math.exp(-t * 9) * (math.cos(t * 9) + math.sin(t * 9)) -- un ressort sans à-coup : part à l'arrêt, dépasse à peine, se pose
 			local fin = math.clamp((t - tient) / 0.6, 0, 1)
 			local h = monte * (1 - fin * fin)
 			o.CFrame = pose * CF(0, -e * 0.75 + e * 0.8 * h, 0) * A(0, 0, -penche * h)

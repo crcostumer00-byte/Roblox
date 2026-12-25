@@ -21,9 +21,11 @@ local LIGNES = {
 	end },
 }
 for i, q in LIGNES do
-	local f = cadre({ Position = px(3, 6 + (i - 1) * 82), Size = px(466, 72), BackgroundColor3 = K.fond2 }, fenetre.corps, 10, 3)
+	local f = cadre({ Position = px(3, 6 + (i - 1) * 82), Size = px(466, 72), BackgroundColor3 = ({ K.rose, K.orange, K.vert })[i]:Lerp(K.noir, 0.1) }, fenetre.corps, 12, 3)
+	Interface.degrade(f, 220)
+	Interface.lisere(f, 466, 72, 18, 3)
 	texte({ Position = px(16, 10), Size = px(310, 28), Text = q[1], TextXAlignment = Enum.TextXAlignment.Left }, f, 2.8)
-	texte({ Position = px(16, 43), Size = px(310, 17), Text = q[2], TextColor3 = Color3.fromRGB(196, 198, 216), TextXAlignment = Enum.TextXAlignment.Left }, f, 1.5)
+	texte({ Position = px(16, 43), Size = px(310, 17), Text = q[2], TextXAlignment = Enum.TextXAlignment.Left }, f, 1.5)
 	local actif = true
 	local b, regler
 	b, regler = Interface.interrupteur({ Name = "Regler" .. i, Position = px(346, 16) }, f, true)

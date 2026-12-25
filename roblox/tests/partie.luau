@@ -146,7 +146,7 @@ local function finir(nom)
 	if nom then F.avancer(0.6); photo(nom .. "-oeuf") end
 	local rare = Bio.parId[d.creature.id].rarete; if rare >= 4 then print("tirage très rare : " .. rare) end
 	local attente = F.heure
-	assert(F.avancer(if rare >= 4 then 21 else 4, function() return trouver("Revelation").Visible end), "pas de révélation, rareté " .. rare)
+	assert(F.avancer(if rare >= 4 then 21 else 6, function() return trouver("Revelation").Visible end), "pas de révélation, rareté " .. rare)
 	if rare >= 4 then print(string.format("révélation de rareté %d : %.1f s", rare, F.heure - attente)) end
 	assert(not trouver("Lettres").Visible and not F.services.Lighting:FindFirstChild("Penombre").Enabled, "animation rare restée affichée")
 	F.avancer(0.7)
@@ -187,6 +187,18 @@ end
 if require("@lune/process").args[1] == "vol" then -- le poing géant et sa traînée, de l'élan à l'œuf (images tir-…) : lune run tests/partie vol
 	moi:SetAttribute("Portee", 3e4); F.avancer(0.3); tirer(0, "tir"); finir("tir"); ecrirePhotos()
 	require("@lune/process").exit(0)
+end
+if require("@lune/process").args[1] == "ath" then -- images de l'écran de jeu, des deux boutiques et de toutes les fenêtres (environ 30 s) : lune run tests/partie ath
+	for q, v in { Portee = 4.2e6, Pieces = 3.4e6, Cristaux = 64, Des = 3, Attaques = "Eclair,Toupie,Dragon,Pluie", Attaque = "Dragon", Gants = "bandes,cuir,bambou,fer", Gant = "fer", Places = 12, Mondes = "100,100,64",
+		Enclos = "6a:1:1,5c:2:1,1e:2:1,3a:4:1", Sac = "1a:1:1,1a:1:1,2b:1:1,3d:2:1", Index = "1a,1b,1c,1d,1e,2a,2b,2d,3a,3c" } do moi:SetAttribute(q, v) end
+	F.avancer(0.5); photo("h_libre")
+	local B, P = charger("src/client/Boutique"), charger("src/client/BoutiquePremium"); P.ROBUX = "R$ "
+	for _, n in { "Gants", "Attaques", "Dés" } do UI.ouvrir("Boutique"); B.page(n); F.avancer(0.5); photo("b_" .. (if n == "Dés" then "Des" else n)); UI.ouvrir(nil) end
+	UI.ouvrir("Boutique"); B.page("Gants"); trouver("Gants", trouver("Boutique")).CanvasPosition = roblox.Vector2.new(0, 2000); F.signalDe(trouver("supreme", trouver("Boutique")), "Activated"):Fire(); F.avancer(0.2); photo("b_Fin"); UI.ouvrir(nil)
+	UI.ouvrir("Premium"); for _, n in { "Passes", "Pouvoirs", "Style", "Argent" } do P.page(n); F.avancer(0.3); photo("p_" .. n) end
+	P.page("Passes"); F.signalDe(trouver("chance2", trouver("Premium")), "Activated"):Fire(); F.avancer(0.2); photo("p_Chance"); UI.ouvrir(nil)
+	for _, n in { "Index", "MesCreatures", "Mondes", "Quetes", "Classement", "Reglages" } do UI.ouvrir(n); F.avancer(0.4); photo("h_" .. n); UI.ouvrir(nil) end
+	ecrirePhotos(); require("@lune/process").exit(0)
 end
 if require("@lune/process").args[1] == "visee" then -- images de la lunette, d'un coup, des fenêtres et du corps de secours (environ 15 s) : lune run tests/partie visee ; LARGEUR=812 HAUTEUR=375 devant pour un petit écran
 	photo("h_depart")
@@ -241,6 +253,34 @@ if require("@lune/process").args[1] == "monstres" then -- images des gardiens et
 	local t = 0; for i, x in { 0.6, 1.6, 2.6, 3.4, 4.2, 5.2 } do if d == 5 then x = x * 1.25 end; F.avancer(x - t); t = x; photo("v" .. d .. "_" .. i) end
 	assert(F.avancer(4, function() return trouver("Revelation").Visible end)); F.avancer(1.6); photo("v" .. d .. "_7"); F.avancer(2.4); photo("v" .. d .. "_8")
 	ecrirePhotos()
+	require("@lune/process").exit(0)
+end
+if require("@lune/process").args[1] == "souplesse" then -- à-coups de la caméra et de la créature, de l'impact à la fiche : PAS=0.016667 lune run tests/partie souplesse
+	moi:SetAttribute("Portee", 3e4)
+	for r = 1, 5 do
+		F.evenements.Essai:FireServer(r); F.avancer(3); tirer(0)
+		assert(F.avancer(9, function() return trouver("Oeuf").Visible end), "pas d'œuf")
+		local cam, bete, champ, pire, t, dt = {}, {}, {}, { cam = { 0, 0 }, bete = { 0, 0 }, champ = { 0, 0 } }, 0, F.pas
+		local function noter(nom, l, v, ecart) -- accélération : ce que l'œil voit comme une saccade
+			table.insert(l, v); local n = #l
+			if n > 2 then local a = ecart(l[n], l[n - 1], l[n - 2]); if a > pire[nom][1] then pire[nom] = { a, t } end end
+		end
+		local avant, depuis = nil, 0
+		F.avancer(if r > 3 then 26 else 12, function()
+			t += dt
+			local cf = F.env.CAMERA.CFrame
+			noter("cam", cam, cf.LookVector, function(a, b, c) return math.deg((a - 2 * b + c).Magnitude) end)
+			noter("champ", champ, F.env.CAMERA.FieldOfView, function(a, b, c) return math.abs(a - 2 * b + c) end)
+			local m = F.monde:FindFirstChild("Voyage") and F.monde.Voyage:FindFirstChild("Creature")
+			local p = m and m:FindFirstChildWhichIsA("BasePart", true)
+			if p ~= avant then avant = p; bete = {}; depuis = 0 end
+			depuis += 1
+			if p and depuis > 4 then noter("bete", bete, cf:PointToObjectSpace(p.CFrame.Position) / (cf.Position - p.CFrame.Position).Magnitude, function(a, b, c) return math.deg((a - 2 * b + c).Magnitude) end) end
+			return trouver("Suite").Visible and trouver("Replique").Visible
+		end)
+		print(string.format("SOUPLESSE rareté %d : caméra %.2f à %.1f s, créature %.2f à %.1f s, champ %.2f à %.1f s, fiche à %.1f s", r, pire.cam[1], pire.cam[2], pire.bete[1], pire.bete[2], pire.champ[1], pire.champ[2], t))
+		UIS.InputBegan:Fire(clic, false); UIS.InputEnded:Fire(clic, false); F.avancer(3)
+	end
 	require("@lune/process").exit(0)
 end
 if require("@lune/process").args[1] == "rares" then -- les deux animations rares jouées de bout en bout, avec leur durée : lune run tests/partie rares

@@ -1193,7 +1193,7 @@ local function zoneDeLancer(base: CFrame, parent: Instance)
 			local g = Instance.new("SurfaceGui")
 			g.Face, g.SizingMode, g.PixelsPerStud, g.LightInfluence, g.MaxDistance = Enum.NormalId.Back, Enum.SurfaceGuiSizingMode.PixelsPerStud, 30, 0.3, 200
 			local t = Instance.new("TextLabel")
-			t.BackgroundTransparency, t.Size, t.Font, t.TextScaled = 1, UDim2.fromScale(1, 1), Enum.Font.GothamBlack, true
+			t.BackgroundTransparency, t.Size, t.Font, t.TextScaled = 1, UDim2.fromScale(1, 1), Enum.Font.FredokaOne, true
 			t.Text, t.TextColor3 = `{i * 50}\nM`, rgb(255, 214, 90)
 			t.Parent = g
 			g.Parent = borne

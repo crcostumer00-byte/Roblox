@@ -1,5 +1,5 @@
--- Interface dans l'esprit des jeux de lancer d'œufs de Roblox : lettres noires très épaisses, plaques à plots cernées de
--- noir, icônes qui débordent des boutons, gros bouton d'action en bas. Tout est dessiné par le code, sans image.
+-- Interface « bonbon arc-en-ciel » : lettres toutes rondes, boutons brillants aux couleurs vives, liserés blancs, pois,
+-- fenêtres cerclées d'un arc-en-ciel, icônes qui débordent. Tout est dessiné par le code, sans image.
 -- Ce fichier contient la boîte à outils (textes, boutons, icônes, fenêtres) et l'affichage permanent.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,22 +12,31 @@ local Economie = require(Partage.Economie)
 local Objets = require(Partage.Objets)
 
 local rgb = Color3.fromRGB
-local NOIR, BLANC = rgb(12, 10, 16), Color3.new(1, 1, 1)
+local NOIR, BLANC = rgb(44, 18, 88), Color3.new(1, 1, 1) -- « noir » : le violet très foncé des contours
 local V2 = Vector2.new
 local px, part = UDim2.fromOffset, UDim2.fromScale
 local CENTRE = V2(0.5, 0.5)
 
 local Interface = {
 	surAppui = nil, surRelache = nil, surQuitter = nil, surRetour = nil, surAttaque = nil, surEntrainer = nil, surPouvoir = nil,
-	POLICE = Enum.Font.GothamBlack,
+	POLICE = Enum.Font.FredokaOne,
 	COULEURS = {
-		noir = NOIR, blanc = BLANC, fond = rgb(24, 23, 32), fond2 = rgb(50, 49, 66),
-		vert = rgb(96, 176, 82), rouge = rgb(206, 74, 68), bleu = rgb(72, 134, 200), violet = rgb(136, 96, 188),
-		orange = rgb(232, 154, 70), jaune = rgb(242, 202, 98), gris = rgb(128, 130, 150), argent = rgb(140, 208, 104), portee = rgb(236, 144, 82), cristal = rgb(122, 192, 226),
-		turquoise = rgb(66, 146, 142),
+		noir = NOIR, blanc = BLANC, fond = rgb(84, 52, 176), fond2 = rgb(122, 84, 226),
+		vert = rgb(72, 214, 82), rouge = rgb(255, 78, 98), bleu = rgb(48, 164, 255), violet = rgb(172, 94, 255),
+		orange = rgb(255, 150, 40), jaune = rgb(255, 218, 58), gris = rgb(158, 152, 204), argent = rgb(134, 244, 100), portee = rgb(255, 156, 74), cristal = rgb(112, 224, 255),
+		turquoise = rgb(28, 208, 196), rose = rgb(255, 96, 184), corps = rgb(142, 96, 246), corps2 = rgb(64, 150, 255),
 	},
+	-- rouge, orange, jaune, vert, bleu, violet, rose
+	ARC = { rgb(255, 84, 104), rgb(255, 156, 46), rgb(255, 218, 58), rgb(84, 218, 92), rgb(54, 172, 255), rgb(162, 104, 255), rgb(255, 104, 192) },
 }
-local K = Interface.COULEURS
+local K, ARC = Interface.COULEURS, Interface.ARC
+do
+	local t = {}
+	for i, c in ARC do
+		t[i] = ColorSequenceKeypoint.new((i - 1) / (#ARC - 1), c)
+	end
+	Interface.DEGRADE_ARC = ColorSequence.new(t)
+end
 
 local ecran = Instance.new("ScreenGui")
 ecran.Name = "Interface"
@@ -59,7 +68,7 @@ local function cadre(props, parent, rayon: number?, epaisseur: number?)
 	props.BorderSizePixel = 0
 	local f = creer(classe, props, parent)
 	if rayon then
-		creer("UICorner", { CornerRadius = if rayon < 1 then UDim.new(rayon, 0) else UDim.new(0, rayon) }, f)
+		creer("UICorner", { CornerRadius = if rayon < 1 then UDim.new(rayon, 0) else UDim.new(0, rayon * 1.5) }, f) -- tout est bien rond
 	end
 	if epaisseur then
 		trait(f, epaisseur)
@@ -88,20 +97,59 @@ local function degrade(o: Instance, bas: number?) -- clair en haut, plus foncé 
 end
 Interface.degrade = degrade
 
--- Plots en relief, comme sur une plaque de jeu de construction : une face claire et une ombre pour chacun.
-function Interface.plots(parent: Instance, l: number, h: number, pas: number, force: number?, z: number?)
-	local f = force or 1
+-- Petits pois clairs, en quinconce, un gros un petit.
+function Interface.pois(parent: Instance, l: number, h: number, pas: number, force: number?, z: number?)
 	local nx, ny = math.max(1, math.floor(l / pas)), math.max(1, math.floor(h / pas))
-	local t = pas * 0.46
 	for i = 0, nx - 1 do
 		for j = 0, ny - 1 do
-			local x, y = (l - nx * pas) / 2 + (i + 0.5) * pas, (h - ny * pas) / 2 + (j + 0.5) * pas
-			for k, d in { pas * 0.07, 0 } do
-				local p = creer("Frame", { Name = "Plot", BorderSizePixel = 0, AnchorPoint = CENTRE, Position = px(x + d, y + d), Size = px(t, t), BackgroundColor3 = if k == 1 then NOIR else BLANC, BackgroundTransparency = 1 - (if k == 1 then 0.15 else 0.13) * f, ZIndex = z or 1 }, parent)
-				creer("UICorner", { CornerRadius = UDim.new(0.24, 0) }, p)
+			if (i + j) % 2 == 0 then
+				local t = pas * (if (i + j * 2) % 4 == 0 then 0.52 else 0.32)
+				local p = creer("Frame", { Name = "Pois", BorderSizePixel = 0, AnchorPoint = CENTRE, Position = px((l - nx * pas) / 2 + (i + 0.5) * pas, (h - ny * pas) / 2 + (j + 0.5) * pas), Size = px(t, t), BackgroundColor3 = BLANC, BackgroundTransparency = 1 - 0.2 * (force or 1), ZIndex = z or 1 }, parent)
+				creer("UICorner", { CornerRadius = UDim.new(0.5, 0) }, p)
 			end
 		end
 	end
+end
+
+-- Liseré blanc à l'intérieur d'un cadre, comme un autocollant.
+function Interface.lisere(parent: Instance, l: number, h: number, rayon: number, epaisseur: number?, z: number?): Frame
+	local e = epaisseur or 3
+	local f = creer("Frame", { Name = "Lisere", BackgroundTransparency = 1, Position = px(e, e), Size = px(l - 2 * e, h - 2 * e), ZIndex = z or 1 }, parent)
+	creer("UICorner", { CornerRadius = UDim.new(0, math.max(2, rayon - e)) }, f)
+	creer("UIStroke", { Thickness = e, Color = BLANC, Transparency = 0.1 }, f)
+	return f
+end
+
+-- Reflet de bonbon : une bande claire qui s'efface vers le bas, et une goutte de lumière.
+function Interface.reflet(parent: Instance, l: number, h: number, rayon: number, z: number?)
+	local m = math.max(4, rayon * 0.42)
+	local f = creer("Frame", { Name = "Eclat", BorderSizePixel = 0, Position = px(m, math.max(3, h * 0.07)), Size = px(l - 2 * m, h * 0.4), BackgroundColor3 = BLANC, ZIndex = z or 1 }, parent)
+	creer("UICorner", { CornerRadius = UDim.new(0, math.max(3, rayon * 0.8)) }, f)
+	creer("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.42, 0.9) }, f)
+end
+
+-- Dégradé arc-en-ciel. balance : il glisse doucement d'un côté à l'autre tant que « quand » est affiché.
+local arcs: { { g: UIGradient, quand: GuiObject, tour: number, balance: number } } = {}
+function Interface.arc(o: Instance, tour: number?, balance: number?, quand: GuiObject?): UIGradient
+	local g = creer("UIGradient", { Rotation = tour or 0, Color = Interface.DEGRADE_ARC }, o)
+	if balance and quand then
+		table.insert(arcs, { g = g, quand = quand, tour = tour or 0, balance = balance })
+	end
+	return g
+end
+
+-- Une couleur de l'arc-en-ciel par lettre (texte riche).
+function Interface.lettresArc(contenu: string): string
+	local r, i = {}, 0
+	for _, code in utf8.codes(contenu) do
+		local c = utf8.char(code)
+		if c ~= " " then
+			i += 1
+			c = `<font color="#{ARC[(i - 1) % #ARC + 1]:Lerp(BLANC, 0.5):ToHex()}">{c}</font>`
+		end
+		table.insert(r, c)
+	end
+	return table.concat(r)
 end
 
 local function vers(o, d: number, style, but)
@@ -109,32 +157,31 @@ local function vers(o, d: number, style, but)
 end
 Interface.vers = vers
 
--- Bouton à plots : contour noir, tranche foncée en bas, dégradé, plots, icône qui déborde. Au survol il grossit et
--- l'icône penche ; il s'enfonce à l'appui. Changer BackgroundColor3 du bouton le repeint. La taille est en pixels.
--- options : icone, cote ("haut" : icône au-dessus du texte ; sinon à gauche), plots (faux : lisse), tranche, rayon, texte.
+-- Bouton bonbon : tranche foncée en bas, liseré blanc, reflet, icône qui déborde. Au survol il grossit et l'icône
+-- penche ; il s'enfonce à l'appui. Changer BackgroundColor3 du bouton le repeint. La taille est en pixels.
+-- options : icone, cote ("haut" : icône au-dessus du texte ; sinon à gauche), tranche, rayon, texte, arc (face arc-en-ciel).
 function Interface.bouton(props, parent, couleur: Color3, legende: string, options): (TextButton, TextLabel)
 	options = options or {}
 	local l, h = props.Size.X.Offset, props.Size.Y.Offset
-	local r, tranche = options.rayon or math.min(9, h * 0.18), options.tranche or math.max(3, h * 0.09)
+	local r, tranche = options.rayon or math.min(24, h * 0.36), options.tranche or math.max(3, h * 0.1)
 	props.Text, props.AutoButtonColor, props.BackgroundTransparency, props.BackgroundColor3 = "", false, 1, couleur
 	local b = creer("TextButton", props, parent)
 	local f = creer("Frame", { Name = "Forme", AnchorPoint = CENTRE, Position = part(0.5, 0.5), Size = px(l, h), BackgroundTransparency = 1 }, b)
 	local taille = creer("UIScale", {}, f)
-	local socle = cadre({ Name = "Socle", Size = px(l, h), BackgroundColor3 = couleur:Lerp(NOIR, 0.5) }, f, r, if h < 40 then 2.5 else 3.5)
-	local face = cadre({ Name = "Face", Size = px(l, h - tranche), BackgroundColor3 = couleur }, f, r)
-	degrade(face, 200)
-	cadre({ Name = "Eclat", Position = px(r * 0.7, 2), Size = px(l - r * 1.4, 3), BackgroundColor3 = BLANC, BackgroundTransparency = 0.5 }, f, 1.5)
-	if options.plots ~= false then
-		local pas = if h < 50 then h - tranche else (h - tranche) / math.max(1, math.floor((h - tranche) / 26))
-		if h >= 50 then
-			Interface.plots(f, l, h - tranche, pas)
-		else
-			Interface.plots(f, l, h - tranche, pas * 0.5, 0.75)
-		end
+	local socle = cadre({ Name = "Socle", Size = px(l, h), BackgroundColor3 = couleur:Lerp(NOIR, 0.42) }, f, r / 1.5, if h < 40 then 2.5 else 3.5)
+	local face = cadre({ Name = "Face", Size = px(l, h - tranche), BackgroundColor3 = if options.arc then BLANC else couleur }, f, r / 1.5)
+	if options.arc then
+		Interface.arc(face, 8, 14, b)
+	else
+		creer("UIGradient", { Rotation = 90, Color = ColorSequence.new(BLANC, rgb(224, 212, 236)) }, face)
 	end
+	if h >= 40 then
+		Interface.lisere(f, l, h - tranche, r, if h < 60 then 2 else 2.5)
+	end
+	Interface.reflet(f, l, h - tranche, r)
 	b:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
-		face.BackgroundColor3 = b.BackgroundColor3
-		socle.BackgroundColor3 = b.BackgroundColor3:Lerp(NOIR, 0.5)
+		face.BackgroundColor3 = if options.arc then BLANC else b.BackgroundColor3
+		socle.BackgroundColor3 = b.BackgroundColor3:Lerp(NOIR, 0.42)
 	end)
 
 	local icone
@@ -155,9 +202,9 @@ function Interface.bouton(props, parent, couleur: Color3, legende: string, optio
 	local t = texte(q, f, if h < 40 then 2 elseif h < 70 then 2.6 else 3.4)
 
 	b.MouseEnter:Connect(function()
-		vers(taille, 0.18, Enum.EasingStyle.Quad, { Scale = 1.03 })
+		vers(taille, 0.18, Enum.EasingStyle.Quad, { Scale = 1.05 })
 		if icone then
-			vers(icone, 0.2, Enum.EasingStyle.Quad, { Rotation = -4 })
+			vers(icone, 0.2, Enum.EasingStyle.Quad, { Rotation = -8 })
 		end
 	end)
 	b.MouseLeave:Connect(function()
@@ -170,14 +217,14 @@ function Interface.bouton(props, parent, couleur: Color3, legende: string, optio
 		vers(taille, 0.06, Enum.EasingStyle.Quad, { Scale = 0.92 })
 	end)
 	b.MouseButton1Up:Connect(function()
-		vers(taille, 0.18, Enum.EasingStyle.Quad, { Scale = 1.02 })
+		vers(taille, 0.28, Enum.EasingStyle.Back, { Scale = 1.03 })
 	end)
 	return b, t
 end
 
 -- Pastille rouge posée sur un coin : « ! » ou un nombre.
 function Interface.pastille(parent: Instance, position: UDim2, taille: number): (Frame, TextLabel)
-	local f = cadre({ Name = "Pastille", AnchorPoint = CENTRE, Position = position, Size = px(taille, taille), BackgroundColor3 = K.rouge, Visible = false, ZIndex = 8 }, parent, 6, 2.5)
+	local f = cadre({ Name = "Pastille", AnchorPoint = CENTRE, Position = position, Size = px(taille, taille), BackgroundColor3 = K.rouge, Visible = false, ZIndex = 8 }, parent, 0.5, 2.5)
 	degrade(f, 200)
 	return f, texte({ Size = part(0.84, 0.72), Position = part(0.08, 0.14), Text = "!", ZIndex = 9 }, f, 1.5)
 end
@@ -196,13 +243,14 @@ function Interface.interrupteur(props, parent, actif: boolean): (TextButton, (bo
 	props.Size = px(104, 40)
 	local b = creer("TextButton", props, parent)
 	b.Text, b.BackgroundTransparency, b.AutoButtonColor = "", 1, false
-	local rail = cadre({ Position = px(0, 5), Size = px(104, 30), BackgroundColor3 = K.fond }, b, 7, 3)
-	local bouton = cadre({ Size = px(54, 40), BackgroundColor3 = K.vert }, b, 7, 3)
-	degrade(bouton, 200)
+	local rail = cadre({ Position = px(0, 5), Size = px(104, 30), BackgroundColor3 = K.fond }, b, 0.5, 3)
+	local bouton = cadre({ Size = px(54, 40), BackgroundColor3 = K.vert }, b, 0.5, 3)
+	degrade(bouton, 220)
+	Interface.reflet(bouton, 54, 40, 18)
 	local t = texte({ Size = part(0.86, 0.5), Position = part(0.07, 0.25), Text = "" }, bouton, 2)
 	local function regler(oui: boolean)
 		bouton.BackgroundColor3 = if oui then K.vert else K.rouge
-		rail.BackgroundColor3 = if oui then K.vert:Lerp(NOIR, 0.7) else K.fond
+		rail.BackgroundColor3 = if oui then K.vert:Lerp(BLANC, 0.55) else K.rouge:Lerp(BLANC, 0.55)
 		t.Text = if oui then "OUI" else "NON"
 		vers(bouton, 0.15, Enum.EasingStyle.Quad, { Position = px(if oui then 50 else 0, 0) })
 	end
@@ -449,31 +497,60 @@ ecran:GetPropertyChangedSignal("AbsoluteSize"):Connect(ajuster)
 local etat = "libre" -- libre | visee | entrainement | cinema
 local fenetres: { [string]: any } = {}
 -- Le jeu s'assombrit derrière une fenêtre ; cliquer à côté la ferme.
-local voile = creer("TextButton", { Name = "Voile", Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 1, 400), Position = px(0, -200), BorderSizePixel = 0, BackgroundColor3 = rgb(8, 6, 14), BackgroundTransparency = 0.42, Visible = false, ZIndex = 18 }, racine)
+local voile = creer("TextButton", { Name = "Voile", Text = "", AutoButtonColor = false, Size = UDim2.new(1, 0, 1, 400), Position = px(0, -200), BorderSizePixel = 0, BackgroundColor3 = rgb(40, 20, 96), BackgroundTransparency = 0.45, Visible = false, ZIndex = 18 }, racine)
 voile.Activated:Connect(function()
 	Interface.ouvrir(nil)
 end)
 
--- Fenêtre : bandeau coloré à plots plus large que le corps, icône qui déborde, croix rouge. Une seule ouverte à la fois.
--- options : icone, droite (vrai : collée au bord droit, le jeu reste visible à côté).
+-- Arc-en-ciel et ses deux nuages, posés sur le bord haut d'une fenêtre. rayon : celui du plus grand cercle.
+local function nuage(parent, x: number, y: number, t: number, z: number)
+	for k = 1, 2 do -- le contour, puis le blanc par-dessus : les trois boules ne font qu'un nuage
+		for _, q in { { -0.52, 0.12, 0.62 }, { 0, -0.12, 0.86 }, { 0.54, 0.14, 0.58 } } do
+			local d = q[3] * t + (if k == 1 then 7 else 0)
+			cadre({ Name = "Nuage", AnchorPoint = CENTRE, Position = px(x + q[1] * t, y + q[2] * t), Size = px(d, d), BackgroundColor3 = if k == 1 then NOIR else BLANC, ZIndex = z }, parent, 0.5)
+		end
+	end
+end
+Interface.nuage = nuage
+function Interface.arche(parent: Instance, x: number, y: number, rayon: number)
+	local coupe = creer("Frame", { Name = "Arche", BackgroundTransparency = 1, ClipsDescendants = true, AnchorPoint = V2(0.5, 1), Position = px(x, y), Size = px(rayon * 2 + 12, rayon * 0.62), ZIndex = 1 }, parent)
+	local bande = rayon * 0.082
+	for i = 0, #ARC + 1 do
+		local d = (rayon - math.max(0, i - 1) * bande) * 2 + (if i == 0 then 9 else 0)
+		cadre({ AnchorPoint = V2(0.5, 0), Position = px(rayon + 6, 6 + (rayon - d / 2)), Size = px(d, d), BackgroundColor3 = if i == 0 or i > #ARC then NOIR else ARC[i], ZIndex = 1 }, coupe, 0.5)
+	end
+	cadre({ AnchorPoint = V2(0.5, 0), Position = px(rayon + 6, 6 + #ARC * bande + 4), Size = px((rayon - #ARC * bande - 4) * 2, (rayon - #ARC * bande - 4) * 2), BackgroundColor3 = rgb(150, 222, 255), ZIndex = 1 }, coupe, 0.5)
+end
+
+-- Fenêtre : cerclée d'un arc-en-ciel, bandeau brillant plus large que le corps, titre aux lettres de toutes les couleurs,
+-- icône qui déborde, croix rouge. Une seule ouverte à la fois.
+-- options : icone, droite (vrai : collée au bord droit, le jeu reste visible à côté), arche (un arc-en-ciel dessus).
 function Interface.fenetre(nom: string, titre: string, couleur: Color3, largeur: number, hauteur: number, options)
 	options = options or {}
 	local f = creer("Frame", { Name = nom, AnchorPoint = V2(if options.droite then 1 else 0.5, 0.5), Position = if options.droite then UDim2.new(1, -26, 0.43, 0) else UDim2.new(0.5, 0, 0.5, 4), Size = px(largeur, hauteur), BackgroundTransparency = 1, Visible = false, Active = true, ZIndex = 20 }, racine)
 	grandir(f)
-	local dos = cadre({ Name = "Fond", Position = px(0, 26), Size = px(largeur, hauteur - 26), BackgroundColor3 = K.fond, BackgroundTransparency = 0.04 }, f, 10, 4.5)
-	creer("UIGradient", { Rotation = 90, Color = ColorSequence.new(BLANC, rgb(150, 146, 176)) }, dos)
-	local L = largeur + 24
-	local tete = cadre({ Name = "EnTete", Position = px(-12, -8), Size = px(L, 62), BackgroundColor3 = couleur, ZIndex = 3 }, f, 9, 4.5)
-	degrade(tete, 186)
-	Interface.plots(tete, L, 62, 31, 0.9)
-	cadre({ Position = px(6, 2), Size = px(L - 12, 3), BackgroundColor3 = BLANC, BackgroundTransparency = 0.5 }, tete, 1.5)
+	if options.arche then
+		Interface.arche(f, largeur / 2, 6, 132)
+		nuage(f, largeur / 2 - 122, -10, 58, 2)
+		nuage(f, largeur / 2 + 122, -10, 58, 2)
+	end
+	local tour = cadre({ Name = "Tour", Position = px(-8, 18), Size = px(largeur + 16, hauteur - 10), BackgroundColor3 = BLANC }, f, 21, 4)
+	Interface.arc(tour, 35, 40, f)
+	local dos = cadre({ Name = "Fond", Position = px(2, 26), Size = px(largeur - 4, hauteur - 28), BackgroundColor3 = BLANC }, f, 15, 3)
+	creer("UIGradient", { Rotation = 90, Color = ColorSequence.new(K.corps, K.corps2) }, dos)
+	local L = largeur + 32
+	local tete = cadre({ Name = "EnTete", Position = px(-16, -8), Size = px(L, 62), BackgroundColor3 = couleur, ZIndex = 3 }, f, 17, 4.5)
+	creer("UIGradient", { Rotation = 90, Color = ColorSequence.new(BLANC, rgb(226, 214, 238)) }, tete)
+	Interface.pois(tete, L, 62, 26, 0.9)
+	Interface.lisere(tete, L, 62, 25, 3)
+	Interface.reflet(tete, L, 62, 25)
 	local x0 = 20
 	if options.icone then
 		Interface.icone(options.icone, { Position = px(8, -18), Size = px(84, 84), Rotation = -7, ZIndex = 5 }, tete)
 		x0 = 102
 	end
-	local t = texte({ Name = "Titre", Size = px(L - x0 - 76, 38), Position = px(x0, 11), Text = titre, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5 }, tete, 3.6)
-	local x = Interface.bouton({ Name = "Fermer", AnchorPoint = V2(1, 0.5), Position = UDim2.new(1, -9, 0.5, 0), Size = px(48, 46), ZIndex = 6 }, tete, K.rouge, "X")
+	local t = texte({ Name = "Titre", Size = px(L - x0 - 76, 38), Position = px(x0, 11), Text = Interface.lettresArc(titre), RichText = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5 }, tete, 4)
+	local x = Interface.bouton({ Name = "Fermer", AnchorPoint = V2(1, 0.5), Position = UDim2.new(1, -9, 0.5, 0), Size = px(48, 46), ZIndex = 6 }, tete, K.rouge, "X", { rayon = 23 })
 	x.Activated:Connect(function()
 		Interface.ouvrir(nil)
 	end)
@@ -579,17 +656,19 @@ local function entree(nom: string, legende: string, icone: string, couleur: Colo
 	end)
 	return Interface.pastille(b, UDim2.new(1, -5, 0, 5), 30)
 end
-local pBoutique = entree("BoutonBoutique", "Boutique", "boutique", K.violet, 1, "Boutique")
-entree("BoutonPremium", "Robux", "couronne", rgb(236, 72, 128), 2, "Premium")
+local pBoutique = entree("BoutonBoutique", "Boutique", "boutique", K.rose, 1, "Boutique")
+entree("BoutonPremium", "Robux", "couronne", K.orange, 2, "Premium")
 local pIndex, tIndex = entree("BoutonIndex", "Index", "index", K.bleu, 3, "Index")
-local pQuetes, tQuetes = entree("BoutonQuetes", "Quêtes", "quete", K.orange, 4, "Quetes")
+local pQuetes, tQuetes = entree("BoutonQuetes", "Quêtes", "quete", K.vert, 4, "Quetes")
 
 ---------------------------------------------------------------- ronds en haut à droite : classement et réglages
 local coin = creer("Frame", { Name = "Coin", AnchorPoint = V2(1, 0), Position = UDim2.new(1, -14, 0, 6), Size = px(110, 50), BackgroundTransparency = 1 }, jeu)
 grandir(coin)
 local function rond(nom: string, icone: string, x: number, fenetre: string)
-	local b = cadre({ Classe = "TextButton", Name = nom, Text = "", AutoButtonColor = true, Position = px(x, 0), Size = px(50, 50), BackgroundColor3 = K.fond2 }, coin, 0.5, 3.5)
-	degrade(b, 150)
+	local b = cadre({ Classe = "TextButton", Name = nom, Text = "", AutoButtonColor = true, Position = px(x, 0), Size = px(50, 50), BackgroundColor3 = if x == 0 then K.jaune else K.violet }, coin, 0.5, 3.5)
+	degrade(b, 220)
+	Interface.lisere(b, 50, 50, 25, 2.5)
+	Interface.reflet(b, 50, 50, 25)
 	Interface.icone(icone, { AnchorPoint = CENTRE, Position = part(0.5, 0.5), Size = px(33, 33) }, b)
 	b.Activated:Connect(function()
 		Interface.ouvrir(fenetre)
@@ -602,8 +681,9 @@ rond("BoutonReglages", "engrenage", 60, "Reglages")
 local cotes = creer("Frame", { Name = "Droite", AnchorPoint = V2(1, 0.5), Position = UDim2.new(1, -14, 0.46, 0), Size = px(200, 330), BackgroundTransparency = 1 }, jeu)
 grandir(cotes)
 local bCreatures = cadre({ Classe = "TextButton", Name = "BoutonCreatures", Text = "", AutoButtonColor = true, AnchorPoint = V2(1, 0), Position = px(182, 6), Size = px(100, 100), BackgroundColor3 = K.turquoise }, cotes, 0.5, 4)
-degrade(bCreatures, 160)
-Interface.plots(bCreatures, 100, 100, 25, 0.5)
+degrade(bCreatures, 220)
+Interface.lisere(bCreatures, 100, 100, 50, 4)
+Interface.reflet(bCreatures, 100, 100, 50)
 Interface.icone("patte", { AnchorPoint = CENTRE, Position = part(0.5, 0.48), Size = px(66, 66), ZIndex = 3 }, bCreatures, rgb(176, 84, 58))
 Interface.boutonCreatures = bCreatures
 local pCreatures, tCreatures = Interface.pastille(bCreatures, UDim2.new(1, -10, 0, 12), 32)
@@ -642,8 +722,11 @@ grandir(bas)
 local compteurs = {}
 for i, c in { { "cristal", K.cristal }, { "portee", K.portee }, { "argent", K.argent } } do
 	local y = (i - 1) * 45
+	local pilule = cadre({ Name = "Pilule", Position = px(20, y + 2), Size = px(260, 38), BackgroundColor3 = c[2]:Lerp(NOIR, 0.62), BackgroundTransparency = 0.12 }, bas, 0.5, 3)
+	creer("UIStroke", { Thickness = 2, Color = c[2]:Lerp(BLANC, 0.2), Transparency = 0.1 }, creer("Frame", { BackgroundTransparency = 1, Position = px(3, 3), Size = UDim2.new(1, -6, 1, -6) }, pilule))
+	creer("UICorner", { CornerRadius = UDim.new(0.5, 0) }, pilule:FindFirstChildOfClass("Frame"))
 	Interface.icone(if c[1] == "portee" then "gant" else c[1], { Position = px(0, y), Size = px(42, 42), Rotation = -6 }, bas)
-	local t = texte({ Name = c[1], Position = px(52, y + 4), Size = px(290, 34), Text = "0", TextColor3 = c[2], TextXAlignment = Enum.TextXAlignment.Left, RichText = true }, bas, 3.4)
+	local t = texte({ Name = c[1], Position = px(52, y + 7), Size = px(214, 28), Text = "0", TextColor3 = c[2], TextXAlignment = Enum.TextXAlignment.Left, RichText = true, ZIndex = 3 }, bas, 3)
 	compteurs[c[1]] = t
 end
 
@@ -675,11 +758,13 @@ local barreAttaques = creer("Frame", { Name = "Attaques", AnchorPoint = V2(0.5, 
 grandir(barreAttaques)
 local cases = {}
 for i, a in Objets.attaques do
-	local f = cadre({ Classe = "TextButton", Name = a.id, Text = "", AutoButtonColor = true, Position = px((i - 1) * 53, 0), Size = px(48, 48), BackgroundColor3 = K.fond, BackgroundTransparency = 0.25 }, barreAttaques, 7, 2.5)
+	local f = cadre({ Classe = "TextButton", Name = a.id, Text = "", AutoButtonColor = true, Position = px((i - 1) * 53, 0), Size = px(48, 48), BackgroundColor3 = ARC[i] }, barreAttaques, 9, 3)
+	degrade(f, 220)
+	Interface.reflet(f, 48, 48, 13)
 	local v = creer("Frame", { Size = part(1, 1), BackgroundTransparency = 1 }, f)
 	local cadenas = Interface.icone("cadenas", { AnchorPoint = CENTRE, Position = part(0.5, 0.54), Size = px(25, 25) }, f)
 	texte({ Position = px(3, 1), Size = px(13, 15), Text = tostring(i), ZIndex = 3 }, f, 2)
-	cases[a.id] = { cadre = f, contenu = v, cadenas = cadenas, trait = f:FindFirstChildOfClass("UIStroke") }
+	cases[a.id] = { cadre = f, contenu = v, cadenas = cadenas, couleur = ARC[i], trait = f:FindFirstChildOfClass("UIStroke") }
 	f.Activated:Connect(function()
 		if Interface.surAttaque then
 			Interface.surAttaque(i)
@@ -691,9 +776,9 @@ function Interface.attaques(possedees: { [string]: boolean }, choisie: string)
 	for id, c in cases do
 		c.cadenas.Visible = not possedees[id]
 		c.contenu.Visible = possedees[id] == true
-		c.trait.Color = if id == choisie then K.jaune else NOIR
-		c.trait.Thickness = if id == choisie then 4 else 2.5
-		c.cadre.BackgroundTransparency = if id == choisie then 0 else 0.35
+		c.trait.Color = if id == choisie then BLANC else NOIR
+		c.trait.Thickness = if id == choisie then 4.5 else 3
+		c.cadre.BackgroundColor3 = if possedees[id] then c.couleur else c.couleur:Lerp(K.gris, 0.72)
 	end
 end
 
@@ -702,15 +787,15 @@ end
 local tactile = UserInputService.TouchEnabled
 local actions = creer("Frame", { Name = "Actions", AnchorPoint = V2(0.5, 1), Position = UDim2.new(0.5, 0, 1, -72), Size = px(368, 92), BackgroundTransparency = 1 }, jeu)
 grandir(actions)
-local bFrapper = Interface.bouton({ Name = "Frapper", Size = px(368, 88) }, actions, K.orange, "FRAPPER !", { rayon = 10 })
+local bFrapper = Interface.bouton({ Name = "Frapper", Size = px(368, 88) }, actions, K.violet, "FRAPPER !", { rayon = 40, arc = true })
 do
 	local forme = bFrapper:FindFirstChild("Forme")
 	local t = forme:FindFirstChild("Texte")
 	t.Position, t.Size = px(if tactile then 226 else 204, 39), px(if tactile then 262 else 216, 54)
-	t:FindFirstChildOfClass("UIStroke").Thickness = 4.5
+	t:FindFirstChildOfClass("UIStroke").Thickness = 5
 	Interface.icone("gant", { AnchorPoint = CENTRE, Position = px(36, 34), Size = px(118, 118), Rotation = -6, ZIndex = 6 }, forme)
 	if not tactile then
-		local touche = cadre({ AnchorPoint = CENTRE, Position = px(338, 40), Size = px(36, 36), BackgroundColor3 = rgb(74, 48, 20), BackgroundTransparency = 0.1, ZIndex = 5 }, forme, 6)
+		local touche = cadre({ AnchorPoint = CENTRE, Position = px(338, 40), Size = px(36, 36), BackgroundColor3 = NOIR, BackgroundTransparency = 0.1, ZIndex = 5 }, forme, 7)
 		texte({ Size = part(0.7, 0.62), Position = part(0.15, 0.19), Text = "F", ZIndex = 6 }, touche, 0)
 	end
 end
@@ -719,7 +804,7 @@ bFrapper.InputBegan:Connect(function(i)
 		Interface.surAppui(if i.UserInputType == Enum.UserInputType.Touch then i else nil, true)
 	end
 end)
-local bEntrainer = Interface.bouton({ Name = "Entrainer", Position = px(384, 0), Size = px(90, 88) }, actions, K.rouge, "PORTÉE +", { icone = "haltere", cote = "haut" })
+local bEntrainer = Interface.bouton({ Name = "Entrainer", Position = px(384, 0), Size = px(90, 88) }, actions, K.turquoise, "PORTÉE +", { icone = "haltere", cote = "haut" })
 bEntrainer.Activated:Connect(function()
 	if Interface.surEntrainer then
 		Interface.surEntrainer()
@@ -767,8 +852,8 @@ bQuitter.Activated:Connect(function()
 	end
 end)
 local rail = cadre({ Position = px(20, 74), Size = px(520, 42), BackgroundColor3 = K.fond }, salle, 9, 4)
-local pleinRail = cadre({ Name = "Plein", Size = part(0, 1), BackgroundColor3 = K.portee }, rail, 9)
-degrade(pleinRail, 180)
+local pleinRail = cadre({ Name = "Plein", Size = part(0, 1), BackgroundColor3 = BLANC }, rail, 9)
+Interface.arc(pleinRail)
 Interface.icone("gant", { AnchorPoint = CENTRE, Position = px(14, 94), Size = px(74, 74), Rotation = -8, ZIndex = 4 }, salle)
 local tMondeRail = texte({ Position = px(50, 9), Size = px(280, 24), Text = "", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 }, rail, 2.6)
 local tPorteeRail = texte({ AnchorPoint = V2(1, 0), Position = px(508, 9), Size = px(170, 24), Text = "", TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3 }, rail, 2.6)
@@ -787,9 +872,11 @@ bRetour.Activated:Connect(function()
 end)
 
 -- Tactile, à l'entraînement : un gros rond pour frapper le mannequin.
-local bPoing = cadre({ Classe = "TextButton", Name = "Poing", Text = "", AutoButtonColor = false, AnchorPoint = V2(1, 1), Position = UDim2.new(1, -30, 1, -110), Size = px(136, 136), BackgroundColor3 = K.orange, Visible = false }, racine, 0.5, 5)
+local bPoing = cadre({ Classe = "TextButton", Name = "Poing", Text = "", AutoButtonColor = false, AnchorPoint = V2(1, 1), Position = UDim2.new(1, -30, 1, -110), Size = px(136, 136), BackgroundColor3 = K.rose, Visible = false }, racine, 0.5, 5)
 grandir(bPoing)
-degrade(bPoing)
+degrade(bPoing, 220)
+Interface.lisere(bPoing, 136, 136, 68, 5)
+Interface.reflet(bPoing, 136, 136, 68)
 Interface.icone("gant", { AnchorPoint = CENTRE, Position = part(0.5, 0.5), Size = part(0.74, 0.74) }, bPoing)
 bPoing.InputBegan:Connect(function(i)
 	if i.UserInputType == Enum.UserInputType.Touch and Interface.surAppui then
@@ -823,8 +910,13 @@ function Interface.chezSoi(oui: boolean)
 	appliquer()
 end
 appliquer()
--- Petits mouvements permanents : la flèche du guide flotte.
+-- Petits mouvements permanents : les arcs-en-ciel se balancent lentement, la flèche du guide flotte.
 function Interface.animer(t: number)
+	for _, a in arcs do
+		if a.quand.Visible and (jeu.Visible or not a.quand:IsDescendantOf(jeu)) then
+			a.g.Rotation = a.tour + math.sin(t * 0.5) * a.balance
+		end
+	end
 	if guide.Visible then
 		iGuide.Position = px(260, 55 + math.sin(t * 1.8) * 3)
 	end

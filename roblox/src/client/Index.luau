@@ -8,6 +8,7 @@ local Biomes = require(Partage.Biomes)
 local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
 local Repliques = require(Partage.Repliques)
+local Frise = require(script.Parent.Frise)
 local Interface = require(script.Parent.Interface)
 local Portrait = require(script.Parent.Portrait)
 local K = Interface.COULEURS
@@ -27,8 +28,9 @@ local tBonus = texte({ Name = "Bonus", AnchorPoint = Vector2.new(1, 0), Position
 ---------------------------------------------------------------- fiche de droite
 local fiche = cadre({ Name = "Fiche", Position = px(642, 2), Size = px(228, 456), BackgroundColor3 = K.fond2 }, corps, 10, 3.5)
 local fImage = cadre({ Position = px(10, 10), Size = px(208, 178), BackgroundColor3 = K.violet }, fiche, 9, 3)
-Interface.degrade(fImage, 150)
-Interface.plots(fImage, 208, 178, 34, 0.7)
+Interface.degrade(fImage, 215)
+Interface.lisere(fImage, 208, 178, 13, 3)
+Interface.pois(fImage, 208, 178, 34, 0.7)
 local tNom = texte({ Position = px(8, 198), Size = px(212, 50), Text = "", TextWrapped = true }, fiche, 2.8)
 local tRarete = texte({ Position = px(8, 252), Size = px(212, 26), Text = "" }, fiche, 2.6)
 Interface.icone("argent", { Position = px(18, 286), Size = px(32, 32) }, fiche)
@@ -44,17 +46,19 @@ local rangees = {}
 local choisie = nil
 for i, b in Biomes.liste do
 	local y = (i - 1) * HAUT + 4
-	local c = b.sol:Lerp(K.noir, 0.12)
+	local c = Frise.vive(b.sol)
 	local plaque = cadre({ Name = "Biome" .. i, Position = px(4, y), Size = px(108, 146), BackgroundColor3 = c }, liste, 10, 3)
-	Interface.degrade(plaque, 160)
-	Interface.plots(plaque, 108, 146, 36, 0.7)
+	Interface.degrade(plaque, 215)
+	Interface.lisere(plaque, 108, 146, 15, 2.5)
+	Interface.pois(plaque, 108, 146, 36, 0.7)
 	texte({ Position = px(6, 10), Size = px(96, 44), Text = b.nom, TextWrapped = true }, plaque, 2.6)
 	texte({ Position = px(6, 62), Size = px(96, 34), Text = tostring(i) }, plaque, 3)
 	local pct = texte({ Position = px(6, 106), Size = px(96, 28), Text = "0 %" }, plaque, 2.8)
 	for k, q in b.creatures do
 		local r = Creatures.raretes[q.rarete]
 		local f = cadre({ Classe = "TextButton", Name = "Carte" .. q.id, Text = "", AutoButtonColor = true, Position = px(120 + (k - 1) * 100, y), Size = px(92, 108), BackgroundColor3 = r.couleur }, liste, 9, 3)
-		Interface.degrade(f, 150)
+		Interface.degrade(f, 215)
+		Interface.lisere(f, 92, 108, 13, 2)
 		cartes[q.id] = {
 			cadre = f, fiche = q, monde = i, rarete = r, peint = nil,
 			trait = f:FindFirstChildOfClass("UIStroke"),
@@ -66,7 +70,7 @@ for i, b in Biomes.liste do
 			Index.maj()
 		end)
 	end
-	local rail = cadre({ Position = px(120, y + 116), Size = px(492, 28), BackgroundColor3 = K.noir, BackgroundTransparency = 0.35 }, liste, 7, 2.5)
+	local rail = cadre({ Position = px(120, y + 116), Size = px(492, 28), BackgroundColor3 = K.fond }, liste, 0.5, 2.5)
 	rangees[i] = {
 		pct = pct,
 		compte = texte({ Position = px(12, 4), Size = px(120, 20), Text = "", TextXAlignment = GAUCHE }, rail, 2),
@@ -118,7 +122,7 @@ function Index.maj()
 		total += n
 		complets += if n == 5 then 1 else 0
 		r.pct.Text = `{n * 20} %`
-		r.pct.TextColor3 = if n == 5 then K.vert else K.blanc
+		r.pct.TextColor3 = if n == 5 then K.jaune else K.blanc
 		r.compte.Text = `{n} / 5`
 		r.bonus.Text = if n == 5 then "+10 % DE PORTÉE OBTENU" else "LES 5 : +10 % DE PORTÉE"
 		r.bonus.TextColor3 = if n == 5 then K.vert else K.jaune

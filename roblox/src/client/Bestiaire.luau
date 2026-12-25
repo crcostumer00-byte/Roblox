@@ -828,14 +828,14 @@ end
 -- Place une créature. b : { pieces, places, cadres, tailles } ; etire : étirement en hauteur, elle s'affine quand elle grandit.
 function Bestiaire.poser(b, cf: CFrame, etire: number)
 	local s = squelettes[b.places]
-	if s then -- de loin, une image sur deux, sur quatre, puis presque plus
+	if s then -- la vedette d'une scène bouge à chaque image ; très loin, une image sur deux, sur quatre, puis presque plus
 		local d = (cf.Position - workspace.CurrentCamera.CFrame.Position).Magnitude
 		s.attente -= 1
 		if s.attente > 0 then
 			return
 		end
-		s.attente = if d < 110 then 1 elseif d < 200 then 2 elseif d < 320 then 4 else 30
-		Squelette.animer(s, cf, os.clock())
+		s.attente = if s.vedette or d < 230 then 1 elseif d < 340 then 2 elseif d < 480 then 4 else 30
+		Squelette.animer(s, cf, Squelette.heure())
 		Squelette.cadres(s, b.cadres)
 		workspace:BulkMoveTo(b.pieces, b.cadres, Enum.BulkMoveMode.FireCFrameChanged)
 		return
@@ -849,7 +849,7 @@ function Bestiaire.poser(b, cf: CFrame, etire: number)
 			b.droites[i] = b.places[i].RightVector.X > 0.999 and b.places[i].UpVector.Y > 0.999
 		end
 	end
-	if math.abs(etire - b.forme) > 0.006 then
+	if math.abs(etire - b.forme) > 0.001 then
 		b.forme = etire
 		for i, o in b.pieces do
 			if b.droites[i] then

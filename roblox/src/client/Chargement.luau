@@ -25,10 +25,16 @@ return function(): () -> ()
 	Lumiere.preparer()
 	Maillages.preparerBriques()
 
-	local pied = creer("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = part(0.5, 0.965), Size = px(680, 34), BackgroundTransparency = 1 }, ecran)
+	local pied = creer("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = part(0.5, 0.965), Size = px(680, 74), BackgroundTransparency = 1 }, ecran)
 	Interface.redimensionnable(pied)
-	local mot = Interface.texte({ Size = part(1, 1), Text = MOTS[1], TextColor3 = Color3.fromRGB(255, 240, 218) }, pied, 0)
-	mot.Font = Enum.Font.GothamMedium
+	local mot = Interface.texte({ Size = px(680, 32), Text = MOTS[1] }, pied, 3)
+	-- barre arc-en-ciel : le cache recule et découvre les couleurs
+	local barre = Interface.cadre({ AnchorPoint = Vector2.new(0.5, 0), Position = px(340, 42), Size = px(460, 26), BackgroundColor3 = Interface.COULEURS.noir }, pied, 0.5, 4)
+	local plein = Interface.cadre({ Name = "Plein", Size = part(0.06, 1), BackgroundColor3 = Color3.new(1, 1, 1) }, barre, 0.5)
+	Interface.arc(plein)
+	local function remplir(u: number)
+		TweenService:Create(plein, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = part(math.max(0.06, u), 1) }):Play()
+	end
 
 	local ok, avancer, ranger, frapper = pcall(require(script.Parent.Maquette).monter)
 	if not ok then
@@ -42,6 +48,7 @@ return function(): () -> ()
 		while not fini do
 			(avancer :: any)(Maillages.avancee * 0.94)
 			mot.Text = `{MOTS[math.min(#MOTS, 1 + math.floor(Maillages.avancee * (#MOTS - 1)))]}, {math.floor(Maillages.avancee * 94)} %`
+			remplir(Maillages.avancee * 0.94)
 			task.wait(0.1)
 		end
 	end)
@@ -49,6 +56,7 @@ return function(): () -> ()
 	fini = true;
 	(avancer :: any)(1)
 	mot.Text = "On pose le village"
+	remplir(1)
 
 	local sorti = false
 	local function finir()

@@ -60,14 +60,14 @@ local lignes: { [string]: Ligne } = {} -- « 3b:1:0#2 » : la deuxième créatur
 local function creerLigne(c: Creatures.Creature): Ligne
 	local r = Creatures.raretes[Biomes.parId[c.id].rarete]
 	local f = cadre({ Size = px(380, 78), BackgroundColor3 = K.fond2 }, liste, 9, 3)
-	Interface.degrade(f, 190)
-	Interface.degrade(cadre({ Position = px(7, 7), Size = px(64, 64), BackgroundColor3 = r.couleur }, f, 8, 2.5), 150)
-	texte({ Position = px(80, 6), Size = px(192, 24), Text = Creatures.nom(c), TextColor3 = r.couleur, TextXAlignment = GAUCHE }, f, 2)
+	Interface.degrade(f, 225)
+	Interface.degrade(cadre({ Position = px(7, 7), Size = px(64, 64), BackgroundColor3 = r.couleur }, f, 8, 2.5), 215)
+	texte({ Position = px(80, 6), Size = px(192, 24), Text = Creatures.nom(c), TextColor3 = r.couleur:Lerp(K.blanc, 0.35), TextXAlignment = GAUCHE }, f, 2)
 	local taille = Creatures.tailles[c.taille].nom
 	texte({ Position = px(80, 31), Size = px(192, 16), Text = r.nom .. (if taille ~= "" then "  •  " .. taille else ""), TextXAlignment = GAUCHE }, f, 1.5)
 	texte({ Position = px(80, 49), Size = px(192, 22), Text = `+${Economie.format(Creatures.revenu(c))}/s`, TextColor3 = K.argent, TextXAlignment = GAUCHE }, f, 2)
-	local a, ta = Interface.bouton({ Name = "Action", Position = px(280, 7), Size = px(92, 30) }, f, K.bleu, "", { plots = false })
-	local v, tv = Interface.bouton({ Name = "Vendre", Position = px(280, 42), Size = px(92, 30) }, f, K.rouge, "$" .. Economie.format(Creatures.revenu(c) * Config.VENTE), { plots = false })
+	local a, ta = Interface.bouton({ Name = "Action", Position = px(280, 7), Size = px(92, 30) }, f, K.bleu, "")
+	local v, tv = Interface.bouton({ Name = "Vendre", Position = px(280, 42), Size = px(92, 30) }, f, K.rouge, "$" .. Economie.format(Creatures.revenu(c) * Config.VENTE))
 	local l: Ligne = { cadre = f, rang = 0, sac = false, action = a, tAction = ta, vendre = v, texteVendre = tv, portrait = false }
 	a.Activated:Connect(function()
 		agir(if l.sac then "poser" else "retirer", l.rang)

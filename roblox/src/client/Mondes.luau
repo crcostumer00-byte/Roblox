@@ -27,7 +27,7 @@ local function jauge(props, parent, rayon: number): (Frame, (number, Color3, num
 	props.BackgroundColor3 = K.noir
 	local fond = cadre(props, parent, rayon, 3)
 	local plein = cadre({ Name = "Plein", Size = part(0, 1), BackgroundColor3 = K.vert }, fond, rayon)
-	creer("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(176, 170, 196)) }, plein)
+	Interface.degrade(plein, 220)
 	local marques = {}
 	for i, q in Paliers.liste do
 		if q.a < 100 then
@@ -49,13 +49,13 @@ local function jauge(props, parent, rayon: number): (Frame, (number, Color3, num
 	end
 end
 local function couleurDe(m: number): Color3 -- lisible sur fond noir, sous un texte blanc
-	return Biomes.liste[m].sol:Lerp(K.vert, 0.25)
+	return Frise.vive(Biomes.liste[m].sol):Lerp(K.vert, 0.2)
 end
 
 ---------------------------------------------------------------- barre du haut
 local bBarre = creer("TextButton", { Name = "BarreMonde", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = px(560, 68) }, Interface.jeu)
 Interface.redimensionnable(bBarre)
-local _, poserBarre = jauge({ Size = px(560, 38) }, bBarre, 9)
+local _, poserBarre = jauge({ Size = px(560, 38) }, bBarre, 13)
 local _, poserFrise = Frise.nouvelle({ Name = "Frise", Position = px(10, 47), Size = px(540, 18) }, bBarre)
 local tMonde = texte({ Name = "Monde", Position = px(16, 7), Size = px(424, 24), Text = "", TextXAlignment = GAUCHE, ZIndex = 5 }, bBarre, 2.5)
 local tPct = texte({ Name = "Pourcent", AnchorPoint = Vector2.new(1, 0), Position = px(546, 5), Size = px(100, 28), Text = "", TextXAlignment = DROITE, ZIndex = 5 }, bBarre, 3)
@@ -88,7 +88,7 @@ local choisi, suivi = 1, true -- suivi : la fenêtre montre le monde en cours
 local liste = creer("ScrollingFrame", { Name = "ListeMondes", BackgroundTransparency = 1, BorderSizePixel = 0, Size = px(246, 462), CanvasSize = px(0, #Biomes.liste * 46), ScrollBarThickness = 8, ScrollBarImageColor3 = K.gris }, corps)
 local lignes = {}
 for i, b in Biomes.liste do
-	local f = cadre({ Classe = "TextButton", Name = "Monde" .. i, Text = "", AutoButtonColor = true, Position = px(3, (i - 1) * 46 + 3), Size = px(228, 39), BackgroundColor3 = b.sol:Lerp(K.noir, 0.35) }, liste, 9, 2.5)
+	local f = cadre({ Classe = "TextButton", Name = "Monde" .. i, Text = "", AutoButtonColor = true, Position = px(3, (i - 1) * 46 + 3), Size = px(228, 39), BackgroundColor3 = Frise.vive(b.sol):Lerp(K.noir, 0.12) }, liste, 9, 2.5)
 	texte({ Position = px(9, 9), Size = px(148, 21), Text = `{i}. {b.nom}`, TextXAlignment = GAUCHE }, f, 2)
 	lignes[i] = { pct = texte({ Position = px(166, 9), Size = px(54, 21), Text = "", TextXAlignment = DROITE }, f, 2), trait = f:FindFirstChildOfClass("UIStroke") }
 	f.Activated:Connect(function()
@@ -118,7 +118,7 @@ texte({ Position = px(316, 186), Size = px(120, 20), Text = "TIR NORMAL" }, droi
 texte({ Position = px(460, 186), Size = px(126, 20), Text = "TIR PARFAIT", TextColor3 = K.jaune }, droite, 2)
 local taux = {}
 for i, r in Creatures.raretes do
-	local f = cadre({ Name = "Taux" .. i, Position = px(2, 212 + (i - 1) * 36), Size = px(584, 31), BackgroundColor3 = r.couleur:Lerp(K.noir, 0.62) }, droite, 8, 2.5)
+	local f = cadre({ Name = "Taux" .. i, Position = px(2, 212 + (i - 1) * 36), Size = px(584, 31), BackgroundColor3 = r.couleur:Lerp(K.noir, 0.42) }, droite, 8, 2.5)
 	texte({ Position = px(10, 6), Size = px(114, 19), Text = r.nom, TextColor3 = r.couleur:Lerp(K.blanc, 0.3), TextXAlignment = GAUCHE }, f, 2)
 	taux[i] = {
 		nom = texte({ Position = px(134, 6), Size = px(178, 19), Text = "", TextXAlignment = GAUCHE }, f, 2),
@@ -153,12 +153,12 @@ function Mondes.fenetre()
 	tTotal.Text = `JEU FINI À {math.floor(Paliers.total(l))} %`
 	for i, q in lignes do
 		q.pct.Text = l[i] .. " %"
-		q.pct.TextColor3 = if l[i] >= 100 then K.vert else K.blanc
+		q.pct.TextColor3 = if l[i] >= 100 then K.jaune else K.blanc
 		q.trait.Color, q.trait.Thickness = if i == choisi then K.blanc else K.noir, if i == choisi then 4 else 2.5
 	end
 	local b, v = Biomes.liste[choisi], l[choisi]
 	tTitre.Text = Economie.majuscules(b.nom)
-	tTitre.TextColor3 = b.sol:Lerp(K.blanc, 0.45)
+	tTitre.TextColor3 = Frise.vive(b.sol):Lerp(K.blanc, 0.35)
 	tDetail.Text = if v >= 100 then "FINI !" else v .. " %"
 	tDetail.TextColor3 = if v >= 100 then K.vert else K.blanc
 	poserDetail(v, couleurDe(choisi))
@@ -167,10 +167,9 @@ function Mondes.fenetre()
 		local passe = v >= q.a
 		local cristaux, argent = Paliers.prime({ monde = choisi, palier = i })
 		c.titre.Text = if passe then "REÇU" else `PALIER {q.a} %`
-		c.titre.TextColor3 = if passe then K.vert else K.blanc
 		c.prime.Text = (if argent > 0 then "+$" .. Economie.format(argent) else "") .. (if argent > 0 and cristaux > 0 then "  " else "") .. (if cristaux > 0 then `+{cristaux} CRIST.` else "")
-		c.prime.TextColor3 = if argent > 0 then K.argent else K.cristal
-		c.cadre.BackgroundColor3 = if passe then K.vert:Lerp(K.noir, 0.62) else K.fond2
+		c.prime.TextColor3 = if passe then K.blanc elseif argent > 0 then K.argent else K.cristal
+		c.cadre.BackgroundColor3 = if passe then K.vert:Lerp(K.noir, 0.1) else K.fond2
 	end
 	local vus = Economie.lireIndex(moi:GetAttribute("Index"))
 	local _, nombre = Objets.bonus(moi:GetAttribute("Attaques"), moi:GetAttribute("Gant"))
