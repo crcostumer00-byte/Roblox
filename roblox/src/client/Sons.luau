@@ -428,6 +428,7 @@ end
 
 -- Baragouin : une syllabe par morceau de texte, aiguë pour les petites créatures.
 function Sons.parler(contenu: string, aigu: number, ou: any, volume: number?)
+	aigu = math.clamp(aigu, 0.55, 2.2)
 	local n = math.clamp(#contenu // 3, 3, 11)
 	for i = 0, n - 1 do
 		local c = contenu:byte(1 + i * 3 % #contenu) or 97

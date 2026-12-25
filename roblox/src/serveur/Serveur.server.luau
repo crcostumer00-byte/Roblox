@@ -62,7 +62,8 @@ local function preparerPersonnage(joueur: Player, personnage: Model)
 	local etat = etats[joueur]
 	if etat and etat.emplacement then -- on arrive à la porte de son enclos : le chemin mène droit à la ligne de lancement
 		task.wait() -- Roblox place d'abord le personnage au point de départ
-		personnage:PivotTo(repere(etat.emplacement).CFrame * CFrame.new(0, 3.5, Config.CHEMIN - 6))
+		local nouveau = joueur:GetAttribute("Index") == "" -- lui arrive sur la ligne, prêt à frapper
+		personnage:PivotTo(repere(etat.emplacement).CFrame * CFrame.new(0, 3.5, if nouveau then 16 else Config.CHEMIN - 6))
 	end
 	local h = personnage:WaitForChild("Humanoid", 10)
 	if h then
@@ -280,12 +281,16 @@ Evenements.Frappe.OnServerEvent:Connect(function(joueur, precision, elan)
 	end
 	local creature = Creatures.tirer(biome, chance, alea)
 	local double = if pouvoir == "double" then Creatures.tirer(biome, chance, alea) else nil
+	local premier = index == ""
+	if premier then -- le tout premier œuf : jamais la plus banale, et de quoi s'offrir un gant tout de suite
+		etat.forcee = etat.forcee or 2
+	end
 	if etat.forcee then
 		creature.id = Biomes.liste[biome].creatures[etat.forcee].id
 		etat.forcee = nil
 	end
 	progresser(joueur, Paliers.ajouter(joueur:GetAttribute("Mondes"), Paliers.points(precision, Biomes.parId[creature.id].rarete), biome))
-	local prime = Economie.prime(biome) * premium.argent
+	local prime = Economie.prime(biome) * premium.argent + (if premier then Config.BIENVENUE else 0)
 	joueur:SetAttribute("Pieces", joueur:GetAttribute("Pieces") + prime)
 
 	-- dans l'enclos s'il reste une place, sinon dans le sac ; sac plein : la moins bonne du sac est vendue

@@ -1,5 +1,6 @@
 -- L'étal des deux boutiques : un arc-en-ciel sur le toit, un auvent rayé, des onglets bonbon, une grille de tuiles à
 -- gauche et une grande vitrine à droite pour ce qu'on a choisi. On achète toujours depuis la vitrine, après avoir vu.
+local Appareil = require(script.Parent.Appareil)
 local Interface = require(script.Parent.Interface)
 local Economie = require(game:GetService("ReplicatedStorage"):WaitForChild("Partage"):WaitForChild("Economie"))
 local K, ARC = Interface.COULEURS, Interface.ARC
@@ -25,7 +26,7 @@ end
 -- onglets : { { nom, icone, couleur, action? } } ; action : ce que fait l'onglet au lieu de montrer une page.
 function Etal.nouveau(nom: string, titre: string, couleur: Color3, icone: string, onglets)
 	local fenetre = Interface.fenetre(nom, titre, couleur, L, H, { icone = icone, arche = true })
-	fenetre.cadre.Position += px(0, 16) -- place pour l'arc-en-ciel
+	fenetre.cadre.Position += px(0, if Appareil.tactile then 0 else 16) -- place pour l'arc-en-ciel
 	fenetre.place = fenetre.cadre.Position
 	fenetre.titre.Size = px(410, 38)
 	local corps = fenetre.corps
@@ -33,7 +34,7 @@ function Etal.nouveau(nom: string, titre: string, couleur: Color3, icone: string
 
 	-- la bourse, dans le bandeau
 	for i, q in { { "argent", K.argent }, { "cristal", K.cristal } } do
-		local p = cadre({ Name = "Bourse" .. q[1], AnchorPoint = V2(1, 0.5), Position = UDim2.new(1, -72 - (2 - i) * 172, 0.5, 0), Size = px(150, 36), BackgroundColor3 = q[2]:Lerp(K.noir, 0.62), ZIndex = 5 }, fenetre.tete, 0.5, 3)
+		local p = cadre({ Name = "Bourse" .. q[1], AnchorPoint = V2(1, 0.5), Position = UDim2.new(1, -Interface.CROIX - (2 - i) * 172, 0.5, 0), Size = px(150, 36), BackgroundColor3 = q[2]:Lerp(K.noir, 0.62), ZIndex = 5 }, fenetre.tete, 0.5, 3)
 		Interface.icone(q[1], { AnchorPoint = V2(0.5, 0.5), Position = px(12, 17), Size = px(46, 46), Rotation = -8, ZIndex = 3 }, p)
 		e[q[1]] = texte({ Position = px(38, 6), Size = px(104, 24), Text = "", TextColor3 = q[2], ZIndex = 3 }, p, 2.4)
 	end
@@ -168,7 +169,7 @@ function Etal.tuile(page: ScrollingFrame, rang: number, o): Tuile
 end
 -- Défilement qui met la tuile n° rang sur la deuxième rangée visible.
 function Etal.defilement(page: ScrollingFrame, rang: number): Vector2
-	return V2(0, math.max(0, (rang - 1) // page:GetAttribute("Colonnes") - 1) * (page:GetAttribute("Hauteur") + PAS) * Interface.echelle())
+	return V2(0, math.max(0, (rang - 1) // page:GetAttribute("Colonnes") - 1) * (page:GetAttribute("Hauteur") + PAS) * Interface.echelle(nom))
 end
 
 return Etal

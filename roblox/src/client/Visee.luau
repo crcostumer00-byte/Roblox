@@ -10,6 +10,7 @@ local Partage = ReplicatedStorage:WaitForChild("Partage")
 local Biomes = require(Partage.Biomes)
 local Config = require(Partage.Config)
 local Economie = require(Partage.Economie)
+local Appareil = require(script.Parent.Appareil)
 local Interface = require(script.Parent.Interface)
 local K = Interface.COULEURS
 local creer, cadre, texte = Interface.creer, Interface.cadre, Interface.texte
@@ -237,7 +238,7 @@ texte({ AnchorPoint = CENTRE, Position = part(0.5, 0.5), Size = part(0.8, 0.74),
 
 local annuler = creer("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -22, 1, -20), Size = px(180, 44), ZIndex = 8 }, ecran)
 Interface.redimensionnable(annuler)
-local bAnnuler = Interface.bouton({ Name = "Annuler", Size = px(44, 44) }, annuler, K.fond2, if UserInputService.TouchEnabled then "X" else "S")
+local bAnnuler = Interface.bouton({ Name = "Annuler", Size = px(44, 44) }, annuler, K.fond2, if Appareil.tactile then "X" else "S")
 texte({ Position = px(56, 8), Size = px(124, 28), Text = "ANNULER", TextXAlignment = Enum.TextXAlignment.Left }, annuler, 3)
 bAnnuler.Activated:Connect(function()
 	if Visee.surAnnuler then
@@ -309,6 +310,12 @@ function Visee.precision(): number
 	return Economie.precision((curseur - but).Magnitude)
 end
 
+-- Premier coup : des points filent de la croix vers la cible, pour montrer le geste sans l'écrire.
+local apprend = false
+local pas = {}
+for i = 1, 5 do
+	pas[i] = cadre({ Name = "Pas", AnchorPoint = CENTRE, Size = px(12, 12), BackgroundColor3 = BLANC, Visible = false, ZIndex = 6 }, zone, 0.5, 3)
+end
 local tour = 0 -- rotation des arcs de la cible
 local tempsCible, figee = 0, false -- pouvoir Temps figé : la cible ne bouge plus
 local vise = Vector2.zero -- où le joueur pointe, avant le tremblement
@@ -332,6 +339,12 @@ local function avancer(dt: number)
 	cible.Position = part(0.5 + but.X / (2 * RAYON), 0.5 + but.Y / (2 * RAYON))
 	placerCroix()
 	local p = Visee.precision()
+	for i, f in pas do
+		local u = (t * 0.7 + i / #pas) % 1
+		f.Visible = apprend and p < Config.SUPER
+		f.Position = part(0.5 + (curseur.X + (but.X - curseur.X) * u) / (2 * RAYON), 0.5 + (curseur.Y + (but.Y - curseur.Y) * u) / (2 * RAYON))
+		f.BackgroundTransparency = 1 - math.sin(u * math.pi)
+	end
 	local mot, couleur = niveauDe(p)
 	-- cible : arcs qui tournent plus vite et pointes qui se resserrent quand on vise juste
 	tour += dt * (10 + 26 * p * p)
@@ -397,8 +410,9 @@ end
 
 local suivi: RBXScriptConnection? = nil
 -- calcul : (précision, élan) -> portée du coup, pour le tube de gauche. Sans élan : celui du moment.
-function Visee.ouvrir(repereTorii: CFrame, touche: InputObject?, calcul: (number, number?) -> number, tempsFige: boolean?)
-	tempsCible, figee = 0, tempsFige == true
+function Visee.ouvrir(repereTorii: CFrame, touche: InputObject?, calcul: (number, number?) -> number, tempsFige: boolean?, novice: boolean?)
+	tempsCible, figee = 0, tempsFige == true or novice == true -- premier coup de la vie du joueur : la cible l'attend
+	apprend = novice == true
 	base, calculer = repereTorii, calcul
 	mini, maxi = calcul(0, 0.5), calcul(1, 1)
 	for i, x in portees do
@@ -413,7 +427,7 @@ function Visee.ouvrir(repereTorii: CFrame, touche: InputObject?, calcul: (number
 	if touche then
 		dernierDoigt = Vector2.new(touche.Position.X, touche.Position.Y)
 	end
-	consigne.Text = if figee then "TEMPS FIGÉ : LA CIBLE NE BOUGE PLUS" elseif touche then "GLISSE LE DOIGT, RELÂCHE AU CENTRE" else "RELÂCHE QUAND LA CROIX EST AU CENTRE"
+	consigne.Text = if novice then "" elseif figee then "TEMPS FIGÉ : LA CIBLE NE BOUGE PLUS" elseif touche then "GLISSE LE DOIGT, RELÂCHE AU CENTRE" else "RELÂCHE QUAND LA CROIX EST AU CENTRE"
 	dessiner()
 	avancer(0)
 	ecran.Enabled = true
@@ -422,7 +436,7 @@ function Visee.ouvrir(repereTorii: CFrame, touche: InputObject?, calcul: (number
 end
 
 function Visee.consigner(t: string)
-	consigne.Text = t
+	consigne.Text = if apprend then "" else t
 end
 -- Un nouveau doigt prend la main (la lunette était ouverte sans lui).
 function Visee.suivre(touche: InputObject)

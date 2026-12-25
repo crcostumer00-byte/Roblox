@@ -54,7 +54,7 @@ end
 
 ---------------------------------------------------------------- barre du haut
 local bBarre = creer("TextButton", { Name = "BarreMonde", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = px(560, 68) }, Interface.jeu)
-Interface.redimensionnable(bBarre)
+Interface.redimensionnable(bBarre, "pouce")
 local _, poserBarre = jauge({ Size = px(560, 38) }, bBarre, 13)
 local _, poserFrise = Frise.nouvelle({ Name = "Frise", Position = px(10, 47), Size = px(540, 18) }, bBarre)
 local tMonde = texte({ Name = "Monde", Position = px(16, 7), Size = px(424, 24), Text = "", TextXAlignment = GAUCHE, ZIndex = 5 }, bBarre, 2.5)
@@ -82,7 +82,7 @@ end
 ---------------------------------------------------------------- fenêtre
 local fenetre = Interface.fenetre("Mondes", "Mondes et taux de drop", K.vert, 880, 542, { icone = "globe" })
 local corps = fenetre.corps
-local tTotal = texte({ Name = "Total", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -72, 0, 19), Size = px(220, 24), Text = "", TextXAlignment = DROITE, ZIndex = 5 }, fenetre.tete, 2)
+local tTotal = texte({ Name = "Total", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -Interface.CROIX, 0, 19), Size = px(220, 24), Text = "", TextXAlignment = DROITE, ZIndex = 5 }, fenetre.tete, 2)
 local choisi, suivi = 1, true -- suivi : la fenêtre montre le monde en cours
 
 local liste = creer("ScrollingFrame", { Name = "ListeMondes", BackgroundTransparency = 1, BorderSizePixel = 0, Size = px(246, 462), CanvasSize = px(0, #Biomes.liste * 46), ScrollBarThickness = 8, ScrollBarImageColor3 = K.gris }, corps)

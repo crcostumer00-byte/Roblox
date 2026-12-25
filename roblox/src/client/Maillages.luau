@@ -7,7 +7,9 @@
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Maillages = { erreur = nil :: string?, avancee = 0 }
+local Appareil = require(script.Parent.Appareil)
+
+local Maillages = { erreur = nil :: string?, avancee = 0, fini = false }
 
 export type Gabarit = { nom: string, piece: BasePart, cadre: CFrame, relief: number? }
 local modeles: { [string]: { Gabarit } } = {}
@@ -438,6 +440,9 @@ function Maillages.monstre(id: string, pret: (() -> ())?): boolean
 	return false
 end
 
+-- Sur un téléphone, les plus gros décors ne sont pas sculptés : leur version de loin (vingt fois moins de triangles) sert aussi
+-- de près. Moitié moins à fabriquer, donc chargement plus court et mémoire épargnée.
+local LEGERS = { "v-PavillonVIPHaut", "v-PavillonVIP", "v-Pagode", "v-Boutique", "v-MaisonA", "v-MaisonB", "v-GrandArbre", "v-TasPiecesC", "v-TasPiecesB", "v-Dragon", "v-Fuji", "v-ToriiGeant" }
 -- Ceux que montre l'écran de chargement.
 Maillages.PREMIERS = { "v-NuageA", "v-NuageB", "v-Torii", "v-SakuraA", "v-SakuraB", "poing", "v-LanternePierre", "v-LionA", "v-LionB", "v-Pin" }
 -- Fabrique tous les modèles, un peu à chaque image. Rend la main quand tout est prêt, ou au bout de `limite` secondes.
@@ -445,15 +450,23 @@ function Maillages.preparerTout(limite: number)
 	local dossier = ReplicatedStorage:FindFirstChild("Modeles")
 	local noms = {}
 	for _, v in if dossier then dossier:GetChildren() else {} do
-		if v.Name:sub(1, 5) ~= "gant-" and v.Name ~= "heros" and not geant(v.Name) then
-			table.insert(noms, v.Name)
+		if v.Name:sub(1, 5) == "gant-" or v.Name == "heros" or geant(v.Name) or Appareil.leger and table.find(LEGERS, v.Name) then
+			continue
 		end
+		table.insert(noms, v.Name)
 	end
 	table.sort(noms, function(a, b)
-		local i, j = table.find(Maillages.PREMIERS, a) or 99, table.find(Maillages.PREMIERS, b) or 99
+		local function rang(n: string): number -- les géants du paysage en dernier : le joueur est déjà en train de jouer
+			return table.find(Maillages.PREMIERS, n) or if n:sub(1, 6) == "geant-" then 100 else 99
+		end
+		local i, j = rang(a), rang(b)
 		return if i ~= j then i < j else a < b
 	end)
 	local faits, fini, manques, depart = 0, false, 0, os.clock()
+	local attendus = 0 -- ce qu'il faut pour commencer à jouer
+	for _, n in noms do
+		attendus += if n:sub(1, 6) == "geant-" then 0 else 1
+	end
 	Maillages.preparerBriques()
 	local suivant, ouvriers = 0, 3 -- trois modèles à la fois : Roblox travaille pendant que le jeu lit le suivant
 	local function ouvrier()
@@ -471,7 +484,7 @@ function Maillages.preparerTout(limite: number)
 			else
 				faits += 1
 			end
-			Maillages.avancee = math.max(Maillages.avancee, (faits + manques) / #noms)
+			Maillages.avancee = math.max(Maillages.avancee, math.min(1, (faits + manques) / attendus))
 			if os.clock() - debut > 0.012 then
 				task.wait()
 				debut = os.clock()
@@ -482,6 +495,7 @@ function Maillages.preparerTout(limite: number)
 			return
 		end
 		fini = true
+		Maillages.fini = true
 		print(`[PoingFinal] sculptures : {faits}/{#noms} modèles, {comptes.fige} pièces figées, {comptes.fixe} fixes, {math.floor((os.clock() - depart) * 10) / 10} s, refus : {refus.fige or "aucun"} | {Maillages.erreur or "aucune erreur"}`)
 		for _, v in if dossier and not Maillages.erreur then dossier:GetChildren() else {} do -- les monstres se fabriquent pendant que le joueur joue
 			if geant(v.Name) then
@@ -493,8 +507,11 @@ function Maillages.preparerTout(limite: number)
 		task.spawn(ouvrier)
 	end
 	local t = os.clock()
-	while not fini and os.clock() - t < limite do
+	while not fini and faits + manques < attendus and os.clock() - t < limite do
 		task.wait()
+	end
+	for _, n in if Appareil.leger then LEGERS else {} do
+		modeles[n] = modeles[n] or modeles["loin-" .. n]
 	end
 end
 
@@ -701,6 +718,9 @@ function Maillages.poser(p: { parent: Instance, origine: CFrame, pieces: { BaseP
 	local rayon = rayonDe(nom) * math.max(taille.X, taille.Y, taille.Z)
 	local lieu = if decor then (p.origine * cf).Position else nil
 	local leger = if decor and not habits then modeles["loin-" .. nom] else nil
+	if leger == modele then -- sur un téléphone, une seule version sert partout
+		leger = nil
+	end
 	local limite = if leger then math.clamp(rayon * 4, 40, 105) + rayon else 1e9 -- à partir d'où la version légère suffit
 	local fin = if decor and rayon < 5 then rayon * 34 + 24 else 1e9 -- les petites choses disparaissent
 	local function mettre(g: Gabarit, de: number, a: number, ombre: boolean)
@@ -729,7 +749,7 @@ function Maillages.poser(p: { parent: Instance, origine: CFrame, pieces: { BaseP
 		table.insert(p.pieces, o)
 	end
 	for _, g in modele do
-		mettre(g, 0, math.min(limite, fin), not decor or rayon > 1.9)
+		mettre(g, 0, math.min(limite, fin), not decor or rayon > (if Appareil.leger then 6 else 1.9))
 	end
 	if leger and limite < fin then
 		for _, g in leger do

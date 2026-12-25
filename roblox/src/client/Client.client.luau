@@ -20,6 +20,7 @@ local carte = workspace:WaitForChild("Carte")
 while not carte:GetAttribute("Prete") do -- le serveur pose le village
 	carte:GetAttributeChangedSignal("Prete"):Wait()
 end
+local Appareil = require(script.Parent.Appareil)
 local Musique = require(script.Parent.Musique)
 Musique.mettre("village", 3)
 local finirChargement = require(script.Parent.Chargement)() -- avant les autres modules : ils se servent des modèles
@@ -123,13 +124,40 @@ local function consigne()
 	if etat ~= "libre" then
 		return
 	end
-	local portee, index = moi:GetAttribute("Portee") or 0, moi:GetAttribute("Index") or ""
-	Interface.objectif(if not chezSoi then ""
-		elseif index ~= "" and portee < Config.PORTEE_DEPART + 15 then "FRAPPE LE MANNEQUIN POUR GAGNER DE LA PORTÉE"
-		elseif index == "" then ""
-		elseif UserInputService.TouchEnabled then "TOUCHE LE BOUTON POUR VISER"
-		else "MAINTIENS LE CLIC POUR VISER")
-	Interface.guider(chezSoi and index == "")
+	Interface.objectif(if not chezSoi or Appareil.tactile or (moi:GetAttribute("Index") or "") == "" then "" else "MAINTIENS LE CLIC POUR VISER")
+end
+
+-- Les premières minutes, sans rien à lire : une flèche montre où toucher. Frapper, ouvrir l'œuf, acheter son premier gant
+-- avec l'argent offert, taper le mannequin, refrapper.
+local coups = 0 -- depuis l'arrivée
+local function novice(): boolean
+	return (moi:GetAttribute("Index") or "") == ""
+end
+local function guider()
+	local index, gants, portee = moi:GetAttribute("Index") or "", moi:GetAttribute("Gants") or "", moi:GetAttribute("Portee") or 0
+	local especes = #string.split(index, ",")
+	Interface.debut(if index == "" then 0 elseif gants == "" and especes < 3 then 1 else 2)
+	local achat = index ~= "" and gants == "" and (moi:GetAttribute("Pieces") or 0) >= Objets.gants[1].prix
+	local apprend = index ~= "" and especes < 3 and gants ~= ""
+	local fort = portee >= Config.PORTEE_DEPART + 15
+	local b = Interface.boutons
+	if etat == "entrainement" then
+		Interface.montrer(if apprend and fort then b.quitter else nil)
+	elseif etat ~= "libre" then
+		Interface.montrer(nil)
+	elseif achat then
+		if Interface.ouverte() == "Boutique" then
+			Interface.montrer(Boutique.bAcheter, "droite")
+		else
+			Interface.montrer(b.boutique, "droite")
+		end
+	elseif not chezSoi then
+		Interface.montrer(nil)
+	elseif apprend and not fort then
+		Interface.montrer(b.entrainer)
+	else
+		Interface.montrer(if index == "" or apprend and coups < 2 then b.frapper else nil)
+	end
 end
 
 local bourdon: Sons.Boucle? = nil -- l'énergie qui monte pendant la visée
@@ -144,6 +172,7 @@ local function changer(nouvel: string)
 	end
 	Enclos.retenir(nouvel == "frappe" or nouvel == "voyage") -- la créature gagnée reste une surprise jusqu'à l'œuf
 	consigne()
+	guider()
 	-- la musique suit : étouffée pendant la visée, retenue pendant le coup, puis Voyage lance la sienne
 	Musique.etouffer(nouvel == "visee" or nouvel == "frappe")
 	if nouvel ~= "visee" and bourdon then
@@ -204,7 +233,7 @@ local function viser(touche: InputObject?)
 	changer("visee")
 	bourdon = Sons.boucle("champ")
 	Interface.objectif("")
-	Visee.ouvrir(base, touche, porteePour, moi:GetAttribute("PouvoirArme") == "temps")
+	Visee.ouvrir(base, touche, porteePour, moi:GetAttribute("PouvoirArme") == "temps", novice())
 	Effets.cadrer(Visee.camera, 0.22)
 end
 
@@ -306,6 +335,7 @@ local function relacher()
 	local e = elan()
 	local precision = Visee.fermer()
 	changer("frappe")
+	coups += 1
 	numero += 1
 	local coup = numero
 	recu = nil
@@ -464,7 +494,7 @@ local function entrainer()
 	local ici = base * Enclos.MANNEQUIN
 	placer(personnage, racine, h, ici * CFrame.new(-0.6, 0, 3.6 * Poing.echelle(personnage)))
 	changer("entrainement")
-	Interface.objectif(if UserInputService.TouchEnabled then "TOUCHE LE POING POUR FRAPPER" else "CLIQUE POUR FRAPPER")
+	Interface.objectif(if Appareil.tactile then "TOUCHE LE POING POUR FRAPPER" else "CLIQUE POUR FRAPPER")
 	Effets.cadrer(function()
 		return CFrame.lookAt((ici * CFrame.new(8.5, 6.4, 9)).Position, (ici * CFrame.new(0.2, 3.4, 1)).Position), 58
 	end, 0.4)
@@ -487,7 +517,7 @@ Interface.surEntrainer = entrainer
 local function armer()
 	arme = etat == "visee"
 	if arme then
-		Visee.consigner(if UserInputService.TouchEnabled then "GLISSE LE DOIGT, RELÂCHE AU CENTRE" else "CLIQUE QUAND LA CROIX EST AU CENTRE")
+		Visee.consigner(if Appareil.tactile then "GLISSE LE DOIGT, RELÂCHE AU CENTRE" else "CLIQUE QUAND LA CROIX EST AU CENTRE")
 	end
 end
 -- bref : même un appui court ouvre la lunette (gros bouton, touche F) ; il faut alors un second appui pour frapper.
@@ -551,6 +581,9 @@ Boutique.surObjet = function(genre: string, id: string)
 			Sons.jouer("magie", 1, 0.8)
 		end
 		Evenements.Acheter:FireServer(genre, id)
+		if genre == "gant" and avoir.Gants == "" then
+			Interface.ouvrir(nil) -- le tout premier gant : on retourne l'essayer
+		end
 	else
 		Sons.jouer("refus", 0.6)
 	end
@@ -607,7 +640,7 @@ local function majPouvoir()
 	elseif reste > 0 then
 		Interface.pouvoir(o.icone, `{math.ceil(reste)} s`, K.gris)
 	else
-		Interface.pouvoir(o.icone, if UserInputService.TouchEnabled then "Prêt" else "R : prêt", o.couleur)
+		Interface.pouvoir(o.icone, if Appareil.tactile then "Prêt" else "R : prêt", o.couleur)
 	end
 end
 moi:GetAttributeChangedSignal("PouvoirArme"):Connect(function()
@@ -751,6 +784,7 @@ RunService.RenderStepped:Connect(function(dt)
 			Interface.chezSoi(ici)
 			consigne()
 		end
+		guider()
 		if Interface.ouverte() == "Quetes" then
 			MesQuetes.maj() -- le temps restant défile, et les quêtes changent à minuit UTC
 		elseif Interface.ouverte() == "Mondes" then

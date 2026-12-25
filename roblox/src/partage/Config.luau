@@ -34,6 +34,7 @@ return {
 	PLACES_MAX = 18,
 	SAC_MAX = 60,
 	PRIME_BIOME = 4, -- argent gagné par biome traversé, en secondes de revenu d'une créature commune de ce biome
+	BIENVENUE = 100, -- argent offert avec le premier œuf : le prix du premier gant
 	VENTE = 30, -- une créature se vend 30 secondes de son revenu
 
 	-- Pluie d'étoiles : chance doublée pour tout le monde

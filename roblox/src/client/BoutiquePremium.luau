@@ -8,6 +8,7 @@ local Partage = ReplicatedStorage:WaitForChild("Partage")
 local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
 local Premium = require(Partage.Premium)
+local Appareil = require(script.Parent.Appareil)
 local Etal = require(script.Parent.Etal)
 local Figurine = require(script.Parent.Figurine)
 local Interface = require(script.Parent.Interface)
@@ -23,7 +24,7 @@ local BoutiquePremium = { surAction = nil, ROBUX = utf8.char(0xE002) } -- surAct
 
 local PAGES = {
 	{ nom = "Passes", icone = "couronne", genres = { passe = true }, colonnes = 2, hauteur = 176, couleur = K.orange, note = "Tu peux finir tous les mondes sans payer." },
-	{ nom = "Pouvoirs", icone = "eclair", genres = { pouvoir = true }, colonnes = 2, hauteur = 176, couleur = K.bleu, note = "Un seul pouvoir à la fois. Touche R pour l'activer." },
+	{ nom = "Pouvoirs", icone = "eclair", genres = { pouvoir = true }, colonnes = 2, hauteur = 176, couleur = K.bleu, note = "Un seul pouvoir à la fois. " .. if Appareil.tactile then "Touche son bouton pour l'activer." else "Touche R pour l'activer." },
 	{ nom = "Style", icone = "etoile", genres = { aura = true, onde = true }, couleur = K.rose, note = "Aucun avantage : seulement pour le style." },
 	{ nom = "Argent", icone = "argent", genres = { lot = true }, colonnes = 3, hauteur = 176, couleur = K.vert, note = "Achète gants et dés dorés, qui montent aussi ta chance." },
 }

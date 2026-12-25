@@ -2,6 +2,7 @@
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
 
+local Appareil = require(script.Parent.Appareil)
 local Maillages = require(script.Parent.Maillages)
 
 local Fluidite = { niveau = 0 }
@@ -27,6 +28,10 @@ local function alleger()
 		Lighting.GlobalShadows = false
 	end
 	print(`[PoingFinal] fluidité : décor allégé (niveau {Fluidite.niveau})`)
+end
+
+if Appareil.leger then -- un téléphone part déjà de la deuxième marche
+	Fluidite.niveau, Maillages.portee = 2, 0.55
 end
 
 -- moment() : ce que fait le joueur, pour savoir où ça ralentit.

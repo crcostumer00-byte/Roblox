@@ -23,7 +23,7 @@ local corps = fenetre.corps
 local TOTAL = #Biomes.liste * 5
 local HAUT, VUE = 158, 396 -- hauteur d'une rangée, hauteur visible
 
-local tBonus = texte({ Name = "Bonus", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -74, 0, 19), Size = px(330, 24), Text = "", TextXAlignment = DROITE, ZIndex = 5 }, fenetre.tete, 2.6)
+local tBonus = texte({ Name = "Bonus", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -Interface.CROIX, 0, 19), Size = px(330, 24), Text = "", TextXAlignment = DROITE, ZIndex = 5 }, fenetre.tete, 2.6)
 
 ---------------------------------------------------------------- fiche de droite
 local fiche = cadre({ Name = "Fiche", Position = px(642, 2), Size = px(228, 456), BackgroundColor3 = K.fond2 }, corps, 10, 3.5)
@@ -89,7 +89,7 @@ local function peindre()
 	if not fenetre.cadre.Visible then
 		return
 	end
-	local haut = liste.CanvasPosition.Y / Interface.echelle()
+	local haut = liste.CanvasPosition.Y / Interface.echelle("Index")
 	for id, c in cartes do
 		local y = (c.monde - 1) * HAUT
 		local vu = vus[id] == true

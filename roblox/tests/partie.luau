@@ -65,7 +65,8 @@ local function trouver(nom, racine) for _, o in (racine or F.gui):GetDescendants
 local clic = { UserInputType = roblox.Enum.UserInputType.MouseButton1 }
 local function touche(nom) UIS.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode[nom] }, false) end
 local function objectif() return trouver("Objectif").Text end
-assert(objectif() == "" and trouver("Guide").Visible, "pas de flèche au premier coup")
+assert(objectif() == "" and trouver("Guide", trouver("Frapper")).Visible, "pas de flèche au premier coup")
+assert(not trouver("BoutonBoutique").Visible and not trouver("Compteurs").Visible and not trouver("Entrainer").Visible, "un nouveau joueur voit déjà tout")
 
 -- aperçus : l'écran et le monde à cet instant
 local apercus = {}
@@ -180,7 +181,7 @@ local function finir(nom)
 	UIS.InputBegan:Fire(clic, false); UIS.InputEnded:Fire(clic, false)
 	F.avancer(0.3)
 	assert(not trouver("Bandes").Visible and not F.monde:FindFirstChild("Voyage") and trouver("Jeu").Visible, "le voyage ne se ferme pas")
-	assert(h.WalkSpeed == Config.VITESSE and objectif() ~= "", "joueur encore bloqué")
+	assert(h.WalkSpeed == Config.VITESSE and trouver("Jeu").Visible, "joueur encore bloqué")
 end
 do -- promeneurs du village : ils avancent, puis s'arrêtent et parlent
 	local p = F.monde:FindFirstChild("Promeneurs"); assert(p and #p:GetChildren() == 8, "promeneurs absents")
@@ -303,6 +304,25 @@ if require("@lune/process").args[1] == "souplesse" then -- à-coups de la camér
 		UIS.InputBegan:Fire(clic, false); UIS.InputEnded:Fire(clic, false); F.avancer(3)
 	end
 	require("@lune/process").exit(0)
+end
+if require("@lune/process").args[1] == "debut" then -- les premières minutes d'un nouveau joueur, minutées, avec images (n_…) : lune run tests/partie debut
+	local depart = F.heure
+	local function note(texte) print(string.format("%5.1f s  %s", F.heure - depart, texte)) end
+	local function fleche(nom) for _, o in F.gui:GetDescendants() do if o.Name == "Guide" and o.Visible then return o:FindFirstAncestor(nom) ~= nil end end return nom == "" end
+	photo("n_0"); F.avancer(1.5) -- le temps de voir la flèche
+	F.signalDe(trouver("Frapper"), "InputBegan"):Fire(clic); F.avancer(0.05); UIS.InputEnded:Fire(clic, true); F.avancer(1); photo("n_1")
+	assert(trouver("Lunette").Enabled); croix(0); UIS.InputBegan:Fire(clic, false); UIS.InputEnded:Fire(clic, false); note("premier coup"); F.avancer(0.2)
+	assert(charger("src/partage/Biomes").parId[moi:GetAttribute("Index")].rarete == 2 and moi:GetAttribute("Pieces") >= 100, "premier œuf banal, ou pas d'argent")
+	finir(); note("créature découverte"); F.avancer(1.5)
+	assert(fleche("BoutonBoutique") and not trouver("BoutonPremium").Visible, "la flèche ne montre pas la boutique"); photo("n_2")
+	UI.ouvrir("Boutique"); F.avancer(1); assert(fleche("Acheter")); photo("n_3")
+	F.signalDe(trouver("Acheter", trouver("Boutique")), "Activated"):Fire(); note("premier gant"); F.avancer(1)
+	assert(moi:GetAttribute("Gant") == "bandes" and UI.ouverte() == nil and trouver("BoutonPremium").Visible and fleche("Entrainer"), "après l'achat"); photo("n_4")
+	F.signalDe(trouver("Entrainer"), "Activated"):Fire(); F.avancer(0.5); photo("n_5")
+	UIS.InputBegan:Fire(clic, false); F.avancer(7); UIS.InputEnded:Fire(clic, false); F.avancer(0.5); assert(fleche("Quitter"), "la flèche ne montre pas STOP"); note("portée " .. moi:GetAttribute("Portee"))
+	F.signalDe(trouver("Quitter"), "Activated"):Fire(); F.avancer(1); assert(fleche("Frapper")); note("prêt à refrapper")
+	tirer(0); finir(); F.avancer(2); note("deuxième créature"); assert(fleche(""), "la flèche reste"); photo("n_6")
+	ecrirePhotos(); require("@lune/process").exit(0)
 end
 if require("@lune/process").args[1] == "sons" then -- partition d'un coup : quel son part à quelle seconde, et combien ensemble : lune run tests/partie sons [rareté]
 	moi:SetAttribute("Portee", 3e6); moi:SetAttribute("Attaques", "Eclair,Toupie,Dragon,Pluie,Meteore,Seisme,Final"); moi:SetAttribute("Attaque", require("@lune/process").args[3] or "Meteore")

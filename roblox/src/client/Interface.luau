@@ -6,10 +6,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local GuiService = game:GetService("GuiService")
 local Partage = ReplicatedStorage:WaitForChild("Partage")
 local Config = require(Partage.Config)
 local Economie = require(Partage.Economie)
 local Objets = require(Partage.Objets)
+local Appareil = require(script.Parent.Appareil)
 local Sons = require(script.Parent.Sons)
 
 local rgb = Color3.fromRGB
@@ -480,19 +482,36 @@ local racine = creer("Frame", { Name = "Racine", Size = part(1, 1), BackgroundTr
 Interface.racine, Interface.ecran = racine, ecran
 local jeu = creer("Frame", { Name = "Jeu", Size = part(1, 1), BackgroundTransparency = 1 }, racine) -- visible quand on est libre
 Interface.jeu = jeu
-local echelles = {}
+-- Trois façons de grandir : le reste de l'écran suit sa taille ; sur un téléphone, ce que le pouce touche est plus gros, et
+-- chaque fenêtre prend toute la hauteur, derrière la barre du haut de Roblox comprise.
+local tactile = Appareil.tactile
+type Echelle = { e: UIScale, genre: string?, l: number, h: number }
+local echelles: { Echelle } = {}
+local base, pouce, marge = 1, 1, 0
+local function calculer(q: Echelle): number
+	if q.genre == "fenetre" and tactile then
+		local t = ecran.AbsoluteSize
+		return math.min((t.Y + marge - 12) / (q.h + 38), (t.X - 16) / (q.l + 44), 1.5)
+	end
+	return if q.genre == "pouce" then pouce else base
+end
 local function ajuster()
 	local t = ecran.AbsoluteSize
-	local s = math.clamp(math.min(t.X / 1280, t.Y / 720), 0.5, 1.6)
-	for _, e in echelles do
-		e.Scale = s
+	base = math.clamp(math.min(t.X / 1280, t.Y / 720), 0.5, 1.6)
+	pouce = if tactile then math.min(base * 1.25, 1.15) else base
+	marge = if tactile then GuiService:GetGuiInset().Y else 0
+	for _, q in echelles do
+		q.e.Scale = calculer(q)
 	end
 end
-function Interface.redimensionnable(f: GuiObject)
-	table.insert(echelles, creer("UIScale", {}, f))
+function Interface.redimensionnable(f: GuiObject, genre: string?, l: number?, h: number?): UIScale
+	local q = { e = creer("UIScale", {}, f), genre = genre, l = l or 1, h = h or 1 }
+	table.insert(echelles, q)
 	ajuster()
+	return q.e
 end
 local grandir = Interface.redimensionnable
+Interface.CROIX = if tactile then 98 else 72 -- place prise par la croix, à droite du bandeau d'une fenêtre
 ecran:GetPropertyChangedSignal("AbsoluteSize"):Connect(ajuster)
 
 ---------------------------------------------------------------- fenêtres
@@ -529,8 +548,11 @@ end
 -- options : icone, droite (vrai : collée au bord droit, le jeu reste visible à côté), arche (un arc-en-ciel dessus).
 function Interface.fenetre(nom: string, titre: string, couleur: Color3, largeur: number, hauteur: number, options)
 	options = options or {}
-	local f = creer("Frame", { Name = nom, AnchorPoint = V2(if options.droite then 1 else 0.5, 0.5), Position = if options.droite then UDim2.new(1, -26, 0.43, 0) else UDim2.new(0.5, 0, 0.5, 4), Size = px(largeur, hauteur), BackgroundTransparency = 1, Visible = false, Active = true, ZIndex = 20 }, racine)
-	grandir(f)
+	if tactile then -- pas la place de garder le jeu à côté, ni l'arc-en-ciel dessus
+		options.droite, options.arche = false, false
+	end
+	local f = creer("Frame", { Name = nom, AnchorPoint = V2(if options.droite then 1 else 0.5, 0.5), Position = if options.droite then UDim2.new(1, -26, 0.43, 0) else UDim2.new(0.5, 0, 0.5, if tactile then 6 - GuiService:GetGuiInset().Y / 2 else 4), Size = px(largeur, hauteur), BackgroundTransparency = 1, Visible = false, Active = true, ZIndex = 20 }, racine)
+	local echelle = grandir(f, "fenetre", largeur, hauteur)
 	if options.arche then
 		Interface.arche(f, largeur / 2, 6, 132)
 		nuage(f, largeur / 2 - 122, -10, 58, 2)
@@ -551,13 +573,13 @@ function Interface.fenetre(nom: string, titre: string, couleur: Color3, largeur:
 		Interface.icone(options.icone, { Position = px(8, -18), Size = px(84, 84), Rotation = -7, ZIndex = 5 }, tete)
 		x0 = 102
 	end
-	local t = texte({ Name = "Titre", Size = px(L - x0 - 76, 38), Position = px(x0, 11), Text = Interface.lettresArc(titre), RichText = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5 }, tete, 4)
-	local x = Interface.bouton({ Name = "Fermer", AnchorPoint = V2(1, 0.5), Position = UDim2.new(1, -9, 0.5, 0), Size = px(48, 46), ZIndex = 6 }, tete, K.rouge, "X", { rayon = 23 })
+	local t = texte({ Name = "Titre", Size = px(L - x0 - (if tactile then 100 else 76), 38), Position = px(x0, 11), Text = Interface.lettresArc(titre), RichText = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5 }, tete, 4)
+	local x = Interface.bouton({ Name = "Fermer", AnchorPoint = V2(1, 0.5), Position = UDim2.new(1, -9, 0.5, 0), Size = if tactile then px(74, 54) else px(48, 46), ZIndex = 6 }, tete, K.rouge, "X", { rayon = 23 })
 	x.Activated:Connect(function()
 		Interface.ouvrir(nil)
 	end)
 	local corps = creer("Frame", { Name = "Corps", BackgroundTransparency = 1, Position = px(14, 66), Size = UDim2.new(1, -28, 1, -80), ZIndex = 2 }, f)
-	fenetres[nom] = { cadre = f, corps = corps, tete = tete, titre = t, maj = nil, droite = options.droite, place = f.Position }
+	fenetres[nom] = { cadre = f, corps = corps, tete = tete, titre = t, maj = nil, droite = options.droite, place = f.Position, echelle = echelle }
 	return fenetres[nom]
 end
 -- Réduction des fenêtres sur l'écran du joueur (CanvasPosition se compte en vrais pixels).
@@ -565,8 +587,8 @@ end
 function Interface.cacher(oui: boolean)
 	racine.Visible = not oui
 end
-function Interface.echelle(): number
-	return echelles[1].Scale
+function Interface.echelle(fenetre: string?): number
+	return if fenetre then fenetres[fenetre].echelle.Scale else base
 end
 
 -- Le chat de Roblox passe par-dessus tout : on le cache pendant la visée, le voyage et dans les fenêtres.
@@ -647,7 +669,7 @@ function Interface.ouverte(): string?
 end
 
 ---------------------------------------------------------------- objectif (haut, sous la barre du monde)
-grandir(haut)
+grandir(haut, "pouce")
 local tObjectif = texte({ Name = "Objectif", Size = px(760, 30), Position = px(0, 0), Text = "" }, haut, 4)
 
 function Interface.objectif(t: string)
@@ -655,10 +677,11 @@ function Interface.objectif(t: string)
 end
 
 ---------------------------------------------------------------- menu carré à gauche
-local menu = creer("Frame", { Name = "Menu", AnchorPoint = V2(0, 0.5), Position = UDim2.new(0, 16, 0.42, 0), Size = px(90, 390), BackgroundTransparency = 1 }, jeu)
-grandir(menu)
+-- Sur un téléphone : deux colonnes en haut à gauche, et le bas de l'écran reste libre pour le pouce qui fait marcher.
+local menu = creer("Frame", { Name = "Menu", AnchorPoint = V2(0, if tactile then 0 else 0.5), Position = if tactile then px(12, 6) else UDim2.new(0, 16, 0.42, 0), Size = if tactile then px(330, 340) else px(90, 390), BackgroundTransparency = 1 }, jeu)
+grandir(menu, "pouce")
 local function entree(nom: string, legende: string, icone: string, couleur: Color3, rang: number, fenetre: string)
-	local b = Interface.bouton({ Name = nom, Position = px(0, (rang - 1) * 100), Size = px(90, 90) }, menu, couleur, legende, { icone = icone, cote = "haut" })
+	local b = Interface.bouton({ Name = nom, Position = if tactile then px((rang - 1) % 2 * 100, (rang - 1) // 2 * 100) else px(0, (rang - 1) * 100), Size = px(90, 90) }, menu, couleur, legende, { icone = icone, cote = "haut" })
 	b.Activated:Connect(function()
 		Interface.ouvrir(fenetre)
 	end)
@@ -670,24 +693,25 @@ local pIndex, tIndex = entree("BoutonIndex", "Index", "index", K.bleu, 3, "Index
 local pQuetes, tQuetes = entree("BoutonQuetes", "Quêtes", "quete", K.vert, 4, "Quetes")
 
 ---------------------------------------------------------------- ronds en haut à droite : classement et réglages
-local coin = creer("Frame", { Name = "Coin", AnchorPoint = V2(1, 0), Position = UDim2.new(1, -14, 0, 6), Size = px(110, 50), BackgroundTransparency = 1 }, jeu)
-grandir(coin)
+local coin = creer("Frame", { Name = "Coin", AnchorPoint = V2(1, 0), Position = UDim2.new(1, -14, 0, 6), Size = px(if tactile then 140 else 110, 50), BackgroundTransparency = 1 }, jeu)
+grandir(coin, "pouce")
+local ROND = if tactile then 64 else 50
 local function rond(nom: string, icone: string, x: number, fenetre: string)
-	local b = cadre({ Classe = "TextButton", Name = nom, Text = "", AutoButtonColor = true, Position = px(x, 0), Size = px(50, 50), BackgroundColor3 = if x == 0 then K.jaune else K.violet }, coin, 0.5, 3.5)
+	local b = cadre({ Classe = "TextButton", Name = nom, Text = "", AutoButtonColor = true, Position = px(x, 0), Size = px(ROND, ROND), BackgroundColor3 = if x == 0 then K.jaune else K.violet }, coin, 0.5, 3.5)
 	degrade(b, 220)
-	Interface.lisere(b, 50, 50, 25, 2.5)
-	Interface.reflet(b, 50, 50, 25)
-	Interface.icone(icone, { AnchorPoint = CENTRE, Position = part(0.5, 0.5), Size = px(33, 33) }, b)
+	Interface.lisere(b, ROND, ROND, ROND / 2, 2.5)
+	Interface.reflet(b, ROND, ROND, ROND / 2)
+	Interface.icone(icone, { AnchorPoint = CENTRE, Position = part(0.5, 0.5), Size = part(0.66, 0.66) }, b)
 	b.Activated:Connect(function()
 		Interface.ouvrir(fenetre)
 	end)
 end
 rond("BoutonClassement", "coupe", 0, "Classement")
-rond("BoutonReglages", "engrenage", 60, "Reglages")
+rond("BoutonReglages", "engrenage", if tactile then 76 else 60, "Reglages")
 
 ---------------------------------------------------------------- à droite : créatures (rond), pluie d'étoiles, chance
-local cotes = creer("Frame", { Name = "Droite", AnchorPoint = V2(1, 0.5), Position = UDim2.new(1, -14, 0.46, 0), Size = px(200, 330), BackgroundTransparency = 1 }, jeu)
-grandir(cotes)
+local cotes = creer("Frame", { Name = "Droite", AnchorPoint = V2(1, if tactile then 0 else 0.5), Position = if tactile then UDim2.new(1, -4, 0, 76 * pouce) else UDim2.new(1, -14, 0.46, 0), Size = px(200, 330), BackgroundTransparency = 1 }, jeu)
+grandir(cotes, "pouce")
 local bCreatures = cadre({ Classe = "TextButton", Name = "BoutonCreatures", Text = "", AutoButtonColor = true, AnchorPoint = V2(1, 0), Position = px(182, 6), Size = px(100, 100), BackgroundColor3 = K.turquoise }, cotes, 0.5, 4)
 degrade(bCreatures, 220)
 Interface.lisere(bCreatures, 100, 100, 50, 4)
@@ -695,12 +719,12 @@ Interface.reflet(bCreatures, 100, 100, 50)
 Interface.icone("patte", { AnchorPoint = CENTRE, Position = part(0.5, 0.48), Size = px(66, 66), ZIndex = 3 }, bCreatures, rgb(176, 84, 58))
 Interface.boutonCreatures = bCreatures
 local pCreatures, tCreatures = Interface.pastille(bCreatures, UDim2.new(1, -10, 0, 12), 32)
-texte({ Name = "Legende", AnchorPoint = V2(0.5, 0), Position = px(132, 108), Size = px(132, 27), Text = "Créatures" }, cotes, 3.4)
+local legendeCreatures = texte({ Name = "Legende", AnchorPoint = V2(0.5, 0), Position = px(132, 108), Size = px(132, 27), Text = "Créatures" }, cotes, 3.4)
 
-local iEvt = Interface.icone("etoile", { AnchorPoint = V2(0.5, 0), Position = px(132, 158), Size = px(60, 60), Rotation = -8 }, cotes)
+local iEvt = Interface.icone("etoile", { AnchorPoint = V2(0.5, 0), Position = if tactile then px(6, 10) else px(132, 158), Size = px(60, 60), Rotation = -8 }, cotes)
 local tEvt = texte({ Name = "Evenement", AnchorPoint = V2(1, 0), Position = px(200, 220), Size = px(200, 24), Text = "", TextXAlignment = Enum.TextXAlignment.Center }, cotes, 3)
-tEvt.Position, tEvt.Size = px(196, 222), px(128, 22)
-local tEvtTemps = texte({ AnchorPoint = V2(0.5, 0), Position = px(132, 246), Size = px(110, 26), Text = "" }, cotes, 3)
+tEvt.Position, tEvt.Size = if tactile then px(70, 74) else px(196, 222), px(128, 22)
+local tEvtTemps = texte({ AnchorPoint = V2(0.5, 0), Position = if tactile then px(6, 98) else px(132, 246), Size = px(110, 26), Text = "" }, cotes, 3)
 function Interface.evenement(actif: boolean, secondes: number)
 	local s = math.max(0, math.ceil(secondes))
 	tEvtTemps.Text = string.format("%d:%02d", s // 60, s % 60)
@@ -709,13 +733,14 @@ function Interface.evenement(actif: boolean, secondes: number)
 	iEvt.Rotation = if actif then os.clock() * 60 % 360 else -8
 end
 
-local fChance = creer("Frame", { Name = "Chance", AnchorPoint = V2(1, 1), Position = UDim2.new(1, -16, 1, -12), Size = px(150, 50), BackgroundTransparency = 1 }, jeu)
-grandir(fChance)
+local fChance = creer("Frame", { Name = "Chance", AnchorPoint = V2(1, 1), Position = UDim2.new(1, -16, 1, -12), Size = px(150, 50), BackgroundTransparency = 1, Visible = not tactile }, jeu) -- sur un téléphone, le bouton de saut est là
+grandir(fChance, "pouce")
 Interface.icone("trefle", { Position = px(100, 0), Size = px(50, 50), Rotation = 8 }, fChance)
 local tChance = texte({ Position = px(0, 10), Size = px(94, 32), Text = "+0 %", TextXAlignment = Enum.TextXAlignment.Right }, fChance, 3)
 
+local debut = 2 -- 0 : jamais frappé, seul le gros bouton est là ; 1 : premier œuf ouvert ; 2 : tout
 function Interface.panneauDroit(ouvert: boolean) -- une fenêtre collée à droite prend la place de cette colonne
-	cotes.Visible, coin.Visible, fChance.Visible = not ouvert, not ouvert, not ouvert
+	cotes.Visible, coin.Visible, fChance.Visible = not ouvert, not ouvert, not ouvert and not tactile and debut >= 2
 end
 -- quetes : récompenses à prendre ; sac : créatures en attente ; chance : bonus permanent (0,08 = +8 %)
 function Interface.pastilles(boutique: boolean, index: number, quetes: number, sac: number, chance: number)
@@ -725,8 +750,10 @@ function Interface.pastilles(boutique: boolean, index: number, quetes: number, s
 end
 
 ---------------------------------------------------------------- compteurs (bas gauche)
-local bas = creer("Frame", { Name = "Compteurs", AnchorPoint = V2(0, 1), Position = UDim2.new(0, 18, 1, -14), Size = px(330, 132), BackgroundTransparency = 1 }, jeu)
-grandir(bas)
+local bas = creer("Frame", { Name = "Compteurs", AnchorPoint = V2(0, if tactile then 0 else 1), Position = if tactile then px(2, 206) else UDim2.new(0, 18, 1, -14), Size = px(330, 132), BackgroundTransparency = 1 }, if tactile then menu else jeu)
+if not tactile then
+	grandir(bas, "pouce")
+end
 local compteurs = {}
 for i, c in { { "cristal", K.cristal }, { "portee", K.portee }, { "argent", K.argent } } do
 	local y = (i - 1) * 45
@@ -763,19 +790,34 @@ end
 
 ---------------------------------------------------------------- bas centre : attaques (touches 1 à 7), FRAPPER et ENTRAÎNER
 local barreAttaques = creer("Frame", { Name = "Attaques", AnchorPoint = V2(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = px(7 * 53 - 5, 48), BackgroundTransparency = 1 }, jeu)
-grandir(barreAttaques)
+grandir(barreAttaques, "pouce")
+if tactile then -- un seul gros bouton : l'attaque choisie ; le toucher passe à la suivante
+	barreAttaques.AnchorPoint, barreAttaques.Size = V2(1, 1), px(90, 90)
+end
 local cases = {}
 for i, a in Objets.attaques do
-	local f = cadre({ Classe = "TextButton", Name = a.id, Text = "", AutoButtonColor = true, Position = px((i - 1) * 53, 0), Size = px(48, 48), BackgroundColor3 = ARC[i] }, barreAttaques, 9, 3)
+	local f = cadre({ Classe = "TextButton", Name = a.id, Text = "", AutoButtonColor = true, Position = if tactile then px(0, 0) else px((i - 1) * 53, 0), Size = px(48, 48), BackgroundColor3 = ARC[i] }, barreAttaques, 9, 3)
 	degrade(f, 220)
 	Interface.reflet(f, 48, 48, 13)
 	local v = creer("Frame", { Size = part(1, 1), BackgroundTransparency = 1 }, f)
 	local cadenas = Interface.icone("cadenas", { AnchorPoint = CENTRE, Position = part(0.5, 0.54), Size = px(25, 25) }, f)
-	texte({ Position = px(3, 1), Size = px(13, 15), Text = tostring(i), ZIndex = 3 }, f, 2)
+	if tactile then
+		creer("UIScale", { Scale = 90 / 48 }, f)
+		texte({ AnchorPoint = V2(0.5, 1), Position = px(24, 50), Size = px(52, 13), Text = "Attaque", ZIndex = 3 }, f, 1.4)
+	else
+		texte({ Position = px(3, 1), Size = px(13, 15), Text = tostring(i), ZIndex = 3 }, f, 2)
+	end
 	cases[a.id] = { cadre = f, contenu = v, cadenas = cadenas, couleur = ARC[i], trait = f:FindFirstChildOfClass("UIStroke") }
 	f.Activated:Connect(function()
 		if Interface.surAttaque then
-			Interface.surAttaque(i)
+			local k = i
+			if tactile then
+				repeat
+					k = k % #Objets.attaques + 1
+				until k == i or cases[Objets.attaques[k].id].contenu.Visible
+				k = if k == i then i % #Objets.attaques + 1 else k -- une seule attaque : la suivante, à acheter
+			end
+			Interface.surAttaque(k)
 		end
 	end)
 end
@@ -784,17 +826,29 @@ function Interface.attaques(possedees: { [string]: boolean }, choisie: string)
 	for id, c in cases do
 		c.cadenas.Visible = not possedees[id]
 		c.contenu.Visible = possedees[id] == true
-		c.trait.Color = if id == choisie then BLANC else NOIR
-		c.trait.Thickness = if id == choisie then 4.5 else 3
+		c.cadre.Visible = not tactile or id == choisie
+		local entoure = id == choisie and not tactile
+		c.trait.Color = if entoure then BLANC else NOIR
+		c.trait.Thickness = if entoure then 4.5 else 3
 		c.cadre.BackgroundColor3 = if possedees[id] then c.couleur else c.couleur:Lerp(K.gris, 0.72)
 	end
 end
 
 -- Le gros bouton. Maintenu, il arme le coup et on relâche pour frapper ; touché une fois, la lunette s'ouvre et le
 -- clic suivant frappe.
-local tactile = UserInputService.TouchEnabled
 local actions = creer("Frame", { Name = "Actions", AnchorPoint = V2(0.5, 1), Position = UDim2.new(0.5, 0, 1, -72), Size = px(368, 92), BackgroundTransparency = 1 }, jeu)
-grandir(actions)
+grandir(actions, "pouce")
+if tactile then -- sous le pouce droit, à gauche du bouton de saut de Roblox (deux tailles selon l'écran), les trois autres au-dessus
+	actions.AnchorPoint = V2(1, 1)
+	local function ranger()
+		local t = ecran.AbsoluteSize
+		local saut = if math.min(t.X, t.Y) <= 500 then 108 else 186
+		actions.Position = UDim2.new(1, -saut, 1, -10)
+		barreAttaques.Position = UDim2.new(1, -saut - 212 * pouce, 1, -10 - 114 * pouce)
+	end
+	ranger()
+	ecran:GetPropertyChangedSignal("AbsoluteSize"):Connect(ranger)
+end
 local bFrapper = Interface.bouton({ Name = "Frapper", Size = px(368, 88) }, actions, K.violet, "FRAPPER !", { rayon = 40, arc = true })
 do
 	local forme = bFrapper:FindFirstChild("Forme")
@@ -812,14 +866,14 @@ bFrapper.InputBegan:Connect(function(i)
 		Interface.surAppui(if i.UserInputType == Enum.UserInputType.Touch then i else nil, true)
 	end
 end)
-local bEntrainer = Interface.bouton({ Name = "Entrainer", Position = px(384, 0), Size = px(90, 88) }, actions, K.turquoise, "PORTÉE +", { icone = "haltere", cote = "haut" })
+local bEntrainer = Interface.bouton({ Name = "Entrainer", Position = if tactile then px(278, -112) else px(384, 0), Size = px(90, 88) }, actions, K.turquoise, "PORTÉE +", { icone = "haltere", cote = "haut" })
 bEntrainer.Activated:Connect(function()
 	if Interface.surEntrainer then
 		Interface.surEntrainer()
 	end
 end)
 -- À gauche du gros bouton : le pouvoir équipé (touche R), son temps de recharge ou son état.
-local bPouvoir, tPouvoir = Interface.bouton({ Name = "Pouvoir", Position = px(-106, 0), Size = px(90, 88) }, actions, K.gris, "")
+local bPouvoir, tPouvoir = Interface.bouton({ Name = "Pouvoir", Position = if tactile then px(172, -112) else px(-106, 0), Size = px(90, 88) }, actions, K.gris, "")
 local iconesPouvoir = {}
 do
 	local forme = bPouvoir:FindFirstChild("Forme")
@@ -842,18 +896,35 @@ function Interface.pouvoir(icone: string, legende: string, couleur: Color3)
 		bPouvoir.BackgroundColor3 = couleur
 	end
 end
--- Au tout premier coup : une flèche qui rebondit au-dessus du bouton.
-local guide = creer("Frame", { Name = "Guide", AnchorPoint = V2(0.5, 1), Position = px(184, -14), Size = px(520, 120), BackgroundTransparency = 1, Visible = false }, actions)
-texte({ Size = px(520, 42), Text = "Donne ton premier coup !" }, guide, 4.5)
-local iGuide = Interface.icone("fleche", { AnchorPoint = V2(0.5, 0), Position = px(260, 52), Size = px(56, 56) }, guide)
-function Interface.guider(oui: boolean)
-	guide.Visible = oui
+-- Guide sans texte : une flèche qui rebondit et montre où toucher. cote : d'où elle vient (« haut » ou « droite »).
+local fleches: { [GuiObject]: { f: Frame, droite: boolean, x: number, y: number } } = {}
+local montree: GuiObject? = nil
+function Interface.montrer(cible: GuiObject?, cote: string?)
+	if cible == montree then
+		return
+	end
+	if montree then
+		fleches[montree].f.Visible = false
+	end
+	montree = cible
+	if cible then
+		if not fleches[cible] then
+			local droite = cote == "droite"
+			local l, h = cible.Size.X.Offset, cible.Size.Y.Offset
+			local x, y = if droite then l + 42 else l / 2, if droite then h / 2 else -44
+			fleches[cible] = { f = Interface.icone("fleche", { AnchorPoint = CENTRE, Position = px(x, y), Size = px(74, 74), Rotation = if droite then 90 else 0, ZIndex = 30 }, cible), droite = droite, x = x, y = y }
+		end
+		fleches[cible].f.Name = "Guide"
+		fleches[cible].f.Visible = true
+	end
 end
+Interface.boutons = { quitter = nil, frapper = bFrapper, entrainer = bEntrainer, boutique = menu:FindFirstChild("BoutonBoutique") }
 
 ---------------------------------------------------------------- entraînement : barre jusqu'au monde suivant et STOP
 local salle = creer("Frame", { Name = "Entrainement", AnchorPoint = V2(0.5, 1), Position = UDim2.new(0.5, 0, 1, -26), Size = px(560, 126), BackgroundTransparency = 1, Visible = false }, racine)
-grandir(salle)
+grandir(salle, "pouce")
 local bQuitter = Interface.bouton({ Name = "Quitter", AnchorPoint = V2(0.5, 0), Position = px(280, 0), Size = px(150, 58), Visible = false }, salle, K.rouge, "STOP")
+Interface.boutons.quitter = bQuitter
 bQuitter.Activated:Connect(function()
 	if Interface.surQuitter then
 		Interface.surQuitter()
@@ -872,7 +943,7 @@ function Interface.entrainement(monde: string, avancee: number, portee: string)
 end
 
 local bRetour = Interface.bouton({ Name = "Retour", AnchorPoint = V2(0.5, 1), Position = UDim2.new(0.5, 0, 1, -40), Size = px(390, 74), Visible = false }, jeu, K.rouge, "RETOUR À MON TORII", { texte = 0.5 })
-grandir(bRetour)
+grandir(bRetour, "pouce")
 bRetour.Activated:Connect(function()
 	if Interface.surRetour then
 		Interface.surRetour()
@@ -881,7 +952,7 @@ end)
 
 -- Tactile, à l'entraînement : un gros rond pour frapper le mannequin.
 local bPoing = cadre({ Classe = "TextButton", Name = "Poing", Text = "", AutoButtonColor = false, AnchorPoint = V2(1, 1), Position = UDim2.new(1, -30, 1, -110), Size = px(136, 136), BackgroundColor3 = K.rose, Visible = false }, racine, 0.5, 5)
-grandir(bPoing)
+grandir(bPoing, "pouce")
 degrade(bPoing, 220)
 Interface.lisere(bPoing, 136, 136, 68, 5)
 Interface.reflet(bPoing, 136, 136, 68)
@@ -896,17 +967,30 @@ end)
 local chezSoi = false
 local function appliquer()
 	jeu.Visible = etat == "libre" and not voile.Visible
+	for nom, d in { BoutonBoutique = 1, BoutonPremium = 2, BoutonIndex = 2, BoutonQuetes = 2 } do
+		(menu:FindFirstChild(nom) :: GuiObject).Visible = debut >= d
+	end
+	local barre = jeu:FindFirstChild("BarreMonde") :: GuiObject?
+	if barre then
+		barre.Visible = debut >= 1
+	end
+	bas.Visible, bCreatures.Visible, legendeCreatures.Visible, bEntrainer.Visible = debut >= 1, debut >= 1, debut >= 1, debut >= 1
+	iEvt.Visible, tEvt.Visible, tEvtTemps.Visible, bPouvoir.Visible = debut >= 2, debut >= 2, debut >= 2, debut >= 2
+	fChance.Visible = debut >= 2 and not tactile and cotes.Visible
 	haut.Visible = etat ~= "cinema" and Interface.ouverte() == nil
-	haut.Position = UDim2.new(0.5, 0, 0, if etat == "libre" then 78 * echelles[1].Scale else 34) -- sous la barre du monde
+	haut.Position = UDim2.new(0.5, 0, 0, if etat == "libre" then 78 * pouce else 34) -- sous la barre du monde
 	salle.Visible = etat == "entrainement"
 	bQuitter.Visible = etat == "entrainement"
 	bPoing.Visible = tactile and etat == "entrainement"
 	bRetour.Visible = not chezSoi
-	barreAttaques.Visible, actions.Visible = chezSoi, chezSoi
+	barreAttaques.Visible, actions.Visible = chezSoi and debut >= 2, chezSoi
 end
 -- libre | visee | entrainement | cinema
 function Interface.etat(nom: string)
 	etat = nom
+	pcall(function() -- le manche et le saut de Roblox ne servent qu'à marcher
+		(GuiService :: any).TouchControlsEnabled = nom == "libre"
+	end)
 	if nom ~= "libre" then
 		Interface.ouvrir(nil)
 	end
@@ -917,6 +1001,13 @@ function Interface.chezSoi(oui: boolean)
 	chezSoi = oui
 	appliquer()
 end
+-- Le jeu se découvre petit à petit : un nouveau joueur ne voit que ce qui lui sert.
+function Interface.debut(etape: number)
+	if debut ~= etape then
+		debut = etape
+		appliquer()
+	end
+end
 appliquer()
 -- Petits mouvements permanents : les arcs-en-ciel se balancent lentement, la flèche du guide flotte.
 function Interface.animer(t: number)
@@ -925,15 +1016,17 @@ function Interface.animer(t: number)
 			a.g.Rotation = a.tour + math.sin(t * 0.5) * a.balance
 		end
 	end
-	if guide.Visible then
-		iGuide.Position = px(260, 55 + math.sin(t * 1.8) * 3)
+	if montree then
+		local q = fleches[montree]
+		local d = math.abs(math.sin(t * 3)) * 12
+		q.f.Position = px(q.x + (if q.droite then d else 0), q.y - (if q.droite then 0 else d))
 	end
 end
 
 ---------------------------------------------------------------- petits textes qui s'envolent (« +10 »)
 function Interface.envoler(contenu: string, couleur: Color3, x: number, y: number, icone: string?)
 	local f = creer("Frame", { AnchorPoint = V2(0.5, 0.5), Position = part(x, y), Size = px(190, 40), BackgroundTransparency = 1, ZIndex = 8 }, racine)
-	creer("UIScale", { Scale = echelles[1].Scale }, f)
+	creer("UIScale", { Scale = base }, f)
 	if icone then
 		Interface.icone(icone, { Size = px(36, 36), Position = px(20, 2) }, f)
 	end
@@ -973,10 +1066,10 @@ local annonceLibre = 0
 local function montrerAnnonce(contenu: string, couleur: Color3)
 	Sons.jouer("ding")
 	local f = creer("Frame", { Name = "Annonce", AnchorPoint = CENTRE, Position = part(0.5, 0.29), Size = px(760, 60), BackgroundTransparency = 1, ZIndex = 9 }, racine)
-	local e = creer("UIScale", { Scale = echelles[1].Scale * 0.92 }, f)
+	local e = creer("UIScale", { Scale = base * 0.92 }, f)
 	local t = texte({ Size = part(1, 1), Text = contenu, TextColor3 = BLANC, ZIndex = 9 }, f, 5.5)
 	creer("UIGradient", { Rotation = 90, Color = ColorSequence.new(couleur:Lerp(BLANC, 0.45), couleur) }, t)
-	vers(e, 0.3, Enum.EasingStyle.Quad, { Scale = echelles[1].Scale })
+	vers(e, 0.3, Enum.EasingStyle.Quad, { Scale = base })
 	t.TextTransparency = 1
 	vers(t, 0.3, Enum.EasingStyle.Quad, { TextTransparency = 0 })
 	task.delay(1.8, function()

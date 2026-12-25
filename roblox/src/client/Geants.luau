@@ -301,6 +301,9 @@ function Geants.demarrer()
 	dossier.Parent = workspace
 	local vivants = {}
 	task.spawn(function() -- un géant par image, sans retenir le démarrage
+		while not Maillages.fini and not Maillages.erreur do -- sculptés après le reste
+			task.wait(0.2)
+		end
 		for _, naissance in { dragon, oni, tortue } :: { () -> (Geant, (number) -> ()) } do
 			local g, vie = naissance()
 			vie(os.clock())

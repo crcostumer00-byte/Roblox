@@ -29,6 +29,7 @@ local etal = Etal.nouveau("Boutique", "Boutique", K.rose, "boutique", {
 	end },
 })
 local fenetre = etal.fenetre
+Boutique.bAcheter = etal.bPrix
 local pages = { gant = etal.grille("Gants"), attaque = etal.grille("Attaques", 4, 201) }
 local LUMIERE = { BackgroundTransparency = 1, Ambient = Color3.fromRGB(196, 182, 206), LightColor = Color3.fromRGB(255, 244, 230), LightDirection = Vector3.new(-1, -1.4, 0.7) }
 

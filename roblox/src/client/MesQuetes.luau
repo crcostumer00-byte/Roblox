@@ -19,7 +19,7 @@ local LARGEUR, LIGNE = 660, 84
 local fenetre = Interface.fenetre("Quetes", "Quêtes du jour", K.orange, LARGEUR, 458, { icone = "quete" })
 local corps = fenetre.corps
 fenetre.titre.Size = px(270, 38)
-local tReste = texte({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -72, 0, 20), Size = px(220, 22), Text = "", TextXAlignment = DROITE, ZIndex = 5 }, fenetre.tete, 2)
+local tReste = texte({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -Interface.CROIX, 0, 20), Size = px(220, 22), Text = "", TextXAlignment = DROITE, ZIndex = 5 }, fenetre.tete, 2)
 
 local function prime(parent, x: number, couleur: Color3, icone: string): TextLabel
 	Interface.icone(icone, { Position = px(x, 47), Size = px(28, 28) }, parent)
