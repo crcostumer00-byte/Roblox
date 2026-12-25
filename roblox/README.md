@@ -75,5 +75,6 @@ Tester hors Studio : `sh tests/lancer.sh`
 - `client/Sons` : environ 100 effets « (SFX) » du catalogue gratuit de Roblox (Pro Sound Effects). La table `FICHIERS` donne pour chacun la force voulue, puis par enregistrement : numéro, volume mesuré, départ utile, sommet. Pour changer un son : remplacer son numéro et ses mesures. `Sons.monter` fait tomber le sommet d'une montée pile sur le coup, `Sons.trainee` suit la vitesse du poing, `Sons.dire` fait parler les créatures (voix de synthèse de Roblox : italienne pour le nom, française pour la réplique).
 - `client/Musique` : un morceau (APM, catalogue gratuit) par moment du jeu : village, entraînement, voyage, LEGENDARIO, DIVINO. Elle s'étouffe pendant la visée et baisse sous les gros chocs.
 - `lune run tests/partie debut` : parcours minuté d'un nouveau joueur. `TACTILE=1 LARGEUR=750 HAUTEUR=332` devant n'importe quel test : téléphone.
+- `lune run tests/partie icones` puis `node outils/attaques/apercu/icones.cjs vip argent2 …` : vignette de chaque article Robux, dans /tmp/icones.
 - `lune run tests/partie sons 5 Final` : partition d'un coup, seconde par seconde (rareté, attaque).
 - Décor : modèles originaux faits dans Blender par script. Effets et interface : dessinés par le code.

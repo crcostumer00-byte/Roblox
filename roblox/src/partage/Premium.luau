@@ -20,7 +20,7 @@ Premium.offres = {
 	{ id = "force2", genre = "passe", nom = "ENTRAÎNEMENT x2", icone = "haltere", couleur = rgb(232, 70, 60), robux = 199, produit = 0, entrainement = 1,
 		texte = "Chaque coup sur le mannequin donne 2 fois plus de portée" },
 	{ id = "chance2", genre = "passe", nom = "CHANCE x2", icone = "trefle", couleur = rgb(40, 170, 90), robux = 299, produit = 0, chance = 2, hasard = true,
-		texte = "Ta chance est doublée à chaque onde" },
+		texte = "Double ton bonus de chance : plus de créatures rares" },
 
 	-- pouvoirs : un seul équipé, touche R. recharge en secondes ; duree : actif tout de suite, sinon au prochain coup.
 	{ id = "temps", genre = "pouvoir", nom = "TEMPS FIGÉ", icone = "horloge", couleur = rgb(60, 150, 240), robux = 99, cristaux = 30, produit = 0, recharge = 60,

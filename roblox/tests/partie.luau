@@ -345,6 +345,15 @@ if require("@lune/process").args[1] == "rares" then -- les deux animations rares
 	print("ANIMATIONS RARES : bonnes")
 	require("@lune/process").exit(0)
 end
+if require("@lune/process").args[1] == "icones" then -- une image par article Robux, pour la vignette du site : lune run tests/partie icones, puis découpe de l'élément « Vitrine »
+	local B, P = charger("src/client/BoutiquePremium"), charger("src/partage/Premium"); UI.ouvrir("Premium")
+	local pages = { passe = "Passes", pouvoir = "Pouvoirs", aura = "Style", onde = "Style", lot = "Argent" }
+	for _, o in P.offres do
+		B.page(pages[o.genre]); F.signalDe(trouver(o.id, trouver("Premium")), "Activated"):Fire(); F.avancer(0.3); photo("i_" .. o.id)
+	end
+	ecrirePhotos()
+	require("@lune/process").exit(0)
+end
 if require("@lune/process").args[1] == "premium" then -- images de la boutique Robux et des animations très rares : lune run tests/partie premium
 	moi:SetAttribute("Enclos", "4a:1:1,3e:2:1"); moi:SetAttribute("Cristaux", 64); F.avancer(0.2)
 	local B = charger("src/client/BoutiquePremium"); B.ROBUX = "R$ "; UI.ouvrir("Premium")
