@@ -6,6 +6,12 @@ local roblox, charger, moi = F.roblox, F.charger, F.moi
 local CF, V3 = roblox.CFrame, roblox.Vector3
 local function M(n) return charger("src/partage/" .. n) end
 local Config, Eco, Bio, Cre, Obj = M("Config"), M("Economie"), M("Biomes"), M("Creatures"), M("Objets")
+-- boutique Robux : offres gratuites de Studio ; avec VRAIS=1, les vrais numéros (RETIRE=1 : articles pas encore en vente)
+local ENV = require("@lune/process").env
+local vrais, retire = ENV.VRAIS ~= nil, ENV.RETIRE ~= nil
+local prixVrai = {}
+for _, o in M("Premium").offres do prixVrai[o.produit] = o.robux; if not vrais then o.produit = 0 end end
+F.services.MarketplaceService.GetProductInfoAsync = function(_, id) return if retire then { IsForSale = false } else { IsForSale = true, PriceInRobux = prixVrai[id] } end
 
 local I = roblox.Instance.new
 local carte = I("Folder"); carte.Name = "Carte"; carte:SetAttribute("Prete", true); carte.Parent = F.monde
@@ -359,6 +365,7 @@ if require("@lune/process").args[1] == "premium" then -- images de la boutique R
 	local B = charger("src/client/BoutiquePremium"); B.ROBUX = "R$ "; UI.ouvrir("Premium")
 	for _, n in { "Passes", "Pouvoirs", "Style", "Argent" } do B.page(n); F.avancer(0.4); photo("p_" .. n) end
 	B.page("Style"); trouver("Style", trouver("Premium")).CanvasPosition = roblox.Vector2.new(5 * 196 * UI.echelle(), 0); F.avancer(0.2); photo("p_Style2"); UI.ouvrir(nil)
+	if vrais then ecrirePhotos(); require("@lune/process").exit(0) end
 	for _, id in { "vip", "chance2", "o_arc", "a_flammes" } do F.evenements.Premium:FireServer("robux", id) end
 	F.evenements.Premium:FireServer("cristaux", "temps"); F.avancer(0.5); photo("p_jeu")
 	touche("R"); F.avancer(0.4); photo("p_arme")

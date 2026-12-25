@@ -122,7 +122,7 @@ end
 
 ---------------------------------------------------------------- tuiles
 local NOMS = { passe = "POUR TOUJOURS", pouvoir = "POUVOIR", aura = "AURA", onde = "ONDE", lot = "PACK" }
-type Offre = { offre: any, tuile: Etal.Tuile, page: string, prix: number? }
+type Offre = { offre: any, tuile: Etal.Tuile, page: string, prix: number?, retire: boolean? }
 local cartes: { Offre } = {}
 local choix: { [string]: Offre } = {}
 local exposee: any, animer: Animation = nil, nil
@@ -179,8 +179,10 @@ end)
 ---------------------------------------------------------------- mises à jour
 local function prixTexte(c: Offre): string
 	local o = c.offre
-	if o.produit == 0 then
-		return if studio then `TEST ({BoutiquePremium.ROBUX}{o.robux})` else "BIENTÔT"
+	if o.produit == 0 and studio then
+		return `TEST ({BoutiquePremium.ROBUX}{o.robux})`
+	elseif o.produit == 0 or c.retire then
+		return "BIENTÔT"
 	end
 	return if c.prix then `{BoutiquePremium.ROBUX}{c.prix}` else "..."
 end
@@ -209,7 +211,7 @@ function BoutiquePremium.maj()
 		end
 		local porte = champ and moi:GetAttribute(champ) == o.id
 		t.tPied.Text = if possede then (if not champ then "ACHETÉ" elseif porte then "ÉQUIPÉ" else "À TOI") elseif hasard or not o.hasard then prixTexte(c) else `{o.cristaux} CRISTAUX`
-		t.pied.BackgroundColor3 = if possede then (if not champ or porte then K.bleu else K.violet) elseif o.produit == 0 and not studio then K.gris else K.vert
+		t.pied.BackgroundColor3 = if possede then (if not champ or porte then K.bleu else K.violet) elseif c.retire or o.produit == 0 and not studio then K.gris else K.vert
 	end
 	for _, q in PAGES do
 		etal.onglets[q.nom].bouton.Visible = rang[q.nom] ~= nil
@@ -245,7 +247,7 @@ function BoutiquePremium.maj()
 		etal.tInfos.Text = o.texte .. (if o.recharge then `. Recharge {o.recharge} s` else "")
 	end
 	etal.tPrix.Text = if possede then (if not champ then "ACHETÉ" elseif porte then "ÉQUIPÉ" else "ÉQUIPER") else prixTexte(c)
-	etal.bPrix.BackgroundColor3 = if possede then (if not champ or porte then K.bleu else K.orange) elseif o.produit == 0 and not studio then K.gris else K.vert
+	etal.bPrix.BackgroundColor3 = if possede then (if not champ or porte then K.bleu else K.orange) elseif c.retire or o.produit == 0 and not studio then K.gris else K.vert
 	etal.bPrix.Visible = possede or hasard or not o.hasard
 	if o.cristaux then
 		etal.tSecond.Text = `OU {o.cristaux} CRISTAUX`
@@ -255,17 +257,29 @@ end
 fenetre.maj = BoutiquePremium.maj
 etal.surOnglet = BoutiquePremium.maj
 
--- Vrais prix, demandés à Roblox (ils changent selon le pays du joueur).
+-- Vrais prix, demandés à Roblox (ils changent selon le pays du joueur). Une offre sans prix (pas de réponse, ou pas en
+-- vente) est redemandée plus tard : la mettre en vente l'ouvre sans quitter la partie.
 task.spawn(function()
-	for _, c in cartes do
-		local o = c.offre
-		if o.produit ~= 0 then
-			local ok, info = pcall(function()
-				return MarketplaceService:GetProductInfoAsync(o.produit, if o.genre == "lot" then Enum.InfoType.Product else Enum.InfoType.GamePass)
-			end)
-			c.prix = if ok and info then info.PriceInRobux else nil
-			BoutiquePremium.maj()
+	for essai = 1, 30 do
+		local reste = false
+		for _, c in cartes do
+			local o = c.offre
+			if o.produit ~= 0 and not c.prix then
+				local ok, info = pcall(function()
+					return MarketplaceService:GetProductInfoAsync(o.produit, if o.genre == "lot" then Enum.InfoType.Product else Enum.InfoType.GamePass)
+				end)
+				if ok and info then
+					c.retire = info.IsForSale == false or info.PriceInRobux == nil
+					c.prix = if c.retire then nil else info.PriceInRobux
+				end
+				reste = reste or not c.prix
+				BoutiquePremium.maj()
+			end
 		end
+		if not reste then
+			return
+		end
+		task.wait(if essai == 1 then 5 else 60)
 	end
 end)
 
