@@ -11,7 +11,7 @@ local Reglages = { gros = true }
 
 local fenetre = Interface.fenetre("Reglages", "Réglages", K.bleu, 500, 412, { icone = "engrenage" })
 local LIGNES = {
-	{ "Musique", "Koto au village, tambours en vol", Musique.regler },
+	{ "Musique", "Tranquille au village, épique en vol", Musique.regler },
 	{ "Sons", "Coups, onde et voix des créatures", Sons.regler },
 	{ "Secousses", "La caméra tremble aux gros chocs", function(oui)
 		Effets.secousses = oui

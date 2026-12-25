@@ -119,13 +119,17 @@ task.spawn(function()
 			table.insert(attente, s)
 		end
 	end
-	pcall(function()
-		ContentProvider:PreloadAsync(attente, function(id: string, statut)
-			if statut ~= Enum.AssetFetchStatus.Success then
-				rates[tonumber(string.match(id, "%d+")) or 0] = true
-			end
+	for essai = 1, 2 do -- un refus passager ne condamne pas un son : on redemande une fois
+		pcall(function()
+			ContentProvider:PreloadAsync(attente, function(id: string, statut)
+				rates[tonumber(string.match(id, "%d+")) or 0] = if statut ~= Enum.AssetFetchStatus.Success then true else nil
+			end)
 		end)
-	end)
+		if not next(rates) then
+			break
+		end
+		task.wait(15)
+	end
 	for _, s in attente do
 		s:Destroy()
 	end
@@ -434,28 +438,42 @@ end
 -- Une vraie voix : italienne pour crier le nom, française pour la réplique. Préparée pendant le vol, prête à l'éclosion. Baragouin si Roblox ne la donne pas.
 local voix: { [string]: any } = {}
 local sortie: any = nil
+local file, occupe = {}, false -- Roblox refuse deux voix demandées ensemble : l'une après l'autre
+local function charger(contenu: string, numero: string, hauteur: number)
+	local o: any = Instance.new("AudioTextToSpeech")
+	o.Text, o.VoiceId, o.AutoLocalize = contenu, numero, false
+	o.Pitch, o.Volume = hauteur, 1.4
+	o.Parent = SoundService
+	for essai = 1, 2 do
+		if o:LoadAsync() == Enum.AssetFetchStatus.Success then
+			sortie = sortie or creer("AudioDeviceOutput", { Name = "SortieVoix" }, SoundService)
+			creer("Wire", { SourceInstance = o, TargetInstance = sortie }, o)
+			if voix[contenu] == false then
+				voix[contenu] = o
+				return
+			end
+			break -- arrivée trop tard : la créature est déjà passée
+		end
+		task.wait(0.6)
+	end
+	o:Destroy()
+end
 function Sons.preparer(contenu: string, grave: boolean?, francais: boolean?)
 	if voix[contenu] ~= nil or not Sons.actifs then
 		return
 	end
 	voix[contenu] = false
+	table.insert(file, { contenu, if francais then (if grave then "401" else "402") else (if grave then "301" else "302"), if grave then -3 else 2 })
+	if occupe then
+		return
+	end
+	occupe = true
 	task.spawn(function()
-		pcall(function()
-			local o: any = Instance.new("AudioTextToSpeech")
-			o.Text = contenu
-			o.VoiceId = if francais then (if grave then "401" else "402") else (if grave then "301" else "302")
-			o.AutoLocalize = false
-			o.Pitch = if grave then -3 else 2
-			o.Volume = 1.4
-			o.Parent = SoundService
-			if o:LoadAsync() == Enum.AssetFetchStatus.Success then
-				sortie = sortie or creer("AudioDeviceOutput", { Name = "SortieVoix" }, SoundService)
-				creer("Wire", { SourceInstance = o, TargetInstance = sortie }, o)
-				voix[contenu] = o
-			else
-				o:Destroy()
-			end
-		end)
+		while file[1] do
+			pcall(charger, table.unpack(table.remove(file, 1) :: any))
+			task.wait(0.15)
+		end
+		occupe = false
 	end)
 end
 function Sons.dire(contenu: string, aigu: number)

@@ -1,4 +1,4 @@
--- Musique et ambiance : koto et tambours japonais du catalogue gratuit de Roblox (APM), une ambiance par moment du jeu.
+-- Musique et ambiance, du catalogue gratuit de Roblox (APM, AXS) : electro douce et lo-fi au village, tambours en vol.
 -- niveau : force moyenne mesurée dans Studio, pour que tous les morceaux sortent à la même hauteur ; debut : là où le morceau est lancé.
 local ContentProvider = game:GetService("ContentProvider")
 local TweenService = game:GetService("TweenService")
@@ -11,11 +11,15 @@ local function air(id: number, niveau: number, debut: number): Air
 end
 -- force : niveau voulu ; fondu : secondes ; suite : le moment reprend où il en était
 local MOMENTS: { [string]: any } = {
-	village = { force = 0.075, fondu = 2.2, suite = true, airs = {
-		air(1846310773, 0.09, 0), -- Minimal Koto
-		air(1845945266, 0.11, 0), -- Asakusa Sanja Matsuri
-		air(1836376446, 0.1, 0), -- Temple Dance
-		air(1838864418, 0.09, 0), -- Fushigi
+	village = { force = 0.065, fondu = 2.2, suite = true, airs = { -- vingt minutes sans se répéter, un genre puis l'autre
+		air(1836105254, 0.3, 0), -- Cheerful Tropical House
+		air(9047104571, 0.27, 0), -- Home Town Easy
+		air(1836105188, 0.33, 0), -- Dreamy Tropical House
+		air(9047104411, 0.27, 0), -- Beach Cushions
+		air(1836160504, 0.3, 0), -- Playful Electro Funk
+		air(9047105702, 0.26, 0), -- Light Dreamer
+		air(1836105470, 0.29, 0), -- Playful Tropical House
+		air(9043887091, 0.25, 0), -- Lo-fi Chill
 	} },
 	entrainement = { force = 0.1, fondu = 0.8, suite = true, airs = { air(1837853957, 0.34, 5) } }, -- Hip Hop Samurai
 	voyage = { force = 0.15, fondu = 0.12, airs = {
@@ -44,7 +48,7 @@ end
 
 local function lancer(nom: string, fondu: number)
 	local m = MOMENTS[nom]
-	local p = places[nom] or { rang = math.random(0, if m.suite then 0 else #m.airs - 1), temps = -1 }
+	local p = places[nom] or { rang = math.random(0, #m.airs - 1), temps = -1 }
 	places[nom] = p
 	local a: Air = m.airs[p.rang % #m.airs + 1]
 	local s = Instance.new("Sound")
