@@ -48,6 +48,11 @@
         "$path": "src/serveur"
       }
     },
+    "StarterGui": {
+      "$properties": {
+        "ScreenOrientation": "LandscapeSensor"
+      }
+    },
     "StarterPlayer": {
       "$properties": {
         "GameSettingsAvatar": "R15",

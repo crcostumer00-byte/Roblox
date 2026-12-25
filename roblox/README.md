@@ -1,4 +1,6 @@
-# Poing Final (jeu Roblox)
+# Punchissimo (jeu Roblox)
+
+Ancien nom : Poing Final. Les fichiers et la clé de sauvegarde `PoingFinal_v2` gardent ce nom : changer la clé effacerait les progressions.
 
 Un coup de poing envoie une onde de choc. Plus le curseur est bien placé au centre de la cible, plus l'onde traverse
 de biomes (10 en tout). Elle s'arrête sur un œuf : la créature qui en sort rejoint l'enclos et rapporte de l'argent.
