@@ -1,9 +1,11 @@
 -- Corps de secours : quand Roblox refuse les modèles 3D de l'avatar (erreur 403), le joueur serait invisible.
--- On pose alors un corps en blocs sur les membres de l'avatar. Rien ne change si l'avatar se charge.
+-- On pose alors un corps sculpté (outils/sculpture/heros.py) sur les membres de l'avatar, ou à défaut des blocs. Rien ne change
+-- si l'avatar se charge. Le bandeau et la ceinture finissent en rubans qui suivent avec du retard.
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local Maillages = require(script.Parent.Maillages)
 local Poing = require(script.Parent.Poing)
 local V, CF, rgb = Vector3.new, CFrame.new, Color3.fromRGB
 
@@ -39,6 +41,186 @@ local PIECES = {
 	},
 }
 
+---------------------------------------------------------------- rubans : bouts du bandeau et de la ceinture
+-- Chaque ruban est une chaîne de points qui ont leur propre élan : ils traînent, dépassent et retombent.
+type Ruban = { membre: BasePart, attache: Vector3, penche: Vector3, points: { Vector3 }, avant: { Vector3 }, pas: number, pieces: { BasePart }, rang: number, corps: Model }
+local rubans: { Ruban } = {}
+local RUBANS = { -- membre, attache et inclinaison (repère du membre R15 de base), nombre de segments, taille
+	{ "Head", V(-0.07, 0.24, 0.98), V(-0.75, -0.45, 1), 5, V(1.15, 0.52, 0.8) }, { "Head", V(0.07, 0.24, 0.98), V(0.6, -0.8, 1), 5, V(1.15, 0.46, 0.8) },
+	{ "LowerTorso", V(-0.1, 0.1, -0.56), V(-0.35, -1, -0.15), 3, V(1.5, 0.6, 1) }, { "LowerTorso", V(0.1, 0.1, -0.56), V(0.35, -1, -0.15), 3, V(1.5, 0.5, 1) },
+}
+local ROUGE, PEAU = rgb(206, 48, 46), rgb(238, 188, 150)
+local function nouer(personnage: Model, m: Model, segment: BasePart, echelles: { [string]: Vector3 })
+	for i, d in RUBANS do
+		local membre = personnage:FindFirstChild(d[1]) :: BasePart?
+		local e = echelles[d[1]]
+		if not membre or not e then
+			continue
+		end
+		local depart, sens, pas = membre.CFrame:PointToWorldSpace(d[2] * e), membre.CFrame:VectorToWorldSpace(d[3].Unit), d[5].Y * e.Y * 0.95
+		local r: Ruban = { membre = membre, attache = d[2] * e, penche = d[3].Unit, points = {}, avant = {}, pas = pas, pieces = {}, rang = i, corps = m }
+		for k = 0, d[4] do
+			r.points[k + 1] = depart + sens * pas * k
+			r.avant[k + 1] = r.points[k + 1]
+			if k > 0 then
+				local o = segment:Clone()
+				local mince = 1 - 0.09 * (k - 1)
+				o.Name, o.Size, o.Color = "Ruban", V(segment.Size.X * d[5].X * e.X * mince, pas * 1.16, segment.Size.Z * e.Z * 0.9), ROUGE:Lerp(ENCRE, 0.05 * (k % 2))
+				o.Anchored, o.CanCollide, o.CanTouch, o.CanQuery, o.Massless = true, false, false, false, true
+				o.CFrame, o.Parent = CF(r.points[k + 1]), m
+				r.pieces[k] = o
+			end
+		end
+		table.insert(rubans, r)
+	end
+end
+local GRAVITE = V(0, -34, 0)
+local function flotter(dt: number)
+	dt = math.clamp(dt, 0.004, 0.033)
+	local t = os.clock()
+	for i = #rubans, 1, -1 do
+		local r = rubans[i]
+		if not r.corps.Parent or not r.membre.Parent then
+			rubans[i] = rubans[#rubans]
+			rubans[#rubans] = nil
+			continue
+		end
+		local cadre = r.membre.CFrame
+		local p, a = r.points, r.avant
+		local ancre = cadre:PointToWorldSpace(r.attache)
+		local saute = (ancre - p[1]).Magnitude > 12 -- déplacé d'un coup : le ruban suit sans se tendre
+		if saute then
+			local d = ancre - p[1]
+			for k = 1, #p do
+				p[k] += d
+				a[k] = p[k]
+			end
+		end
+		local garde = cadre:VectorToWorldSpace(r.penche)
+		p[1] = ancre
+		for k = 2, #p do
+			local v = (p[k] - a[k]) * math.exp(-dt * 3.2)
+			a[k] = p[k]
+			local brise = V(math.noise(t * 0.9, r.rang * 3.1, k * 0.4), 0, math.noise(t * 0.8, k * 0.4, r.rang * 5.3)) * 16
+			p[k] += v + (GRAVITE + brise + garde * (26 / k)) * dt * dt
+		end
+		for _ = 1, 3 do
+			for k = 2, #p do
+				local d = p[k] - p[k - 1]
+				local l = math.max(d.Magnitude, 1e-3)
+				local tire = d * ((l - r.pas) / l)
+				if k == 2 then
+					p[k] -= tire
+				else
+					p[k] -= tire * 0.6
+					p[k - 1] += tire * 0.4
+				end
+			end
+			p[1] = ancre
+		end
+		local dehors = garde -- jamais à travers la tête ni le ventre
+		for k = 2, #p do
+			local fond = (p[k] - ancre):Dot(dehors)
+			if fond < 0.02 * k then
+				p[k] += dehors * (0.02 * k - fond)
+			end
+		end
+		local cote = cadre.RightVector
+		-- chaque bout reste de son côté
+		for k, o in r.pieces do
+			local haut, bas = p[k], p[k + 1]
+			local axe = haut - bas
+			if axe.Magnitude > 1e-3 then
+				local y = axe.Unit
+				local z = cote:Cross(y)
+				if z.Magnitude > 0.05 then
+					o.CFrame = CFrame.fromMatrix((haut + bas) / 2, (y:Cross(z.Unit)).Unit, y, z.Unit)
+				end
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------- le corps
+-- tailles des membres du R15 de base, sur lesquelles le corps est sculpté
+local BASE = { UpperTorso = V(2, 1.6, 1), LowerTorso = V(2, 0.4, 1), UpperArm = V(1, 1.17, 1), LowerArm = V(1, 1.05, 1), Hand = V(1, 0.3, 1), UpperLeg = V(1, 1.22, 1), LowerLeg = V(1, 1.19, 1), Foot = V(1, 0.3, 1) }
+
+-- Couleur de peau : celle de la tête. Le jaune vif des avatars vides de Roblox devient une peau.
+function Corps.peau(personnage: Model?): Color3
+	local tete = personnage and personnage:FindFirstChild("Head")
+	local c = if tete and tete:IsA("BasePart") then tete.Color else PEAU
+	local h, s, v = c:ToHSV()
+	return if h > 0.12 and h < 0.17 and s > 0.6 and v > 0.8 then PEAU else c
+end
+
+-- Pose les pièces sculptées. Faux si elles ne sont pas là (pas encore fabriquées, ou refusées).
+local function sculpte(personnage: Model, m: Model): boolean
+	local function plusTard()
+		if m.Parent == personnage and personnage:FindFirstChild(NOM) == m then
+			Corps.habiller(personnage)
+		end
+	end
+	local droite, gauche = Maillages.heros(false, plusTard), Maillages.heros(true, plusTard)
+	if not droite or not gauche then
+		return false
+	end
+	local gante, peau = personnage:FindFirstChild("Gants") ~= nil, Corps.peau(personnage)
+	local segment: BasePart? = nil
+	local echelles = {}
+	for cote, liste in { Right = droite, Left = gauche } do
+		for _, g in liste do
+			local nom, genre = g.nom:match("^(%a+):(%a+)$")
+			if nom == "Pan" then
+				segment = g.piece
+				continue
+			end
+			local milieu = nom == "Head" or nom == "UpperTorso" or nom == "LowerTorso"
+			local membre = personnage:FindFirstChild(if milieu then nom else cote .. nom)
+			if not membre or not membre:IsA("BasePart") then
+				continue
+			end
+			local s, e = membre.Size, nil
+			if nom == "Head" then
+				e = V(1, 1, 1) * math.min(s.X, s.Y, s.Z) / 1.2 * 1.1
+			elseif nom == "Hand" or nom == "Foot" or nom == "LowerTorso" then -- très plats : la hauteur ne dit rien de l'échelle
+				local b = BASE[nom]
+				e = V(s.X / b.X, (s.X / b.X + s.Z / b.Z) / 2, s.Z / b.Z)
+			else
+				e = s / BASE[nom]
+			end
+			echelles[nom] = e
+			local p = g.piece:Clone()
+			p.Name, p.Size = membre.Name, g.piece.Size * e
+			p.Color = if genre == "peau" then peau else BLANC
+			p.Material = Enum.Material.SmoothPlastic
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.Massless, p.CastShadow = false, false, false, false, true, true
+			if nom == "Hand" and gante then
+				p.Transparency = 1
+			end
+			local place = CF(g.cadre.Position * e + V(0, if nom == "Foot" then 0.13 * e.Y else 0, 0)) -- la semelle au ras du sol
+			p.CFrame = membre.CFrame * place
+			local w = Instance.new("Weld")
+			w.Part0, w.Part1, w.C0 = membre, p, place
+			w.Parent = p
+			p.Parent = m
+		end
+	end
+	if segment then
+		nouer(personnage, m, segment, echelles)
+	end
+	return true
+end
+
+-- Un gant couvre la main : le poing nu se cache dessous.
+function Corps.ganter(personnage: Model, oui: boolean)
+	local m = personnage:FindFirstChild(NOM)
+	for _, p in if m then m:GetChildren() else {} do
+		if p:IsA("BasePart") and (p.Name == "RightHand" or p.Name == "LeftHand") then
+			p.Transparency = if oui then 1 else 0
+		end
+	end
+end
+
 function Corps.habiller(personnage: Model)
 	local ancien = personnage:FindFirstChild(NOM)
 	if ancien then
@@ -46,6 +228,10 @@ function Corps.habiller(personnage: Model)
 	end
 	local m = Instance.new("Model")
 	m.Name = NOM
+	if sculpte(personnage, m) then
+		m.Parent = personnage
+		return
+	end
 	for _, membre in personnage:GetChildren() do
 		local liste = membre:IsA("BasePart") and PIECES[(membre.Name:gsub("^Left", ""):gsub("^Right", ""))]
 		if not liste then
@@ -107,7 +293,7 @@ end
 
 -- Les animations de marche viennent aussi de Roblox : on anime le corps nous-mêmes, d'après sa vraie vitesse.
 local habilles: { [Model]: { [string]: any } } = {}
-type Allure = { poses: { [string]: CFrame }, pas: number, vite: number, chute: number, choc: number, enLair: boolean, vire: number, ou: Vector3?, cap: Vector3? }
+type Allure = { poses: { [string]: CFrame }, elan: number, penche: number, balance: number, pas: number, vite: number, chute: number, choc: number, enLair: boolean, vire: number, ou: Vector3?, cap: Vector3? }
 local allures: { [Model]: Allure } = {} -- Roblox remet Transform à zéro à chaque image : on garde nos poses ici
 local A = CFrame.Angles
 local function entre(a: number, b: number, u: number): number
@@ -126,7 +312,7 @@ local function marcher(dt: number)
 		end
 		local a = allures[p]
 		if not a then
-			a = { poses = {}, pas = 0, vite = 0, chute = 0, choc = 0, enLair = false, vire = 0 }
+			a = { poses = {}, elan = 0, penche = 0, balance = 0, pas = 0, vite = 0, chute = 0, choc = 0, enLair = false, vire = 0 }
 			allures[p] = a
 		end
 		-- vitesse mesurée sur le déplacement (un voyage d'un coup d'un seul ne compte pas)
@@ -138,7 +324,13 @@ local function marcher(dt: number)
 		end
 		local bouge = h.MoveDirection.Magnitude > 0.05
 		local plat = Vector3.new(d.X, 0, d.Z).Magnitude / math.max(dt, 1e-3)
+		local ancienne = a.vite
 		a.vite += ((if plat > 90 then 0 elseif bouge then math.max(plat, 6) else plat * 0.6) - a.vite) * math.min(1, dt * 10)
+		-- il part penché en avant, et bascule un peu en arrière quand il s'arrête : un ressort, qui dépasse avant de se poser
+		local pousse = math.clamp((a.vite - ancienne) / math.max(dt, 1e-3) * 0.0045, -0.3, 0.3)
+		local pas = math.min(dt, 0.033)
+		a.balance += ((pousse - a.penche) * 150 - a.balance * 15) * pas
+		a.penche += a.balance * pas
 		a.chute += (math.clamp(d.Y / math.max(dt, 1e-3), -60, 60) - a.chute) * math.min(1, dt * 14)
 		local enLair = h.FloorMaterial == Enum.Material.Air
 		if a.enLair and not enLair then
@@ -174,9 +366,9 @@ local function marcher(dt: number)
 			local pli = m * entre(0.65, 1.55, r)
 			local rebond = m * entre(0.07, 0.24, r) * (math.abs(c) - 0.45)
 			angles = {
-				Root = CFrame.new(0, rebond + 0.03 * souffle * repos - 0.75 * k, 0) * A(-0.05 * m - 0.17 * r, 0, s * 0.04 * m + a.vire * 0.045 * m),
+				Root = CFrame.new(0, rebond + 0.03 * souffle * repos - 0.75 * k, 0) * A(-0.05 * m - 0.17 * r - a.penche, 0, s * 0.04 * m + a.vire * 0.045 * m),
 				Waist = A(-0.03 * m - 0.1 * r - 0.35 * k + 0.02 * souffle * repos, s * entre(0.1, 0.26, r) * m, 0),
-				Neck = A(0.05 * m + 0.2 * r + 0.2 * k, -s * entre(0.08, 0.2, r) * m + math.sin(t * 0.6) * 0.18 * repos, 0),
+				Neck = A(0.05 * m + 0.2 * r + 0.2 * k + a.penche * 0.6, -s * entre(0.08, 0.2, r) * m + math.sin(t * 0.6) * 0.18 * repos, 0),
 				RightHip = A(s * ouvre + 0.14 * r + 0.95 * k, 0, 0.03), LeftHip = A(-s * ouvre + 0.14 * r + 0.95 * k, 0, -0.03),
 				-- le genou se plie quand la jambe revient vers l'avant
 				RightKnee = A(-0.06 - 0.14 * m - pli * math.max(0, c) ^ 1.3 - 1.6 * k, 0, 0), LeftKnee = A(-0.06 - 0.14 * m - pli * math.max(0, -c) ^ 1.3 - 1.6 * k, 0, 0),
@@ -203,10 +395,14 @@ local function verifier(personnage: Model)
 		Corps.remplacer(personnage)
 		if not Corps.annonce then
 			Corps.annonce = true
-			print("[PoingFinal] avatar refusé par Roblox : corps en blocs affiché")
+			print("[PoingFinal] avatar refusé par Roblox : corps du jeu affiché")
 		end
 	end
 	if personnage == Players.LocalPlayer.Character then
+		local fin = os.clock() + 4 -- le jeu s'ouvre sur le corps sculpté, pas sur ses blocs d'attente
+		while Corps.annonce and os.clock() < fin and not (Maillages.heros(false) and Maillages.heros(true)) and Maillages.erreur == nil do
+			task.wait()
+		end
 		Corps.decide = true
 	end
 end
@@ -238,6 +434,7 @@ function Corps.demarrer()
 		suivre(j)
 	end
 	RunService.PreSimulation:Connect(marcher)
+	RunService:BindToRenderStep("Rubans", Enum.RenderPriority.Last.Value, flotter)
 end
 
 return Corps

@@ -1,7 +1,7 @@
--- Effets du coup, en briques de plastique mat, et caméra. Rien ne clignote : ni flash, ni image inversée, ni traits de lumière.
+-- Effets du coup et caméra. Peu de choses à la fois, chacune avec un poids : poussière ronde qui gonfle puis fond, un seul anneau
+-- d'air, des briques qui rebondissent vraiment, des traits de vitesse très fins. Rien ne clignote.
 -- Tout est dessiné par le code, aucune image à importer.
 local GuiService = game:GetService("GuiService")
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -12,6 +12,7 @@ local Particules = require(ReplicatedStorage:WaitForChild("Partage").Particules)
 local Maillages = require(script.Parent.Maillages)
 local C = Config.COULEURS
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
+local rgb, BLANC = Color3.fromRGB, Color3.new(1, 1, 1)
 
 local Effets = {}
 
@@ -27,7 +28,8 @@ Effets.calme = calme
 
 ---------------------------------------------------------------- caméra
 local secousse = 0
-local CHAMP_NORMAL = 70
+Effets.champLibre = 70 -- s'ouvre un peu quand on court (Mouvement)
+local champLisse = 70
 -- vue : la fonction qui donne la caméra à chaque image (visée, attaque, voyage de l'onde, entraînement) ; nil quand elle a fini.
 type Prise = { vue: (number) -> (CFrame?, number?) }
 local prise: Prise? = nil
@@ -39,6 +41,14 @@ local DUREE_RETOUR = 0.6
 function Effets.secouer(force: number)
 	if not calme() and Effets.secousses ~= false then
 		secousse = math.max(secousse, math.min(force, 1) * 0.3)
+	end
+end
+
+-- Le champ s'ouvre d'un coup sous le choc, puis revient comme un ressort.
+local coup, elanCoup = 0, 0
+function Effets.pousser(degres: number)
+	if not calme() and Effets.secousses ~= false then
+		elanCoup += degres * 14
 	end
 end
 
@@ -55,6 +65,7 @@ function Effets.finPrise(sec: boolean?)
 	if prise then
 		prise = nil
 		retour = if sec then 1 else 0
+		workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
 	end
 end
 
@@ -64,7 +75,8 @@ end
 
 RunService:BindToRenderStep("CameraManga", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local camera = workspace.CurrentCamera
-	local champBase = CHAMP_NORMAL
+	champLisse += (Effets.champLibre - champLisse) * (1 - math.exp(-dt * 4))
+	local champBase = champLisse
 	local cf, c = nil, nil
 	if prise then
 		cf, c = prise.vue(dt)
@@ -84,7 +96,7 @@ RunService:BindToRenderStep("CameraManga", Enum.RenderPriority.Camera.Value + 1,
 			retour = math.min(1, retour + dt / DUREE_RETOUR)
 			local u = retour * retour * (3 - 2 * retour)
 			camera.CFrame = derniereVue.cf:Lerp(camera.CFrame, u)
-			champBase = derniereVue.champ + (CHAMP_NORMAL - derniereVue.champ) * u
+			champBase = derniereVue.champ + (champLisse - derniereVue.champ) * u
 		end
 	end
 	if secousse > 0.01 then
@@ -93,22 +105,11 @@ RunService:BindToRenderStep("CameraManga", Enum.RenderPriority.Camera.Value + 1,
 		camera.CFrame *= CFrame.new(math.noise(h, 0.3) * s * 1.2, math.noise(h, 7.7) * s * 1.2, 0) * CFrame.Angles(math.noise(h, 3.1) * s * 0.012, 0, math.noise(h, 5.9) * s * 0.045)
 		secousse *= math.exp(-dt * 7)
 	end
-	camera.FieldOfView = math.clamp(champBase, 15, 110)
+	local pas = math.min(dt, 0.033)
+	elanCoup += (-coup * 130 - elanCoup * 15) * pas
+	coup += elanCoup * pas
+	camera.FieldOfView = math.clamp(champBase + coup, 15, 110)
 end)
-
----------------------------------------------------------------- lumière selon le moment
--- Dans la lunette (verre teinté) et pendant le voyage de l'onde : moins d'exposition et moins de halo,
--- pour que la cible, le poing et les biomes gardent leurs couleurs. { exposition ajoutée, part du halo }
-local LUMIERES = { libre = { 0, 1 }, visee = { -0.25, 0.2 }, voyage = { -0.1, 0.3 } }
-local exposition, halo = Lighting.ExposureCompensation, nil
-function Effets.lumiere(moment: string)
-	local l, h = LUMIERES[moment], Lighting:FindFirstChild("Halo") :: BloomEffect?
-	Lighting.ExposureCompensation = exposition + l[1]
-	if h then
-		halo = halo or h.Intensity
-		h.Intensity = halo * l[2]
-	end
-end
 
 ---------------------------------------------------------------- fondu
 -- L'écran passe doucement par une couleur sombre : cache le retour du bout du monde au village.
@@ -123,6 +124,51 @@ function Effets.fondu()
 	task.delay(0.8, g.Destroy, g)
 end
 
+---------------------------------------------------------------- ce qui vit quelques instants
+-- maj(u, t, dt) : u de 0 à 1 sur la durée. Tout avance dans la même boucle, à chaque image affichée.
+type Vie = { t: number, duree: number, objets: { Instance }, maj: (number, number, number) -> () }
+local vies: { Vie } = {}
+local function vivre(objets: { Instance }, duree: number, maj: (number, number, number) -> (), attente: number?)
+	table.insert(vies, { t = -(attente or 0), duree = duree, objets = objets, maj = maj })
+end
+Effets.vivre = vivre
+RunService:BindToRenderStep("EffetsVivants", Enum.RenderPriority.Camera.Value - 1, function(dt)
+	dt = math.min(dt, 0.05)
+	for i = #vies, 1, -1 do
+		local v = vies[i]
+		v.t += dt
+		if v.t >= v.duree or v.objets[1].Parent == nil and v.t > 0.1 then
+			for _, o in v.objets do
+				o:Destroy()
+			end
+			vies[i] = vies[#vies]
+			vies[#vies] = nil
+		elseif v.t >= 0 then
+			v.maj(v.t / v.duree, v.t, dt)
+		end
+	end
+end)
+
+local LOIN = CF(0, -400, 0)
+local function objet(nom: string, couleur: Color3): BasePart
+	local g = Maillages.modele(nom)
+	local o: BasePart
+	if g then
+		o = g[1].piece:Clone()
+	else
+		o = Instance.new("Part")
+		o.Shape = Enum.PartType.Ball
+		o.Material = Enum.Material.SmoothPlastic
+		o.Anchored, o.CanCollide, o.CanTouch, o.CanQuery = true, false, false, false
+	end
+	o.CastShadow = false
+	o.Color, o.CFrame, o.Parent = couleur, LOIN, dossier
+	return o
+end
+local function vite(u: number): number -- part fort, finit doucement
+	return 1 - (1 - math.clamp(u, 0, 1)) ^ 3
+end
+
 ---------------------------------------------------------------- briques
 local FORMES = { { 1, 1 }, { 1, 2 }, { 2, 2 }, { 1, 1 } }
 -- Une petite brique à plots, de côté e.
@@ -133,126 +179,304 @@ function Effets.brique(e: number, cf: CFrame, couleur: Color3, forme: number?): 
 	o.Parent = dossier
 	return o
 end
-local function glisser(o: BasePart, duree: number, cf: CFrame, taille: Vector3, style: Enum.EasingStyle?, sens: Enum.EasingDirection?)
-	TweenService:Create(o, TweenInfo.new(duree, style or Enum.EasingStyle.Quad, sens or Enum.EasingDirection.Out), { CFrame = cf, Size = taille }):Play()
-end
-local function nuance(c: Color3): Color3 -- deux ou trois tons d'une même couleur, comme un tas de briques
-	return c:Lerp(if math.random() < 0.5 then C.papier else C.encre, math.random() * 0.2)
+local function nuance(c: Color3): Color3 -- deux ou trois tons d'une même couleur
+	return c:Lerp(if math.random() < 0.5 then C.papier else C.encre, math.random() * 0.16)
 end
 
--- Petit tas de briques qui se soulève puis se range.
+---------------------------------------------------------------- poussière et lueurs
+-- Images livrées avec le moteur (rien à importer) : une fumée douce et une lueur ronde.
+local FUMEE, LUEUR = "rbxasset://textures/particles/smoke_main.dds", "rbxasset://textures/particles/explosion01_implosion_main.dds"
+Effets.LUEUR = LUEUR
+local N, NK, P = NumberSequence.new, NumberSequenceKeypoint.new, NumberRange.new
+
+local function foyer(cf: CFrame, taille: Vector3, reste: number): Part
+	local o = Instance.new("Part")
+	o.Name, o.Transparency, o.Size = "Foyer", 1, taille
+	o.Anchored, o.CanCollide, o.CanTouch, o.CanQuery, o.CastShadow = true, false, false, false, false
+	o.CFrame, o.Parent = cf, dossier
+	task.delay(reste, o.Destroy, o)
+	return o
+end
+
+-- Un nuage de poussière doux, éclairé par le soleil du jeu : il part au ras du sol en couronne, freine, gonfle et se dissipe.
 function Effets.nuages(position: Vector3, direction: Vector3, n: number, couleur: Color3, taille: number)
-	for i = 1, n do
-		local e = (0.5 + math.random() * 0.5) * taille
-		local cf = CF(position) * A(0, math.random() * 6, 0)
-		local o = Effets.brique(e, cf, nuance(couleur))
-		local pleine = o.Size
-		o.Size *= 0.2
-		local ecart = V(math.random() - 0.5, math.random() * 0.3, math.random() - 0.5) * 8 * taille + direction * (0.3 + math.random() * 0.5)
-		local loin = CF(position + ecart) * cf.Rotation * A(math.random() * 0.5, 0.6, 0)
-		glisser(o, 0.6, loin, pleine)
-		task.delay(0.6 + i * 0.02, glisser, o, 0.4, loin * CF(0, -0.6, 0), pleine * 0.05, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		task.delay(1.05 + i * 0.02, o.Destroy, o)
-	end
+	local o = foyer(CF(position), V(1.6, 0.3, 1.6) * taille, 2.4)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture, e.LightInfluence, e.LightEmission, e.Enabled = FUMEE, 1, 0, false
+	e.Color = ColorSequence.new(couleur:Lerp(C.papier, 0.55), couleur:Lerp(C.papier, 0.3))
+	e.Shape, e.ShapeStyle, e.ShapeInOut = Enum.ParticleEmitterShape.Cylinder, Enum.ParticleEmitterShapeStyle.Surface, Enum.ParticleEmitterShapeInOut.Outward
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Lifetime, e.Speed, e.Drag = P(0.6, 1.25), P(7 * taille, 17 * taille), 5
+	e.Rotation, e.RotSpeed = P(0, 360), P(-70, 70)
+	e.Acceleration = direction * 1.5 + V(0, 2.4, 0)
+	e.Size = N({ NK(0, 0.9 * taille, 0.3 * taille), NK(0.25, 2.5 * taille, 0.7 * taille), NK(1, 3.9 * taille, 0.9 * taille) })
+	e.Transparency = N({ NK(0, 0.45), NK(0.2, 0.5), NK(0.6, 0.78), NK(1, 1) })
+	e.Parent = o
+	e:Emit(math.ceil(n * 1.6))
 end
 
--- Couronne de briques qui s'écarte du poing. normale : vers le joueur.
+-- Une lueur ronde et douce qui gonfle et s'éteint : jamais blanche ni plein écran.
+function Effets.eclat(position: Vector3, rayon: number, couleur: Color3, duree: number)
+	local o = foyer(CF(position), V(0.1, 0.1, 0.1), duree + 0.2)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture, e.LightInfluence, e.LightEmission, e.Enabled = LUEUR, 0, 0.7, false
+	e.Color = ColorSequence.new(couleur:Lerp(BLANC, 0.35), couleur)
+	e.Lifetime, e.Speed, e.ZOffset = P(duree), P(0), 1
+	e.Size = N({ NK(0, rayon * 0.6), NK(0.25, rayon * 2), NK(1, rayon * 2.6) })
+	e.Transparency = N({ NK(0, 0.35), NK(0.25, 0.4), NK(1, 1) })
+	e.Parent = o
+	e:Emit(1)
+end
+
+---------------------------------------------------------------- anneau d'air
+-- Une seule lame fine qui s'ouvre et s'amincit (ou se referme si depart > arrivee). cf : l'axe Z traverse l'anneau.
+function Effets.onde(cf: CFrame, depart: number, arrivee: number, couleur: Color3, duree: number)
+	if not Maillages.modele("anneau") then
+		return
+	end
+	local o = objet("anneau", Maillages.neon(couleur:Lerp(BLANC, 0.4)))
+	o.Material = Enum.Material.Neon
+	local pose, ouvre = cf * A(math.pi / 2, 0, 0), arrivee > depart
+	vivre({ o }, duree * 1.25, function(u)
+		local v = if ouvre then vite(u) else u * u * (3 - 2 * u)
+		local r = depart + (arrivee - depart) * v
+		local mince = if ouvre then 1 - u else math.sin(u * math.pi)
+		o.Size = V(r * 2.1, math.max(0.03, math.min(r, 6) * 0.22 * mince), r * 2.1)
+		o.Transparency = if ouvre then 0.2 + 0.8 * u ^ 1.3 else 1 - 0.7 * mince
+		o.CFrame = pose
+	end)
+end
+
+-- Petit choc devant le poing : un anneau et six traits d'air. normale : vers le joueur.
 function Effets.couronne(position: Vector3, normale: Vector3, taille: number, couleur: Color3)
 	local plan = CFrame.lookAt(position, position + normale)
-	for i = 1, 8 do
-		local cf = plan * A(0, 0, i / 8 * math.pi * 2)
-		local o = Effets.brique(0.42 * taille, cf * CF(0.5 * taille, 0, 0), if i % 3 == 0 then C.papier else nuance(couleur), 1)
-		glisser(o, 0.5, cf * CF(2.6 * taille, 0, 0) * A(0.8, 0.8, 0), o.Size * 0.05)
-		task.delay(0.5, o.Destroy, o)
+	Effets.onde(plan, 0.3 * taille, 2.1 * taille, couleur, 0.28)
+	Effets.traits(plan, 7, 1.1 * taille, 2.4 * taille, couleur, 0.24)
+end
+
+-- Traits d'air très fins qui partent en étoile autour de l'axe Z, puis s'effilent.
+function Effets.traits(cf: CFrame, n: number, long: number, rayon: number, couleur: Color3, duree: number)
+	local clair, tour = Maillages.neon(couleur:Lerp(BLANC, 0.6)), math.random() * 6
+	for i = 1, n do
+		local o = Instance.new("Part")
+		o.Material, o.Color, o.CastShadow = Enum.Material.Neon, clair, false
+		o.Anchored, o.CanCollide, o.CanTouch, o.CanQuery = true, false, false, false
+		o.CFrame, o.Parent = LOIN, dossier
+		local axe = cf * A(0, 0, tour + i / n * math.pi * 2 + (math.random() - 0.5) * 0.4) * A((math.random() - 0.3) * 0.5, 0, 0)
+		local l, e = long * (0.6 + math.random() * 0.8), 0.03 + 0.012 * long
+		vivre({ o }, duree * (0.8 + math.random() * 0.4), function(u)
+			local tete, queue = vite(u), vite(math.max(0, u - 0.25) / 0.75)
+			local a, b = rayon * 0.35 + rayon * tete + l * tete, rayon * 0.35 + (rayon + l) * queue
+			o.Size = V(e * (1 - u * 0.7), math.max(0.02, a - b), e * (1 - u * 0.7))
+			o.CFrame = axe * CF(0, (a + b) / 2, 0)
+		end)
 	end
 end
 
-local eclats = {} -- toutes les petites briques en vol, déplacées ensemble à chaque image
-local MAX_ECLATS = 160
+-- Un filet d'air fin aspiré vers un point qui bouge.
+function Effets.aspirer(centre: () -> Vector3, loin: number, couleur: Color3)
+	local o = Instance.new("Part")
+	o.Material, o.Color, o.CastShadow = Enum.Material.SmoothPlastic, couleur:Lerp(BLANC, 0.55), false
+	o.Anchored, o.CanCollide, o.CanTouch, o.CanQuery = true, false, false, false
+	o.CFrame, o.Parent = LOIN, dossier
+	local sens = V(math.random() - 0.5, math.random() * 0.7 - 0.1, math.random() - 0.5).Unit
+	local cote = sens:Cross(Vector3.yAxis) * (math.random() - 0.5) * 1.6
+	vivre({ o }, 0.42, function(u)
+		local function lieu(x: number): Vector3 -- il s'enroule un peu en approchant
+			local k = 1 - x * x
+			return centre() + sens * loin * k + cote * loin * 0.5 * k * x
+		end
+		local a, b = lieu(u), lieu(math.max(0, u - 0.24))
+		local l = (a - b).Magnitude
+		if l > 0.02 then
+			o.Size = V(0.07, 0.07, l)
+			o.CFrame = CFrame.lookAt((a + b) / 2, a)
+		end
+		o.Transparency = 0.25 + 0.6 * (1 - u)
+	end)
+end
+
+---------------------------------------------------------------- briques qui volent
+-- De vrais objets lourds : ils retombent, rebondissent, roulent, s'arrêtent, puis s'enfoncent.
+type Eclat = { p: BasePart, pos: Vector3, v: Vector3, r: CFrame, w: Vector3, t: number, duree: number, genre: any, sol: number, taille: Vector3, plat: boolean }
+local eclats: { Eclat } = {}
+local MAX_ECLATS = 90
+Effets.sol = nil :: number? -- hauteur du sol sous l'action
 
 -- repere : point d'impact, +z vers le joueur. genre : voir Partage/Particules.
-function Effets.particules(nom: string, nombre: number, repere: CFrame, couleur: Color3)
+function Effets.particules(nom: string, nombre: number, repere: CFrame, couleur: Color3, sol: number?)
 	local genre = Particules.genres[nom]
+	local plat = nom == "confettis" or nom == "paillettes"
 	for _ = 1, math.min(math.ceil(nombre * 0.6), MAX_ECLATS - #eclats) do
-		local p = Effets.brique(genre.taille * (0.7 + math.random() * 0.6), repere, nuance(couleur))
+		local p: BasePart
+		local e = genre.taille * (0.7 + math.random() * 0.7)
+		if plat then -- petits carrés de papier
+			p = Instance.new("Part")
+			p.Material, p.Size, p.CastShadow = Enum.Material.SmoothPlastic, V(e, 0.05, e * 1.5), false
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+			p.Color = if nom == "confettis" then Color3.fromHSV(math.random(), 0.55, 0.95):Lerp(couleur, 0.4) else nuance(couleur)
+			p.Parent = dossier
+		else
+			p = Effets.brique(e, LOIN, nuance(couleur))
+		end
 		table.insert(eclats, {
-			p = p, genre = genre, repere = repere, v = Particules.gerbe(genre, math.random), taille = p.Size,
-			debut = os.clock(), duree = genre.duree * (0.8 + math.random() * 0.4), tour = V(math.random(), math.random(), math.random()) * 5,
+			p = p, pos = repere.Position, v = repere:VectorToWorldSpace(Particules.gerbe(genre, math.random)), r = A(math.random() * 6, math.random() * 6, math.random() * 6),
+			w = V(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 22, t = 0, duree = genre.duree * (1 + math.random() * 0.5), genre = genre,
+			sol = sol or Effets.sol or repere.Position.Y - 5, taille = p.Size, plat = plat,
 		})
 	end
 end
 
-RunService.Heartbeat:Connect(function()
-	local maintenant = os.clock()
+RunService:BindToRenderStep("Eclats", Enum.RenderPriority.Camera.Value - 1, function(dt)
+	dt = math.min(dt, 0.04)
 	for i = #eclats, 1, -1 do
 		local e = eclats[i]
-		local t = maintenant - e.debut
-		if t >= e.duree then
+		e.t += dt
+		if e.t >= e.duree then
 			e.p:Destroy()
 			eclats[i] = eclats[#eclats]
 			eclats[#eclats] = nil
 			continue
 		end
-		e.p.CFrame = CF(e.repere * Particules.vol(e.genre, e.v, t)) * A(e.tour.X * t, e.tour.Y * t, e.tour.Z * t)
-		local reste = 1 - t / e.duree
-		if reste < 0.4 then
-			e.p.Size = e.taille * (reste / 0.4)
+		local g = e.genre
+		e.v = e.v * math.exp(-g.frein * (if e.plat then 1.2 else 0.35) * dt) - V(0, g.gravite * dt, 0)
+		if e.plat then
+			e.v += V(math.sin(e.t * 7 + i), 0, math.cos(e.t * 6 + i)) * dt * 9
 		end
+		e.pos += e.v * dt
+		local bas = e.sol + (if e.plat then 0.05 else e.taille.Y * 0.45)
+		if e.pos.Y < bas and g.gravite > 0 then
+			e.pos = V(e.pos.X, bas, e.pos.Z)
+			if e.v.Y < -5 and not e.plat then
+				e.v = V(e.v.X * 0.62, -e.v.Y * 0.42, e.v.Z * 0.62)
+				e.w = V(e.v.Z, e.w.Y * 0.5, -e.v.X) * 0.9 -- il roule dans le sens de sa course
+			else
+				e.v, e.w = V(e.v.X, 0, e.v.Z) * math.exp(-dt * 9), e.w * math.exp(-dt * 14)
+			end
+		end
+		local w = e.w.Magnitude
+		if w > 0.05 then
+			e.r = (CFrame.fromAxisAngle(e.w.Unit, w * dt) * e.r):Orthonormalize()
+		end
+		local fin = math.clamp((e.duree - e.t) / 0.28, 0, 1)
+		e.p.Size = e.taille * math.max(0.02, fin)
+		e.p.CFrame = CF(e.pos) * e.r
 	end
 end)
 
--- Anneau de briques qui s'élargit (ou se referme si depart > arrivee), posées debout sur le cercle. cf : l'axe Z traverse l'anneau.
-function Effets.onde(cf: CFrame, depart: number, arrivee: number, couleur: Color3, duree: number)
-	local n = math.clamp(math.floor(math.max(depart, arrivee) * 1.6), 8, 22)
-	local e = math.clamp(math.max(depart, arrivee) * 0.07, 0.24, 1)
-	for i = 1, n do
-		local tour = cf * A(0, 0, i / n * math.pi * 2)
-		local o = Effets.brique(e, tour * CF(0, depart, 0), if i % 2 == 0 then couleur else couleur:Lerp(C.papier, 0.3), 2)
-		local grande = o.Size
-		if depart > arrivee then
-			o.Size *= 0.1
-			glisser(o, duree * 1.4, tour * CF(0, arrivee, 0), grande, Enum.EasingStyle.Sine)
-		else
-			glisser(o, duree * 1.4, tour * CF(0, arrivee, 0) * A(0.4, 0, 0), grande * 0.05)
+---------------------------------------------------------------- traits de vitesse
+-- Des fils blancs qui défilent autour de l'image, jamais au milieu. force : 0 (rien) à 1.
+local filsDeVent: { { o: BasePart, a: number, r: number, z: number, l: number } } = {}
+local vent, ventVoulu = 0, 0
+function Effets.vitesse(force: number)
+	ventVoulu = if calme() then 0 else math.clamp(force, 0, 1)
+end
+RunService:BindToRenderStep("Vent", Enum.RenderPriority.Camera.Value + 4, function(dt)
+	vent += (ventVoulu - vent) * (1 - math.exp(-dt * 7))
+	if vent < 0.02 then
+		for _, f in filsDeVent do
+			f.o:Destroy()
 		end
-		task.delay(duree * 1.4, o.Destroy, o)
+		table.clear(filsDeVent)
+		return
+	end
+	if #filsDeVent == 0 then
+		for i = 1, 22 do
+			local o = Instance.new("Part")
+			o.Material, o.Color, o.CastShadow = Enum.Material.SmoothPlastic, rgb(255, 246, 232), false
+			o.Anchored, o.CanCollide, o.CanTouch, o.CanQuery = true, false, false, false
+			o.CFrame, o.Parent = LOIN, dossier
+			filsDeVent[i] = { o = o, a = i * 2.4, r = 0.62 + (i * 0.37 % 1) * 0.5, z = -(i * 0.618 % 1) * 90, l = 9 + i % 5 * 4 }
+		end
+	end
+	local camera = workspace.CurrentCamera
+	local ouverture = math.tan(math.rad(camera.FieldOfView / 2))
+	for _, f in filsDeVent do
+		f.z += dt * (110 + 120 * vent)
+		if f.z > -8 then
+			f.z, f.a = -92 - math.random() * 12, math.random() * 6.28
+		end
+		local r = f.r * ouverture * 46 -- au bord de l'image à mi-course
+		local voile = math.clamp((-f.z - 8) / 20, 0, 1) * math.clamp((f.z + 100) / 24, 0, 1)
+		local o = f.o
+		o.Size = V(0.06, 0.06, f.l * (0.5 + 0.8 * vent))
+		o.Transparency = 1 - 0.42 * vent * voile
+		o.CFrame = camera.CFrame * CF(math.cos(f.a) * r * 1.5, math.sin(f.a) * r, f.z)
+	end
+end)
+
+---------------------------------------------------------------- colonne de lumière
+-- Une colonne de lumière aux bords doux, plus vive au pied. Renvoie regler(force 0 à 1, largeur, couleur) ; elle part avec son parent.
+function Effets.faisceau(parent: Instance, pied: CFrame, haut: number, couleur: Color3): (number, number, Color3?) -> ()
+	local p = Instance.new("Part")
+	p.Name, p.Transparency, p.Size = "Faisceau", 1, V(0.2, 0.2, 0.2)
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+	p.CFrame = CF(pied.Position)
+	local rubans = {}
+	for i, q in { { 3.4, 0.45, 1 }, { 1.9, 0.3, 0.8 }, { 0.8, 0.15, 0.62 } } do -- la lueur ronde, très étirée : son milieu est au ras du sol
+		local bas, cime = Instance.new("Attachment"), Instance.new("Attachment")
+		bas.Position, cime.Position = V(0, -haut * q[3], 0), V(0, haut * q[3], 0)
+		bas.Parent, cime.Parent = p, p
+		local b = Instance.new("Beam")
+		b.Attachment0, b.Attachment1 = bas, cime
+		b.Texture, b.TextureMode, b.TextureLength, b.TextureSpeed = LUEUR, Enum.TextureMode.Stretch, 1, 0
+		b.FaceCamera, b.LightEmission, b.LightInfluence, b.Segments = true, 0.55, 0, 1
+		b.Enabled = false
+		b.ZOffset = i * 0.05
+		b.Parent = p
+		rubans[i] = { b = b, large = q[1], voile = q[2] }
+	end
+	p.Parent = parent
+	return function(force: number, large: number, teinte: Color3?)
+		local c = teinte or couleur
+		for i, r in rubans do
+			r.b.Enabled = force > 0.01
+			r.b.Color = ColorSequence.new(if i == 3 then c:Lerp(BLANC, 0.6) else c)
+			r.b.Transparency = N(1 - (1 - r.voile) * math.clamp(force, 0, 1))
+			r.b.Width0, r.b.Width1 = large * r.large, large * r.large
+		end
 	end
 end
 
--- Ruban de couleur derrière une main ou un pied.
+-- Ruban de couleur derrière une main ou un pied : plein au départ, en pointe à la fin.
 function Effets.sillage(membre: BasePart, couleur: Color3, duree: number)
 	local h, b = Instance.new("Attachment"), Instance.new("Attachment")
-	h.Position, b.Position = Vector3.new(0, 0.5, 0), Vector3.new(0, -0.5, 0)
+	h.Position, b.Position = V(0, 0.42, 0), V(0, -0.42, 0)
 	local t = Instance.new("Trail")
 	t.Attachment0, t.Attachment1 = h, b
-	t.Color = ColorSequence.new(couleur)
-	t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) })
+	t.Color = ColorSequence.new(couleur:Lerp(BLANC, 0.55), couleur)
+	t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(0.6, 0.6), NumberSequenceKeypoint.new(1, 1) })
 	t.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) })
-	t.Lifetime = 0.2
+	t.Lifetime, t.MinLength, t.LightInfluence = 0.24, 0.05, 0.4
 	t.FaceCamera = true
 	h.Parent, b.Parent, t.Parent = membre, membre, membre
 	task.delay(duree, function()
 		t.Enabled = false
-		task.wait(0.25)
+		task.wait(0.3)
 		t:Destroy()
 		h:Destroy()
 		b:Destroy()
 	end)
 end
 
--- Briques qui se soulèvent du sol en cercle, puis se remettent en place.
-function Effets.solSouleve(cf: CFrame, rayon: number, couleur: Color3)
-	for i = 1, 16 do
-		local a, r = i / 16 * math.pi * 2 + math.random() * 0.3, rayon * (0.6 + math.random() * 0.4)
-		if math.cos(a) > -0.2 and math.sin(a) > -0.75 then
-			continue -- côté de la caméra : on laisse la vue libre
+-- Dalles du sol qui basculent vers l'extérieur sous le choc, puis retombent. ouvert : garde libre le côté de la caméra (+z, +x).
+function Effets.solSouleve(cf: CFrame, rayon: number, couleur: Color3, ouvert: boolean?, duree: number?)
+	local n, tient = math.clamp(math.floor(rayon * 1.5), 9, 20), duree or 0.9
+	for i = 1, n do
+		local a = i / n * math.pi * 2 + (math.random() - 0.5) * 0.25
+		if ouvert ~= false and math.cos(a) > -0.2 and math.sin(a) > -0.75 then
+			continue
 		end
-		local e = 0.8 + math.random() * 0.5
-		local pose = cf * CF(math.cos(a) * r, 0, math.sin(a) * r) * A(0, a, 0.25 + math.random() * 0.25)
-		local o = Effets.brique(e, pose * CF(0, -e * 1.5, 0), nuance(couleur), 3)
-		glisser(o, 0.35, pose * CF(0, e * 0.4, 0), o.Size, Enum.EasingStyle.Back)
-		task.delay(1, glisser, o, 0.5, pose * CF(0, -e * 1.6, 0), o.Size, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		task.delay(1.5, o.Destroy, o)
+		local r, e = rayon * (0.78 + math.random() * 0.3), rayon * (0.17 + math.random() * 0.1)
+		local o = Maillages.brique(2, 2, V(e * 1.3, e * 0.5, e * 1.5), nuance(couleur))
+		o.CastShadow, o.CFrame, o.Parent = true, LOIN, dossier
+		local pose, penche = cf * A(0, -a, 0) * CF(r, 0, 0), 0.55 + math.random() * 0.45
+		vivre({ o }, tient + 0.75, function(_, t)
+			local monte = 1 - math.exp(-t * 16) * math.cos(t * 19) -- un ressort : dépasse, puis se pose
+			local fin = math.clamp((t - tient) / 0.6, 0, 1)
+			local h = monte * (1 - fin * fin)
+			o.CFrame = pose * CF(0, -e * 0.75 + e * 0.8 * h, 0) * A(0, 0, -penche * h)
+		end, i % 4 * 0.015)
 	end
 end
 

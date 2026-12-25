@@ -1,8 +1,9 @@
--- Gants, sculptés dans Blender (outils/sculpture/gants.py) ou à défaut dessinés par le code : mêmes pièces sur les poings des joueurs et dans les vitrines de la boutique. Ce qui bouge autour : EffetsGants.
+-- Gants, sculptés dans Blender (outils/sculpture/gants_lisses.py) ou à défaut dessinés par le code : mêmes pièces sur les poings des joueurs et dans les vitrines de la boutique. Ce qui bouge autour : EffetsGants.
 -- Repère d'une main R15 : bras pendant, les phalanges sont vers -y et le pouce vers -z.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Corps = require(script.Parent.Corps)
 local EffetsGants = require(script.Parent.EffetsGants)
 local Maillages = require(script.Parent.Maillages)
 local Objets = require(ReplicatedStorage:WaitForChild("Partage").Objets)
@@ -11,7 +12,7 @@ local Gants = {}
 
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 -- les gants sont sculptés sur un bras fin : agrandis, ils entourent les bras carrés des avatars
-local LARGE_BRAS, LARGE_MAIN = V(1.45, 1, 1.45), V(1.26, 1.2, 1.26)
+local LARGE_BRAS, LARGE_MAIN = V(1.16, 1.06, 1.16), V(1.2, 1.16, 1.2)
 local BRILLE = Enum.Material.Neon
 
 type Piece = { bras: boolean?, taille: Vector3, cf: CFrame, accent: boolean?, neon: boolean?, forme: string?, sombre: number? }
@@ -182,6 +183,7 @@ function Gants.mettre(personnage: Model, id: string?)
 		end
 	end
 	local g = Objets.parId.gant[id or ""]
+	Corps.ganter(personnage, g ~= nil)
 	if not g then
 		return
 	end

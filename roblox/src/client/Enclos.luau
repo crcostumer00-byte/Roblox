@@ -317,7 +317,7 @@ end
 
 -- Le chemin guidé, de la porte de l'enclos à la ligne de lancement : portes rouges, haies basses et flèches d'or au sol.
 -- Les pavés viennent de Ville.sols. Chez soi, les flèches s'allument l'une après l'autre dans le sens de la marche.
-local OR, OR_VIF = rgb(196, 146, 62), rgb(255, 214, 92)
+local OR, OR_VIF = rgb(206, 160, 92), rgb(255, 224, 138)
 local fleches: { { pieces: { BasePart }, z: number } } = {}
 local function chemin(p: Parcelle)
 	local sol = p.base * TERRE
@@ -339,12 +339,15 @@ local function chemin(p: Parcelle)
 			end
 		end
 	end
-	for z = debut, fin, -9 do -- flèches : deux barres en pointe, vers le lancement
+	for z = debut, fin, -9 do -- flèches : des chevrons presque au ras des pavés, vers le lancement
 		local l = {}
-		for _, s in { -1, 1 } do
-			local o = piece(q, V(4.2, 0.14, 1.15), CF(s * 1.42, 0.34, z) * A(0, -s * 0.62, 0), OR, "bloc")
-			o.CastShadow = false
-			table.insert(l, o)
+		local pose = { parent = decor, origine = sol, pieces = l }
+		if Maillages.poser(pose, "v-Fleche", CF(0, 0.02, z), V(0.72, 0.5, 0.72)) then
+			l[1].Color, l[1].CastShadow = OR, false
+		else
+			for _, s in { -1, 1 } do
+				piece(pose, V(3.2, 0.1, 0.8), CF(s * 1.1, 0.06, z) * A(0, -s * 0.62, 0), OR, "bloc").CastShadow = false
+			end
 		end
 		if p.proprio == moi then
 			table.insert(fleches, { pieces = l, z = z })

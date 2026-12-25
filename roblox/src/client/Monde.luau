@@ -213,6 +213,76 @@ function Monde.passage(position: Vector3?)
 	onde = position
 end
 
+-- La scène de l'œuf : les créatures du coin laissent la place, et ce qui passe entre la caméra et la vedette s'efface.
+local plateau: { ou: Vector3, rayon: number }? = nil
+local obstacles: { { o: BasePart, voile: number } } = {}
+local dernierVoile = 0
+function Monde.scene(position: Vector3?, rayon: number?)
+	plateau = if position then { ou = position, rayon = rayon or 40 } else nil
+	if not position then
+		for _, x in obstacles do
+			x.o.LocalTransparencyModifier = 0
+		end
+		table.clear(obstacles)
+	end
+end
+-- À appeler pendant le vol : relève les pièces de décor autour de l'arrivée.
+function Monde.reperer(position: Vector3)
+	table.clear(obstacles)
+	local dossiers = { workspace:FindFirstChild("Ville") }
+	for n, v in (couloir :: any).biomes do
+		if visibles[n] and (v.centre - position).Magnitude < 420 then
+			table.insert(dossiers, v.dossier)
+		end
+	end
+	table.insert(dossiers, (couloir :: any).dossier)
+	local vus: { [Instance]: boolean } = {}
+	for _, d in dossiers do
+		for _, o in d:GetDescendants() do
+			if o:IsA("BasePart") and not vus[o] and o.Transparency < 1 and (o.CFrame.Position - position).Magnitude < 170 and o.CFrame.Position.Y + o.Size.Y / 2 > position.Y + 1.6 and math.max(o.Size.X, o.Size.Z) < 120 then
+				vus[o] = true
+				table.insert(obstacles, { o = o, voile = 0 })
+			end
+		end
+	end
+end
+-- La vue est-elle bouchée ? Test exact de la boîte de chaque pièce, un peu agrandie.
+function Monde.degager(camera: Vector3, cible: Vector3)
+	local t = os.clock()
+	if t - dernierVoile < 0.05 then
+		return
+	end
+	dernierVoile = t
+	local axe, pres = (cible - camera).Unit, (cible - camera).Magnitude * 0.5
+	for _, x in obstacles do
+		local o = x.o
+		local a, d = o.CFrame:PointToObjectSpace(camera), o.CFrame:VectorToObjectSpace((cible - camera) * 0.86)
+		local demi = o.Size / 2 + V(3, 3, 3)
+		local entre, sort = 0, 1
+		for _, q in { { a.X, d.X, demi.X }, { a.Y, d.Y, demi.Y }, { a.Z, d.Z, demi.Z } } do
+			if math.abs(q[2]) < 1e-4 then
+				if math.abs(q[1]) > q[3] then
+					entre = 2
+				end
+			else
+				local u, v = (-q[3] - q[1]) / q[2], (q[3] - q[1]) / q[2]
+				entre, sort = math.max(entre, math.min(u, v)), math.min(sort, math.max(u, v))
+			end
+		end
+		local bouche = entre <= sort
+		if not bouche then -- un objet tout près de la caméra, dans le cadre : il passerait en gros au premier plan
+			local vers = o.CFrame.Position - camera
+			local d2 = vers:Dot(axe)
+			bouche = d2 > 0 and d2 - math.max(o.Size.X, o.Size.Z) / 2 < pres and (vers - axe * d2).Magnitude - o.Size.Magnitude / 2 < d2 * 0.75
+		end
+		local voulu = if bouche then 1 else 0
+		if x.voile ~= voulu then
+			x.voile = if voulu > x.voile then math.min(1, x.voile + 0.34) else math.max(0, x.voile - 0.2)
+			o.LocalTransparencyModifier = x.voile
+		end
+	end
+end
+
 RunService.Heartbeat:Connect(function(dt)
 	if not couloir then
 		return
@@ -238,6 +308,11 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 		for _, b in v.betes do
 			local ici = (v.entree * CF(b.x, SOL, b.z)).Position
+			local cachee = plateau ~= nil and (ici - plateau.ou).Magnitude < plateau.rayon
+			if cachee ~= (b.cachee == true) then
+				b.cachee = cachee
+				b.modele.Parent = if cachee then nil else v.dossier
+			end
 			local peur = onde ~= nil and (ici - onde :: Vector3).Magnitude < 70
 			b.fuite += ((if peur then 1 else 0) - b.fuite) * math.min(1, dt * (if peur then 14 else 2))
 			local but = b.cap + math.sin(t * 0.35 + b.phase) * 1.4

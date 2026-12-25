@@ -7,7 +7,7 @@ local EffetsGants = {}
 -- arc : décalage dans l'arc-en-ciel ; tourne : la pièce fait la ronde autour du poing.
 export type Piece = { piece: BasePart, membre: BasePart, decalage: CFrame, arc: number?, tourne: boolean }
 
-local TOUR_ARC, TOUR_HALO = 16, 14 -- secondes pour un tour complet
+local TOUR_ARC, TOUR_HALO = 16, 11 -- secondes pour un tour complet
 
 function EffetsGants.teinte(rang: number, vif: number?): Color3
 	return Color3.fromHSV((os.clock() / TOUR_ARC + rang * 0.13) % 1, vif or 0.55, 0.95)
@@ -147,35 +147,18 @@ function EffetsGants.allumer(g, pieces: { Piece }, main: BasePart, bras: BasePar
 	if not surMain or not surBras then
 		return
 	end
+	-- le gant se suffit : aucune particule ni lampe, seulement le ruban des plus rares et ce qui tourne autour
 	local suite: { (number) -> () } = {}
-	for _, nom in g.effets do
-		local e = EffetsGants.emetteur(nom, g, if RECETTES[nom].bras then surBras else surMain)
-		if g.arc then
-			table.insert(suite, function()
-				e.Color = ColorSequence.new(EffetsGants.teinte(2, 0.6), EffetsGants.teinte(4))
-			end)
-		end
-	end
-	if g.rarete >= 3 then -- le gant éclaire autour de lui
-		local l = Instance.new("PointLight")
-		l.Color, l.Range, l.Brightness, l.Shadows = g.accent, 4 + g.rarete, 0.2 + g.rarete * 0.06, false
-		l.Parent = surMain
-		if g.arc then
-			table.insert(suite, function()
-				l.Color = EffetsGants.teinte(1)
-			end)
-		end
-	end
 	if g.rarete >= 4 then -- ruban derrière le poing
 		local haut, bas = Instance.new("Attachment"), Instance.new("Attachment")
-		haut.Position, bas.Position = Vector3.new(0, 0.5, 0), Vector3.new(0, -0.5, 0)
+		haut.Position, bas.Position = Vector3.new(0, 0.42, 0), Vector3.new(0, -0.42, 0)
 		haut.Parent, bas.Parent = surMain, surMain
 		local t = Instance.new("Trail")
 		t.Attachment0, t.Attachment1 = haut, bas
 		t.Color = if g.arc then ARC else ColorSequence.new(g.accent, g.couleur)
 		t.Transparency = S(0.6, 1)
 		t.WidthScale = S(1, 0.1)
-		t.Lifetime = 0.12 + g.rarete * 0.02
+		t.Lifetime = 0.14 + g.rarete * 0.015
 		t.MinLength = 0.1
 		t.FaceCamera = true
 		t.Parent = surMain

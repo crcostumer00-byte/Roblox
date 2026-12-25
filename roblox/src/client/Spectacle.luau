@@ -9,7 +9,6 @@ local Energie = require(script.Parent.Energie)
 local C = Config.COULEURS
 
 local rgb = Color3.fromRGB
-local CLAIR = rgb(244, 232, 206)
 local TERRE = rgb(150, 104, 76)
 local PLAT = CFrame.Angles(math.pi / 2, 0, 0) -- couche un anneau sur le sol
 
@@ -56,35 +55,24 @@ local DEROULE: { [string]: { any } } = {
 	},
 	Toupie = {
 		{ 0.12, function(c) sillages(c, { "RightHand", "LeftHand" }, 0.5) end },
-		{ 0.26, function(c) Effets.onde(c.sol * CFrame.new(0, 1, 0) * PLAT, 1, 6, c.couleur, 0.4) end },
-		{ 0.4, function(c) Effets.onde(c.sol * CFrame.new(0, 3.4, -0.6) * PLAT, 1, 7, CLAIR, 0.4) end },
+		{ 0.26, function(c) poussiere(c, 7, 0.8) end },
 	},
 	Dragon = {
 		{ 0.3, function(c) sillages(c, { "RightHand" }, 0.6) end },
 		{ 0.36, function(c) poussiere(c, 9, 1.1) end },
-		{ 0.47, function(c) -- anneaux qui montent avec le poing
-			for i = 0, 2 do
-				task.delay(i * 0.12, Effets.onde, c.sol * CFrame.new(0, 2 + i * 2.6, -1.5) * PLAT, 0.8, 5 - i * 0.6, if i % 2 == 0 then c.couleur else CLAIR, 0.45)
-			end
-		end },
 	},
 	Pluie = {
 		{ 0.2, function(c) sillages(c, { "RightHand", "LeftHand" }, 1.2) end },
 	},
 	Meteore = {
-		{ 0.28, function(c) poussiere(c, 12, 1.4) end },
-		{ 0.3, function(c) Effets.onde(c.sol * CFrame.new(0, 0.3, 0.6) * PLAT, 1, 9, CLAIR, 0.5) end },
+		{ 0.28, function(c) poussiere(c, 11, 1.3) end },
 		{ 1.08, function(c) sillages(c, { "RightHand", "RightFoot", "LeftFoot" }, 0.4) end },
 	},
 	Seisme = {
-		{ 0.5, function(c) Effets.onde(c.sol * CFrame.new(0, 0.3, 0.4) * PLAT, 9, 1, c.couleur, 0.5) end },
-		{ 0.96, function(c) Effets.onde(c.sol * CFrame.new(0, 0.3, 0.4) * PLAT, 12, 1, CLAIR, 0.4) end },
 		{ 1.34, function(c) sillages(c, { "RightHand" }, 0.2) end },
 	},
 	Final = {
-		{ 0.62, function(c) Effets.onde(c.sol * CFrame.new(0, 3, 0.6) * PLAT, 9, 0.6, c.couleur, 0.45) end },
-		{ 0.85, function(c) Effets.onde(c.sol * CFrame.new(0, 3, 0.6) * PLAT, 11, 0.6, CLAIR, 0.45) end },
-		{ 1.1, function(c) Effets.onde(c.sol * CFrame.new(0, 3, 0.6) * PLAT, 13, 0.6, c.couleur, 0.45) end },
+		{ 1.1, function(c) poussiere(c, 8, 1) end },
 		{ 1.5, function(c) sillages(c, { "RightHand" }, 0.25) end },
 	},
 }
@@ -109,7 +97,8 @@ local PLANS = {
 }
 -- Caméra d'une attaque. sol : pied du joueur, le torii vers -z ; e : taille du personnage ; horloge() : instant du mouvement, nil à la fin.
 function Spectacle.camera(nom: string, personnage: Model, sol: CFrame, e: number, horloge: () -> number?): (number) -> (CFrame?, number?)
-	local p, duree = PLANS[nom], Attaques.attaques[nom].duree
+	local p, duree, touches = PLANS[nom], Attaques.attaques[nom].duree, Attaques.attaques[nom].touches
+	local contact, choc, depuis = touches[#touches], 0, os.clock()
 	local tete = personnage:FindFirstChild("Head") :: BasePart
 	local haut = 3.4 * e
 	return function(dt)
@@ -119,10 +108,17 @@ function Spectacle.camera(nom: string, personnage: Model, sol: CFrame, e: number
 		end
 		local u = math.clamp(t / duree, 0, 1)
 		u = u * u * (3 - 2 * u)
+		if t >= contact then -- le choc repousse la caméra, qui se penche un peu
+			choc += (1 - choc) * (1 - math.exp(-dt * 9))
+		end
+		local elan = math.clamp(t / contact, 0, 1) -- elle se rapproche pendant le geste
 		haut += (sol:PointToObjectSpace(tete.Position).Y - 1.1 * e - haut) * math.min(1, dt * 5) -- suit les bonds, avec du retard
 		local milieu = sol * CFrame.new(0, haut, -2.8 * e)
 		local angle = p[1] + (p[2] - p[1]) * u
-		return CFrame.lookAt((milieu * CFrame.new(math.sin(angle) * p[4] * e, p[3] * e, math.cos(angle) * p[4] * e)).Position, milieu.Position), p[5]
+		local loin = (p[4] * (1 - 0.14 * elan * elan) + 3.2 * choc) * e
+		local vie = os.clock() - depuis -- jamais tout à fait immobile, comme une caméra à l'épaule
+		local vue = CFrame.lookAt((milieu * CFrame.new(math.sin(angle) * loin, (p[3] - 0.5 * choc) * e + math.noise(vie * 0.7, 1) * 0.25, math.cos(angle) * loin)).Position, milieu.Position)
+		return vue * CFrame.Angles(0, math.noise(vie * 0.6, 5) * 0.012, (if p[1] > 0 then -0.055 else 0.055) * elan * elan), p[5] + 6 * choc
 	end
 end
 
@@ -139,10 +135,10 @@ function Spectacle.rythme(nom: string): number
 	return RYTHMES[nom] or 1
 end
 
--- Avant le coup : l'énergie se rassemble sur le personnage.
-function Spectacle.concentrer(nom: string, sol: CFrame, duree: number)
-	local couleur = COULEURS[nom]
-	Effets.onde(sol * CFrame.new(0, 0.5, 0) * PLAT, 11, 1.4, couleur, duree * 0.6)
+-- Avant le coup : la poussière s'écarte sous ses appuis.
+function Spectacle.concentrer(_: string, sol: CFrame, _: number)
+	Effets.sol = sol.Position.Y
+	Effets.nuages((sol * CFrame.new(0, 0.3, 0)).Position, Vector3.zero, 6, C.papier, 0.8)
 end
 
 function Spectacle.couleur(nom: string): Color3
@@ -162,12 +158,11 @@ function Spectacle.contact(nom: string, face: CFrame, sol: CFrame, force: number
 		Effets.solSouleve(sol * CFrame.new(0, 0, -0.5), 10, TERRE)
 	end
 	if nom == "Meteore" then
-		Effets.particules("braises", 26, devant, couleur)
-		Effets.onde(sol * CFrame.new(0, 0.3, -2) * PLAT, 1, 24, couleur, 0.7)
+		Effets.particules("braises", 16, devant, couleur)
 	elseif nom == "Seisme" then
 		Effets.onde(sol * CFrame.new(0, 0.3, 0) * PLAT, 1, 26, couleur, 0.7)
 	elseif nom == "Final" then
-		Effets.particules("etincelles", 26, devant, couleur)
+		Effets.particules("etincelles", 14, devant, couleur)
 	end
 end
 

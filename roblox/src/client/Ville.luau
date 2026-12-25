@@ -9,6 +9,7 @@ local Config = require(Partage.Config)
 local Plan = require(Partage.Plan)
 local Bestiaire = require(script.Parent.Bestiaire)
 local Fluidite = require(script.Parent.Fluidite)
+local Lumiere = require(script.Parent.Lumiere)
 local Maillages = require(script.Parent.Maillages)
 local Plaques = require(script.Parent.Plaques)
 
@@ -51,7 +52,7 @@ end
 
 local function eclairer(o: BasePart, portee: number, force: number)
 	local l = Instance.new("PointLight")
-	l.Color, l.Range, l.Brightness, l.Shadows = rgb(255, 190, 126), portee, force * 0.6, false
+	l.Color, l.Range, l.Brightness, l.Shadows = rgb(255, 190, 126), portee * 0.8, force * 0.2, false
 	l.Parent = o
 end
 
@@ -806,7 +807,7 @@ local function cascade(q, a, l: number, h: number)
 	for i = 0, 2 do
 		local y, z = h * (1 - i / 3) - 3, -3.6 + i * 3
 		poser(q, V(l * 0.5, h / 3 + 0.6, 1.4), CF(0, y - h / 6, z), rgb(120, 208, 236), M.Glass).Transparency = 0.1
-		poser(q, V(l * 0.5, 0.8, 4), CF(0, y, z - 1.4), rgb(214, 246, 255), M.Neon)
+		poser(q, V(l * 0.5, 0.8, 4), CF(0, y, z - 1.4), rgb(226, 244, 250), M.Glass)
 		poser(q, V(l * 0.6, 3, 4), CF(0, y - h / 3 - 0.8, z + 1), rgb(112, 86, 110), M.Rock)
 	end
 	poser(q, V(l * 1.5, 1.2, 30), CF(0, 0.1, 16), rgb(74, 176, 204), M.Glass, "rond").Transparency = 0.1
@@ -823,7 +824,7 @@ local function cascade(q, a, l: number, h: number)
 	end
 	local chute = { origine = q.origine, h = h * e, l = l * 0.46 * e, e = e, pieces = {}, cadres = {}, phase = {} }
 	for i = 1, 16 do -- filets d'écume
-		local o = Bestiaire.piece({ parent = q.parent, origine = q.origine, pieces = chute.pieces }, V(0.6 + a(), 7 + a() * 6, 0.5) * e, CF(0, 0, 0), rgb(238, 252, 255), "bloc", true)
+		local o = Bestiaire.piece({ parent = q.parent, origine = q.origine, pieces = chute.pieces }, V(0.6 + a(), 7 + a() * 6, 0.5) * e, CF(0, 0, 0), rgb(238, 248, 252), "bloc")
 		o.CastShadow, o.Transparency = false, 0.15
 		chute.phase[i] = { x = (a() - 0.5) * chute.l, t = a(), v = 0.34 + a() * 0.2 }
 	end
@@ -1018,8 +1019,9 @@ local function sols(parent: Instance)
 	end
 	Plaques.fond(0.25, HERBE)
 	local function rue(x: number, z: number, l: number, p: number, couleur: Color3?, mat: Enum.Material?, y: number?)
-		Plaques.zone(x - l / 2, z - p / 2, x + l / 2, z + p / 2, y or 0.5, couleur or TERRE)
-		poser(q, V(l, 0.5, p), CF(x, (y or 0.5) - 0.25, z), couleur or TERRE, mat or M.Ground)
+		local h = (y or 0.5) - 0.2 -- la terre reste sous les pavés : on marche à 0,5, au ras des pavés
+		Plaques.zone(x - l / 2, z - p / 2, x + l / 2, z + p / 2, h, couleur or TERRE)
+		poser(q, V(l, 0.5, p), CF(x, h - 0.25, z), couleur or TERRE, mat or M.Ground)
 	end
 	rue(0, 146, 46, 220)
 	rue(0, -160, 26, 230)
@@ -1027,8 +1029,8 @@ local function sols(parent: Instance)
 	rue(0, R + 29, 700, 62, nil, nil, 0.48)
 	rue(0, -103, 700, 26, nil, nil, 0.47)
 	rue(0, 4, 160, 26, nil, nil, 0.49)
-	poser(q, V(112, 0.5, 112), CF(0, 0.25, 0), TERRE, M.Ground, "tube")
-	Plaques.zone(-56, -56, 56, 56, 0.5, TERRE, true)
+	poser(q, V(112, 0.5, 112), CF(0, 0.05, 0), TERRE, M.Ground, "tube")
+	Plaques.zone(-56, -56, 56, 56, 0.3, TERRE, true)
 	Plaques.zone(-45, -45, 45, 45, 0.5, nil, true)
 	-- place ronde à trois marches
 	local creux = if Maillages.modele("v-PlaceRonde") then 0.22 else 0 -- sous les dalles sculptées
@@ -1061,7 +1063,7 @@ local function sols(parent: Instance)
 	end
 	for _, r in rues do
 		Plaques.zone(r[1] - 0.5, r[2] - 0.5, r[3] + 0.5, r[4] + 0.5, 0.5, nil)
-		Ville.paver(parent, CF(0, 0.5, 0), r, passages, if r[2] < -90 then 16 else 12)
+		Ville.paver(parent, CF(0, 0.32, 0), r, passages, if r[2] < -90 then 16 else 12)
 	end
 end
 
@@ -1173,7 +1175,13 @@ local function zoneDeLancer(base: CFrame, parent: Instance)
 		end
 	end
 	for i = 0, math.floor((L - 40) / 34) - 1 do -- guirlandes tendues d'un arbre à l'autre
-		objet("Guirlande", base * CF(0, 27 + i % 2 * 3, -46 - i * 34), 1.6, parent)
+		local z = -46 - i * 34 -- hautes, entre deux mâts : le poing géant et la caméra passent dessous
+		objet("Guirlande", base * CF(0, 37, z), 1.6, parent)
+		for _, s in { -1, 1 } do
+			poser(q, V(1.1, 38.5, 1.1), CF(s * 31.4, y + 19, z), LAQUE, M.Wood, "tube")
+			poser(q, V(1.7, 1.3, 1.7), CF(s * 31.4, y + 38.6, z), rgb(240, 184, 78), M.Wood, "rond")
+			poser(q, V(1.9, 2.4, 1.9), CF(s * 31.4, y + 1.2, z), BOIS3, M.Wood, "tube")
+		end
 	end
 	-- distances peintes sur les dalles : la première borne du voyage
 	for i = 1, math.floor(L / 50) do
@@ -1322,7 +1330,9 @@ function Ville.construire(base: CFrame, surCiel: (Model) -> ())
 	rue.Parent = dossier
 	zoneDeLancer(base, rue)
 	sols(dossier)
-	surCiel(ciel(dossier))
+	if not Lumiere.ciel(dossier) then
+		surCiel(ciel(dossier))
+	end
 	local village = Instance.new("Model")
 	village.Name = "Village"
 	village.Parent = dossier

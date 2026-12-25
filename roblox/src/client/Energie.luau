@@ -2,6 +2,7 @@
 -- d'une seule traînée. Autour de lui, presque rien : l'image reste pure. Sans maillages, il est fait de briques.
 local RunService = game:GetService("RunService")
 
+local Corps = require(script.Parent.Corps)
 local Effets = require(script.Parent.Effets)
 local Maillages = require(script.Parent.Maillages)
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
@@ -79,11 +80,9 @@ local function animer(m: Model, maj: (number) -> boolean?)
 end
 ---------------------------------------------------------------- le poing géant
 local PEAU, TISSU = rgb(232, 182, 146), rgb(232, 222, 206)
--- Couleur de peau d'un joueur : celle de la main de son avatar.
+-- Couleur de peau d'un joueur : celle de son avatar.
 function Energie.peau(joueur: Player?): Color3
-	local personnage = joueur and joueur.Character
-	local main = personnage and (personnage:FindFirstChild("RightHand") or personnage:FindFirstChild("Right Arm"))
-	return if main and main:IsA("BasePart") then main.Color else PEAU
+	return Corps.peau(joueur and joueur.Character)
 end
 
 local S = NumberSequence.new
@@ -137,7 +136,7 @@ function Energie.geant(parent: Instance, couleur: Color3, peau: Color3, style, t
 			local o, air = g.piece:Clone(), g.nom == "queue"
 			o.Color, o.CastShadow = tons[g.nom] or peau, trainee > 0 and not air
 			if air then
-				o.Transparency = if trainee == 0 then 1 else 0.3
+				o.Transparency = if trainee == 0 then 1 elseif trainee > 0 then 0.6 else 0.45
 			end
 			o.CFrame = CF(0, -60, 0)
 			o.Parent = m
@@ -156,7 +155,7 @@ function Energie.geant(parent: Instance, couleur: Color3, peau: Color3, style, t
 		sillage = p
 		-- trois rubans l'un dans l'autre : bords doux, cœur clair
 		local teinte = if arc then ARC else ColorSequence.new(fort, franc(couleur, 0.85))
-		voiles = { { ruban(p, teinte, 0.62, 0), 1.7, 1 }, { ruban(p, teinte, 0.38, 0), 1.05, 0.9 }, { ruban(p, ColorSequence.new(clair), 0.15, 0), 0.42, 0.75 } }
+		voiles = { { ruban(p, teinte, 0.76, 0), 1.5, 1 }, { ruban(p, teinte, 0.6, 0), 0.95, 0.85 }, { ruban(p, ColorSequence.new(clair), 0.35, 0), 0.4, 0.65 } }
 		fils = { ruban(p, ColorSequence.new(clair), 0.35, 0.2), ruban(p, ColorSequence.new(clair), 0.35, 0.2) }
 	end
 	m.Parent = parent
@@ -193,47 +192,77 @@ function Energie.geant(parent: Instance, couleur: Color3, peau: Color3, style, t
 end
 
 ---------------------------------------------------------------- la charge
--- main : la main qui frappe (sa taille) ; sol : pied du joueur, le torii vers -z ; rang 1 à 3.
--- Renvoie { poing = fonction(taille voulue du poing géant), exploser = fonction(), finir = fonction() }.
+-- La vraie main du joueur (nue ou gantée) grossit : tout ce qui est soudé dessus suit, du poignet vers les phalanges.
+-- Renvoie aussi de combien elle peut grossir : un gros gant grandit moins, il ne doit jamais cacher le joueur.
+local function main3D(main: BasePart): ((number) -> (), number)
+	local personnage = main.Parent
+	local pieces, envergure = {}, main.Size.Magnitude
+	for _, w in if personnage then personnage:GetDescendants() else {} do
+		if w:IsA("Weld") and w.Part0 == main and w.Part1 then
+			table.insert(pieces, { o = w.Part1, w = w, c = w.C0, taille = w.Part1.Size })
+			envergure = math.max(envergure, w.Part1.Size.Magnitude)
+		end
+	end
+	return function(e: number)
+		for _, p in pieces do
+			if p.o.Parent then
+				p.o.Size = p.taille * e
+				p.w.C0 = CF(p.c.Position * e - V(0, (e - 1) * 0.3, 0)) * p.c.Rotation
+			end
+		end
+	end, math.clamp(main.Size.Magnitude * 1.5 / envergure, 0.4, 1)
+end
+
+-- main : la main qui frappe ; sol : pied du joueur, le torii vers -z ; rang 1 à 3.
+-- Renvoie { poing = fonction(taille voulue), exploser = fonction(), finir = fonction() }.
 function Energie.charger(main: BasePart, sol: CFrame, couleur: Color3, rang: number, peau: Color3?, style)
 	local m = Instance.new("Model")
 	m.Name = "Energie"
-	local poser = Energie.geant(m, couleur, peau or PEAU, style, 0)
-	-- deux filets d'air s'enroulent autour du poing pendant qu'il grandit
-	local airs = {}
-	for i = 1, 2 do
-		local p = porteur(m)
-		airs[i] = { o = p, regler = ruban(p, ColorSequence.new(franc(couleur, 1):Lerp(BLANC, 0.45)), 0.4, 0) }
-	end
 	m.Parent = workspace
-
-	local voulu, taille = 0, 0
-	local eclate = nil :: number?
-	local fini = false
-	-- il flotte devant le joueur, poignet tourné vers lui : le coup le frappe et le lance, jamais dans le corps
-	local hauteur = 3.4 * math.clamp(main.Size.X, 0.7, 1.4)
+	local gonfler, ampleur = main3D(main)
+	local voulu, taille, elan = 1, 1, 0 -- taille de la main : un ressort, elle dépasse puis se pose
+	local onde, eclate = nil :: any, nil :: number?
+	local depuis = sol
+	local fini, dernier = false, 0
+	local clair = franc(couleur, 1)
 	local depart = os.clock()
 	animer(m, function(t)
-		taille += (voulu - taille) * (if eclate then 0.1 else 0.07)
-		local file = if eclate then (t - eclate) * 40 else 0 -- au contact, il part devant : c'est lui l'onde
-		local vue = sol * CF(0, hauteur + math.sin(t * 1.6) * 0.1, -2.7 - taille * 5.9 - file) * A(0, 0, -0.5 * (1 - doux(t / 1.2)))
-		poser(vue, math.max(0.02, taille * (if eclate then 1 - doux((t - eclate - 0.45) / 0.3) else 1)), t)
-		for i, x in airs do
-			local a = t * 5 + i * PI
-			local r = (3.4 + 0.5 * math.sin(t * 1.7)) * taille
-			x.o.CFrame = vue * CF(math.cos(a) * r, math.sin(a) * r, (2 + 3 * math.sin(t * 1.1 + i)) * taille)
-			x.regler(if eclate then 0.005 else 0.09 * taille + 0.01, Vector3.zero, 0.55)
+		local pas = 1 / 60
+		elan += ((voulu - taille) * 160 - elan * 15) * pas
+		taille += elan * pas
+		if not eclate then
+			if voulu > 1 and t - dernier > 0.05 then -- l'air est aspiré par le poing
+				dernier = t
+				Effets.aspirer(function()
+					return main.Position
+				end, 5 + 1.5 * rang, clair)
+			end
+			gonfler(math.max(0.2, taille + math.noise(t * 14, 3) * 0.05 * (taille - 1)))
+		else
+			-- au contact la main reprend sa taille, et le poing géant en jaillit
+			local u = t - eclate
+			gonfler(1 + (taille - 1) * math.exp(-u * 14))
+			if onde then
+				local g = 0.25 + 1.15 * (1 - math.exp(-u * 9))
+				local loin = 5 + 11 * (1 - math.exp(-u * 7)) + u * u * 55
+				onde(depuis * CF(0, 0.5 * g, -loin * 1) * A(0, 0, -1.4 * math.exp(-u * 6)), g, u + 0.01)
+			end
 		end
-		return fini or (eclate ~= nil and t - eclate > 0.8)
+		if fini or (eclate ~= nil and t - eclate > 0.8) then
+			gonfler(1)
+			return true
+		end
+		return false
 	end)
 	return {
 		poing = function(e: number)
-			voulu = e
+			voulu = 1 + e * 2.7 * ampleur
 		end,
 		exploser = function()
 			if not eclate then
 				eclate = os.clock() - depart
-				voulu = 1.3
+				depuis = CF(main.Position) * sol.Rotation
+				onde = Energie.geant(m, couleur, peau or PEAU, style, -1)
 			end
 		end,
 		finir = function()
@@ -243,13 +272,17 @@ function Energie.charger(main: BasePart, sol: CFrame, couleur: Color3, rang: num
 end
 
 ---------------------------------------------------------------- le contact
--- face : point d'impact, +z vers le joueur. force 0 à 1. Un seul anneau d'air et quelques éclats.
+-- face : point d'impact, +z vers le joueur. force 0 à 1. Un choc net : un anneau, des traits d'air, la poussière chassée des pieds.
 function Energie.impact(face: CFrame, sol: CFrame, couleur: Color3, rang: number, force: number)
-	local vif, clair = franc(couleur, 0.9), franc(couleur, 0.98):Lerp(BLANC, 0.3)
+	local clair = franc(couleur, 0.98):Lerp(BLANC, 0.3)
 	local grand = (0.8 + 0.4 * force) * (0.85 + rang * 0.2)
-	Effets.onde(face * CF(0, 0, -3), 1, 5.4 * grand, clair, 0.5)
-	Effets.particules("etincelles", 4 + rang * 3, face, vif)
-	Effets.particules("cailloux", 3 + rang * 2, sol * CF(0, 0.4, -1), rgb(186, 160, 132))
+	Effets.sol = sol.Position.Y
+	Effets.onde(face * CF(0, 0, -1.5), 0.8, 7.5 * grand, clair, 0.42)
+	Effets.traits(face, 12 + rang * 2, 3 * grand, 6 * grand, clair, 0.34)
+	Effets.nuages((sol * CF(0, 0.3, 0)).Position, sol.LookVector * 3, 9 + rang * 3, rgb(226, 206, 178), 0.9 + rang * 0.12)
+	Effets.eclat(face.Position, 2.4 * grand, clair, 0.3)
+	Effets.particules("cailloux", 5 + rang * 4, sol * CF(0, 0.4, 0.8), rgb(196, 176, 158), sol.Position.Y)
+	Effets.pousser(-5 - 2 * rang)
 end
 
 return Energie

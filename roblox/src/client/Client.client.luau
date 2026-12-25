@@ -37,11 +37,13 @@ local Geants = require(script.Parent.Geants)
 local Promeneurs = require(script.Parent.Promeneurs)
 local Index = require(script.Parent.Index)
 local Interface = require(script.Parent.Interface)
+local Lumiere = require(script.Parent.Lumiere)
 local Maillages = require(script.Parent.Maillages)
 local MesCreatures = require(script.Parent.MesCreatures)
 local MesQuetes = require(script.Parent.MesQuetes)
 local Monde = require(script.Parent.Monde)
 local Mondes = require(script.Parent.Mondes)
+local Mouvement = require(script.Parent.Mouvement)
 local Palmares = require(script.Parent.Palmares)
 local Poing = require(script.Parent.Poing)
 local Plaques = require(script.Parent.Plaques)
@@ -88,6 +90,9 @@ local function bloquer(personnage: Model, oui: boolean)
 		h.WalkSpeed = if oui then 0 else Config.VITESSE
 		h.JumpHeight = if oui then 0 else 7.2
 		h.AutoRotate = not oui
+		if personnage == moi.Character then
+			Mouvement.bloquer(oui)
+		end
 	end
 end
 
@@ -129,7 +134,11 @@ local function changer(nouvel: string)
 	etat = nouvel
 	Interface.etat(if nouvel == "frappe" or nouvel == "voyage" then "cinema" else nouvel)
 	ProximityPromptService.Enabled = nouvel == "libre"
-	Effets.lumiere(if nouvel == "visee" or nouvel == "voyage" then nouvel else "libre")
+	Lumiere.moment(if nouvel == "visee" or nouvel == "voyage" then nouvel else "libre")
+	if nouvel == "libre" then
+		Lumiere.monde(0)
+		Lumiere.vedette(0)
+	end
 	Enclos.retenir(nouvel == "frappe" or nouvel == "voyage") -- la créature gagnée reste une surprise jusqu'à l'œuf
 	consigne()
 	if nouvel == "libre" then
@@ -219,7 +228,6 @@ local function contact(base: CFrame, personnage: Model, nom: string, precision: 
 	local sol = base * CFrame.new(base:PointToObjectSpace(point).X, 0, RECUL)
 	Poing.figer(personnage, gel)
 	Spectacle.contact(nom, face, sol, force)
-	Effets.nuages((sol * CFrame.new(0, 0.5, -2)).Position, base.LookVector * 7, 5, C.papier, 1)
 	Sons.depart(rang)
 	if cestMoi then
 		task.delay(gel, Effets.secouer, 0.5 + force * 0.5)
@@ -791,9 +799,11 @@ while not maBase() do -- le serveur donne un torii à chaque joueur
 end
 Plaques.origine = (maBase() :: CFrame).Position -- la grille des plots tombe juste dans le couloir du joueur
 Monde.construire(maBase() :: CFrame)
+Lumiere.demarrer()
 Ville.construire(maBase() :: CFrame, Monde.surCiel)
-Corps.attendre(3)
+Corps.attendre(5)
 finirChargement()
+Mouvement.demarrer()
 Plaques.demarrer()
 Geants.demarrer()
 Promeneurs.demarrer()

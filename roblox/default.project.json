@@ -83,7 +83,7 @@
           0.45,
           0.55
         ],
-        "Brightness": 1.12,
+        "Brightness": 2.5,
         "ColorShift_Top": [
           0.13,
           0.08,
@@ -94,14 +94,15 @@
           0.07,
           0.18
         ],
-        "ClockTime": 15.6,
+        "ClockTime": 16.2,
         "GeographicLatitude": 20,
         "GlobalShadows": true,
         "ShadowSoftness": 0.15,
         "EnvironmentDiffuseScale": 0.25,
         "EnvironmentSpecularScale": 0.2,
-        "ExposureCompensation": -0.5,
-        "LightingStyle": "Realistic"
+        "ExposureCompensation": 0,
+        "LightingStyle": "Realistic",
+        "Technology": "Future"
       },
       "Couleurs": {
         "$className": "ColorCorrectionEffect",

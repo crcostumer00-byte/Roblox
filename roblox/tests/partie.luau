@@ -24,7 +24,7 @@ end
 for n, d in membres do
 	local p = I("Part"); p.Name = n; p.Size = V3.new(d[3], d[4], d[5]); p.CFrame = CF.new(d[1], 3 + d[2], 0); p.Color = roblox.Color3.fromRGB(214, 160, 122); p.Parent = corps
 end
-local h = I("Humanoid"); h.HipHeight = 2; h.Health = 100; h.Sit = false; h.WalkSpeed = Config.VITESSE; h.Parent = corps
+local h = I("Humanoid"); h.HipHeight = 2; h.Health = 100; h.Sit = false; h.WalkSpeed = Config.VITESSE; h.Parent = corps; corps.HumanoidRootPart.AssemblyLinearVelocity = V3.zero
 corps.Parent = F.monde
 moi.Character = corps
 
@@ -169,7 +169,7 @@ end
 do -- corps de secours : bras et jambes vont au bout de leur geste, même si Roblox remet les articulations à zéro à chaque image
 	local C = charger("src/client/Corps")
 	local m = I("Model"); local hm = I("Humanoid"); hm.HipHeight = 2; hm.Parent = m
-	local racine = I("Part"); racine.Name = "HumanoidRootPart"; racine.CFrame = CF.new(); racine.Position = V3.zero; racine.Parent = m
+	local racine = I("Part"); racine.Name = "HumanoidRootPart"; racine.CFrame = CF.new(); racine.Position = V3.zero; racine.AssemblyLinearVelocity = V3.zero; racine.Parent = m
 	local epaule, hanche = I("Motor6D"), I("Motor6D"); epaule.Name, hanche.Name = "LeftShoulder", "RightHip"; epaule.Parent, hanche.Parent = m, m
 	m.Parent = F.monde; hm.FloorMaterial = roblox.Enum.Material.Grass; hm.MoveDirection = V3.new(1, 0, 0)
 	C.remplacer(m)
@@ -413,7 +413,7 @@ do
 	UI.ouvrir(nil)
 	F.avancer(1)
 	d = tirer(0.02, "tir"); assert(d.biome >= 5, "biome " .. d.biome); finir("tir"); F.avancer(3)
-	-- les 25 gants se portent : modèle sculpté des deux côtés, effets allumés, arc-en-ciel et ronde qui bougent
+	-- les 25 gants se portent : modèle sculpté des deux côtés, sans particules, arc-en-ciel et ronde qui bougent
 	for _, g in Obj.gants do
 		moi:SetAttribute("Gant", g.id); F.avancer(1.5)
 		local pieces, emetteurs, couleurs, poses = corps:FindFirstChild("Gants"):GetChildren(), 0, {}, {}
@@ -421,7 +421,7 @@ do
 			assert(p:IsA("MeshPart"), g.id .. " : dessin simple"); couleurs[p], poses[p] = p.Color, p:FindFirstChildOfClass("Weld").C0
 			for _, e in p:GetChildren() do if e:IsA("ParticleEmitter") then emetteurs += 1 end end
 		end
-		assert(#pieces % 2 == 0 and emetteurs == 2 * #g.effets, g.id .. " : " .. emetteurs .. " effets")
+		assert(#pieces % 2 == 0 and emetteurs == 0, g.id .. " : " .. emetteurs .. " effets")
 		F.avancer(0.4)
 		local change, tourne = false, false
 		for _, p in pieces do change = change or p.Color ~= couleurs[p]; tourne = tourne or p:FindFirstChildOfClass("Weld").C0 ~= poses[p] end
@@ -443,7 +443,8 @@ do
 	local autre = F.joueur(8); autre.Character = corps; table.insert(F.services.Players.joueurs, autre)
 	corps:PivotTo(base * CF.new(0, 3.5, 34)); F.avancer(3)
 	local copie = table.clone(d); copie.joueur, copie.emplacement = 8, "5"
-	F.evenements.Onde:FireAllClients(copie); F.avancer(3); assert(not F.monde:FindFirstChild("Onde"))
+	F.evenements.Onde:FireAllClients(copie)
+	assert(F.avancer(5, function() return F.monde:FindFirstChild("Onde") ~= nil end), "onde de l'autre joueur jamais partie"); F.avancer(1.6); assert(not F.monde:FindFirstChild("Onde"), "onde de l'autre joueur restée là")
 	-- loin de chez soi : bouton de retour, pas de tir
 	corps:PivotTo(CF.new(0, 4, 40)); F.avancer(0.5); assert(trouver("Retour").Visible)
 	UIS.InputBegan:Fire(clic, false); F.avancer(0.6); UIS.InputEnded:Fire(clic, false); assert(not trouver("Lunette").Enabled)

@@ -37,7 +37,7 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
 - Chemin guidé (`client/Enclos`, `chemin`) : `Config.CHEMIN` = distance entre la ligne de lancement et l'enclos (180 studs), `Config.Z_TORII` = la ligne. Portes rouges, haies, flèches dorées, écriteaux. `YM` dans `modeles/plan.py` suit la ligne.
 - `client/Energie` : le poing géant sculpté (`outils/sculpture/poing.py`, `src/modeles/poing.txt`), à la couleur de peau du joueur, et sa traînée (rubans `Trail`) ; la charge et l'anneau du contact. `Energie.poing` : le poing en briques de secours. `client/Fluidite` : mesure les images par seconde (relevé dans la console de Studio) et allège le décor si l'appareil peine.
 - Tailles : `ECHELLE_BASE`, `ECHELLE_CREATURES`, `DEPART_COULOIR` (zone de lancer), `LONGUEUR_BIOME` dans `Partage/Config` ; les x des torii sont aussi dans `modeles/plan.py` et `outils/generer_carte.py`.
-- `client/Corps` : corps en blocs, marche, course et saut de secours, seulement si Roblox refuse les modèles 3D de l'avatar (erreur 403).
+- `client/Corps` : corps sculpté (`outils/sculpture/heros.py`), rubans du bandeau et de la ceinture, marche, course et saut de secours, seulement si Roblox refuse les modèles 3D de l'avatar (erreur 403).
 - `partage/Premium` : toutes les offres de la boutique Robux (prix conseillés, bonus, recharges). Pour vendre : publier le jeu, créer chaque produit sur le tableau de bord de Roblox, recopier son numéro dans `produit`. À 0 : gratuit dans Studio, « BIENTÔT » en ligne.
 - `serveur/Ventes` : passes, reçus, achats en cristaux, pouvoirs. Tout ce qui touche au hasard est caché si Roblox l'interdit au joueur (`PolicyService`). Écran : `client/BoutiquePremium`, auras et couronne : `client/Cosmetiques`. Pouvoir équipé : touche R.
 - `client/Revelation` : réveil d'un monstre, LEGENDARIO (5,6 s) et DIVINO (7 s) : cercle, ombre qui sort de terre, yeux, rugissement. Dans Studio : Boutique > Dés > VOIR LEGENDARIO ou VOIR DIVINO, puis donner un coup.
@@ -45,14 +45,18 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
   - `client/Maillages.brique(nx, nz, taille, couleur)` : une brique à plots (1x1 à 8x8). `client/Plaques` : le tapis de plots qui suit la caméra sur tous les sols (`Plaques.zone`, `Plaques.fond`).
   - `outils/sculpture/briques.py` : ajoute les plots aux sculptures et adoucit leurs couleurs (`python3 briques.py [préfixe…]`, à relancer après `modeles.py`, `brainrot.py` ou `ville.py`). Les plots lointains sont masqués.
   - `client/Effets` : fondu, briques qui volent, couronne, onde, sol soulevé. `client/Energie.geant` : le vrai poing et sa traînée.
-  - `client/Chargement` et `client/Maquette` : écran de chargement, une maquette en briques montée au rythme du chargement.
+  - `client/Chargement` et `client/Maquette` : écran de chargement. Les vrais modèles du jeu s'y posent dès qu'ils sont fabriqués (`Maillages.PREMIERS`), et le poing part vers la caméra à la fin.
+- Lumière : tout passe par `client/Lumiere` (éclairage Realistic, une ambiance et un ciel en dégradé par monde, `moment`, `vedette` pour assombrir le décor autour d'un seul objet). Une couleur de matière Neon s'écrit toujours avec `Maillages.neon(couleur)` : le moteur affiche environ 7 x couleur^2,8.
+- Mise en scène : `client/Scene` (œuf, socle, cercles, rayons, billes, ombre chinoise, projecteurs, modèles de `outils/sculpture/scene.py`), `client/Voyage` (vol à vitesse variable, caméra en retard, œuf cran par cran, éclosion), `client/Monde.degager` (efface le décor qui bouche la caméra).
+- `client/Mouvement` : élan, freinage et retard de la caméra pendant la course.
+- `outils/sculpture/decor.py` : toriis, guirlandes, flèches et seuil de la zone de lancement.
 - `lune run tests/chargement` : images de l'écran de chargement (`g_debut`, `g_milieu`, `g_plein`).
 - `lune run tests/partie premium` : images de la boutique Robux et des deux animations (environ 40 s).
 - `lune run tests/monstres [id…]` : images des monstres au repos (`m_<id>`) et en plein rugissement (`r_<id>`), et contrôle qu'aucune pièce ne saute. `lune run tests/partie monstres` : gardiens dans la base ; avec `4` ou `5` : réveil LEGENDARIO ou DIVINO. Un seul test à images à la fois : ils écrivent dans le même fichier.
 - `lune run tests/partie vol` : le poing géant et sa traînée, de l'élan à l'œuf (images `tir-…`, environ 40 s).
 - `lune run tests/partie visee` : images de la lunette, d'un coup, des fenêtres et du corps de secours (environ 15 s).
 - `lune run tests/vues` : images rapides du village, des abris et des géants (environ 5 s).
-- `client/EffetsGants` : arc-en-ciel, ronde, particules, lumière et traînée des 25 gants (`effets` dans `Objets`). Pour un gant neuf : une ligne dans `Objets.gants`, un dessin dans `outils/sculpture/gants.py`.
+- `client/EffetsGants` : arc-en-ciel, ronde et ruban des 25 gants (aucune particule sur le joueur ; les recettes servent aux auras). Pour un gant neuf : une ligne dans `Objets.gants`, un dessin dans `outils/sculpture/gants_lisses.py` (`gants.py` est l'ancienne version en blocs).
 - Jeu publié : activer « Allow Mesh / Image APIs ».
 
 Reconstruire : `python3 outils/generer_carte.py && rojo build -o dist/PoingFinal.rbxl`

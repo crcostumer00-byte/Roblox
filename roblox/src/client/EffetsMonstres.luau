@@ -39,10 +39,10 @@ local RECETTES: { [string]: Recette } = {
 }
 -- ce qui sort de la gueule pendant le rugissement
 local SOUFFLES: { [string]: Recette } = {
-	feu = { texture = FEU, taille = { 2.4, 12 }, debit = 70, vie = N(0.5, 0.95), vitesse = N(40, 62), monte = 10, clair = 0.15, lumiere = 0.75, tourne = 90, cone = 11, frein = 1.4 },
-	fumee = { texture = FUMEE, taille = { 2.4, 13 }, debit = 55, vie = N(0.7, 1.2), vitesse = N(34, 54), monte = 3, clair = 0.45, lumiere = 0.35, tourne = 60, cone = 14, frein = 1.6 },
-	eclats = { texture = ETINCELLE, taille = { 1.8, 0.2 }, debit = 90, vie = N(0.6, 1.2), vitesse = N(40, 70), monte = -4, lumiere = 0.8, tourne = 200, cone = 16, frein = 1.2 },
-	rayon = { texture = LUEUR, taille = { 3.4, 7 }, debit = 80, vie = N(0.4, 0.7), vitesse = N(70, 95), clair = 0.25, lumiere = 0.85, cone = 5, frein = 0.6 },
+	feu = { texture = FEU, taille = { 1.2, 6.5 }, debit = 34, vie = N(0.45, 0.85), vitesse = N(34, 52), monte = 8, clair = 0.45, lumiere = 0.4, tourne = 90, cone = 9, frein = 1.4 },
+	fumee = { texture = FUMEE, taille = { 1.4, 8 }, debit = 26, vie = N(0.7, 1.2), vitesse = N(28, 46), monte = 3, clair = 0.7, lumiere = 0.12, tourne = 60, cone = 12, frein = 1.6 },
+	eclats = { texture = ETINCELLE, taille = { 0.9, 0.1 }, debit = 40, vie = N(0.6, 1.2), vitesse = N(40, 70), monte = -4, clair = 0.2, lumiere = 0.5, tourne = 200, cone = 15, frein = 1.2 },
+	rayon = { texture = LUEUR, taille = { 1.4, 3.6 }, debit = 40, vie = N(0.4, 0.7), vitesse = N(60, 85), clair = 0.6, lumiere = 0.45, cone = 4, frein = 0.6 },
 }
 
 -- Chaque monstre : ses deux couleurs, ce qui flotte autour de lui, son souffle, ses blocs en orbite, et ce qui brûle sur ses marques.

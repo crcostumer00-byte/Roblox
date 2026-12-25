@@ -17,15 +17,18 @@ local EffetsMonstres = require(script.Parent.EffetsMonstres)
 local Energie = require(script.Parent.Energie)
 local Frise = require(script.Parent.Frise)
 local Interface = require(script.Parent.Interface)
+local Lumiere = require(script.Parent.Lumiere)
 local Maillages = require(script.Parent.Maillages)
 local Monde = require(script.Parent.Monde)
 local Revelation = require(script.Parent.Revelation)
+local Scene = require(script.Parent.Scene)
 local Sons = require(script.Parent.Sons)
 local K = Interface.COULEURS
 local creer, texte = Interface.creer, Interface.texte
 local px, part = UDim2.fromOffset, UDim2.fromScale
 local V, CF, A = Vector3.new, CFrame.new, CFrame.Angles
 local BLANC = Color3.new(1, 1, 1)
+local HAUT = A(-math.pi / 2, 0, 0) -- une gerbe vers le ciel
 
 local Voyage = {}
 
@@ -136,7 +139,7 @@ end
 ---------------------------------------------------------------- l'onde de choc
 -- Un vrai poing géant et sa traînée, rien d'autre. Il naît petit en vrillant, comme un vrai direct, puis file droit.
 -- style (facultatif, voir Cosmetiques) ; vitrine : vrai dans une fenêtre 3D de l'interface, sans traînée ; peau : celle du joueur local par défaut.
-local TRAINEE = 26
+local TRAINEE = 22
 local function construireOnde(parent: Instance, couleur: Color3, e: number, style, vitrine: boolean?, peau: Color3?)
 	local poser = Energie.geant(parent, couleur, peau or Energie.peau(Players.LocalPlayer), style, if vitrine then -1 else TRAINEE)
 	return function(cf: CFrame, t: number)
@@ -163,47 +166,31 @@ function Voyage.depart(base: CFrame, couleur: Color3, style, peau: Color3?)
 	end)
 end
 
----------------------------------------------------------------- l'œuf : il grossit selon la taille de la créature
-local function construireOeuf(parent: Instance, b)
-	local p = { parent = parent, origine = CFrame.identity, pieces = {} }
-	local clair = b.plante2:Lerp(BLANC, 0.45)
-	-- étages de briques croisées : les coins sont coupés, et les plots dépassent là où l'étage du dessus rentre
-	local function etage(x: number, z: number, y: number, c: Color3, nx: number, nz: number)
-		local o = Maillages.brique(nx, nz, V(x, 0.54 * 1.2, z), c)
-		o.CFrame = CF(0, y + 0.054, 0)
-		o.Parent = parent
-		table.insert(p.pieces, o)
-	end
-	for i, l in { 1.7, 2.5, 3.0, 3.2, 3.1, 2.7, 2.0, 1.1 } do
-		local y = (i - 0.5) * 0.54
-		local c = if i == 4 or i == 7 then b.plante else clair:Lerp(BLANC, i * 0.04)
-		local n = if l > 2.4 then 4 else 2
-		etage(l, l * 0.7, y, c, n, n)
-		etage(l * 0.7, l, y, c, n, n)
-	end
-	for i = 0, 3 do
-		local face = A(0, i * math.pi / 2, 0)
-		Bestiaire.piece(p, V(0.55, 0.5, 0.12), face * CF(-0.45, 2.95, 1.36), b.plante2, "bloc")
-		Bestiaire.piece(p, V(0.5, 0.5, 0.12), face * CF(0.42, 1.0, 1.28), b.plante2, "bloc")
-	end
-	local places, tailles = {}, {}
-	for i, o in p.pieces do
-		places[i], tailles[i] = o.CFrame, o.Size
-	end
-	return function(cf: CFrame, e: number)
-		for i, o in p.pieces do
-			o.Size = tailles[i] * e
-			o.CFrame = cf * CF(places[i].Position * e) * places[i].Rotation
-		end
-	end
-end
-
 ---------------------------------------------------------------- le voyage
 local GRAND = 2.1 -- taille de l'onde, à la mesure des biomes
 local enCours: { arreter: () -> () }? = nil
 
-local function onDoux(u: number): number
-	return 1 - (1 - math.clamp(u, 0, 1)) ^ 1.7
+-- Le vol n'est jamais à vitesse constante : il s'arrache, file, puis retient son souffle juste avant l'impact.
+local COURSE = { [0] = 0 }
+do
+	local somme = 0
+	for i = 1, 100 do
+		local x = (i - 0.5) / 100
+		somme += (0.2 + 0.8 * Bestiaire.doux(x / 0.2)) * (1 - 0.62 * Bestiaire.doux((x - 0.8) / 0.2))
+		COURSE[i] = somme
+	end
+	for i = 1, 100 do
+		COURSE[i] /= somme
+	end
+end
+local function course(u: number): number
+	local x = math.clamp(u, 0, 1) * 100
+	local i = math.min(99, math.floor(x))
+	return COURSE[i] + (COURSE[i + 1] - COURSE[i]) * (x - i)
+end
+-- Un ressort : part de 1, dépasse 0, se pose.
+local function ressort(t: number, raideur: number, frein: number): number
+	return if t < 0 then 0 else math.exp(-t * frein) * math.cos(t * raideur)
 end
 
 function Voyage.duree(biome: number): number
@@ -257,9 +244,13 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 	local arrivee = Monde.point(0, 0, fin)
 	local t, phase, vu, dernierDe, derniereTrace = 0, "vol", -1, 0, 0
 	local passer, clics = false, nil
-	local poserOeuf, etape = nil, 0
+	local poserOeuf: any, teindreOeuf: any, etape, tCran = nil, nil, 0, 0
+	local crans: { { nom: string, part: string, couleur: Color3, e: number } } = {}
+	local eclairer: any = nil
+	local colonne: any, sortie: any, eclosion: any = nil, nil, nil -- faisceau de l'œuf ; caméra du plan d'avant ; coquille qui s'ouvre
+	local cote, pente = 0, 0 -- balancement du vol, suivi avec retard par la caméra
 	local rare: any = nil -- animation d'une créature très rare
-	local socle, estrade, bete, parle = nil, arrivee, nil, false
+	local estrade: CFrame, bete: any, parle = arrivee, nil, false
 	local prochainEclat = 99
 	local tOuvert = 0
 	local reveil: any, conclure: any = nil, nil -- réveil d'un monstre géant
@@ -277,6 +268,9 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 			clics:Disconnect()
 			scene:Destroy()
 			Monde.passage(nil)
+			Monde.scene(nil)
+			Effets.vitesse(0)
+			Lumiere.vedette(0)
 			Revelation.finir()
 			for _, f in { bandes, fBiome, fDes, fOeuf, fCarte, fNouvelle, fChance, fReplique, fSuite } do
 				f.Visible = false
@@ -316,49 +310,62 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 			end
 		end
 		fOeuf.Visible, fBiome.Visible, fChance.Visible = false, false, false
+		Lumiere.vedette(0) -- le réveil a sa propre pénombre
 		estrade = Revelation.lieu(fiche.rarete, arrivee)
 		naitre(estrade)
-		Monde.passage(arrivee.Position) -- les animaux du coin s'enfuient
+		Monde.scene(arrivee.Position, 110)
 		reveil, conclure = Revelation.reveiller(fiche.rarete, scene, estrade, gagnee.id, bete)
 	end
 
+	local devoile, silhouette, poserSocle, poserRayons = 0, nil :: any, nil :: any, nil :: any
+	local devoiler: any = nil
 	local function eclore()
 		phase, tOuvert = "carte", t
 		parle, prochainEclat = false, 0.6
 		fOeuf.Visible, fBiome.Visible, fChance.Visible = false, false, false
+		silhouette, poserSocle, eclosion, devoiler = nil, nil, nil, nil
 		if conclure then
 			conclure()
 			conclure = nil
 		else
-			scene:ClearAllChildren()
 			Revelation.finir()
 			estrade = arrivee
-			naitre(arrivee)
+			naitre(arrivee * CF(0, -60, 0))
 			if bete.monstre then
+				scene:ClearAllChildren()
+				naitre(arrivee)
 				EffetsMonstres.allumer(bete, gagnee.id, 3)
 			end
 		end
 		local haut = bete.haut
-		-- elle apparaît sur un socle tournant, trois plaques à plots à la couleur de sa rareté
-		socle = {}
-		local r = math.max(4, bete.rayon * 1.5)
+		local centre = estrade * CF(0, haut * 0.5, 0)
+		local r = bete.rayon * 1.25
+		devoile = if bete.monstre then 0 else 0.85
 		if not bete.monstre then
-			estrade = arrivee * CF(0, r * 0.32, 0)
-		end
-		for i = 1, if bete.monstre then 0 else 3 do
-			local l = r * (2.6 - i * 0.4)
-			for q = 0, 1 do -- deux plaques croisées : un socle à huit côtés
-				local o = Maillages.brique(8, 8, V(l, r * 0.12, l), if i % 2 == 0 then BLANC:Lerp(rarete.couleur, 0.25) else rarete.couleur:Lerp(K.noir, 0.12))
-				o.Parent = scene
-				table.insert(socle, { o = o, cf = CF(0, r * (0.1 * i - 0.04) - q * 0.02, 0) * A(0, q * math.pi / 4, 0) })
+			-- la coquille éclate, la créature sort du socle en ombre chinoise, puis ses couleurs arrivent d'un coup
+			eclosion = { e = Creatures.tailles[gagnee.taille].echelle }
+			estrade = arrivee * CF(0, r * 0.17, 0)
+			poserSocle = Scene.socle(scene, rarete.couleur)
+			silhouette = Scene.silhouette(bete.modele, rarete.couleur)
+			poserRayons = Scene.rayons(scene, 14, rarete.couleur)
+			Lumiere.vedette(0.85)
+			Effets.sol = arrivee.Position.Y
+			Effets.onde(arrivee * CF(0, 0.5, 0) * A(math.pi / 2, 0, 0), 1, r * 2.4, rarete.couleur, 0.6)
+			Effets.pousser(7)
+			Effets.secouer(0.35)
+			for i = 1, 14 do -- des morceaux de coquille, avec leur poids
+				local a = i * 2.4
+				Effets.particules("briques", 1, arrivee * CF(0, 2.6 * eclosion.e, 0) * A(0, a, 0) * A(-0.7, 0, 0), if i % 3 == 0 then rarete.couleur else biome.plante2:Lerp(BLANC, 0.55), arrivee.Position.Y)
+			end
+			Sons.jouer("explosion", 1.5, 0.6)
+			devoiler = function()
+				Lumiere.vedette(0.42)
+				Effets.onde(centre * A(math.pi / 2, 0, 0) * CF(0, 0, haut * 0.3), r * 0.4, r * 2.8, rarete.couleur, 0.55)
+				Effets.particules("confettis", 30, centre * CF(0, haut * 0.3, 0), rarete.couleur, arrivee.Position.Y)
+				Effets.eclat(centre.Position, bete.rayon * 1.5, rarete.couleur, 0.5)
+				Effets.pousser(-6)
 			end
 		end
-		local centre = estrade * CF(0, haut * 0.5, 0)
-		if not bete.monstre then
-			Effets.particules("confettis", 40, centre, rarete.couleur)
-			Effets.particules("paillettes", 24, centre, K.jaune)
-		end
-		Sons.revelation(fiche.rarete)
 		local taille = Creatures.tailles[gagnee.taille].nom
 		tNom.Text = Economie.majuscules(Creatures.nom(gagnee))
 		tNom.TextColor3 = rarete.couleur
@@ -367,32 +374,55 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 		local odds = Creatures.odds(gagnee)
 		tOdds.Text = if odds > 1.05 then `1 SUR {Economie.format(odds)}` else "TRÈS COURANT"
 		tRevenu.Text = `+${Economie.format(Creatures.revenu(gagnee))}/s`
-		fCarte.Visible, tRevenu.Visible, fSuite.Visible = true, false, true
+		tRevenu.Visible, fNouvelle.Visible = false, false
 		arcNom.Enabled = fiche.rarete == 5 or gagnee.teinte == 4
 		tNom.MaxVisibleGraphemes = 0 -- le nom s'écrit pendant que la créature le dit
-		surgir(tNom)
-		if not bete.monstre then
-			Sons.parler(tNom.Text, 1.9 - haut * 0.09)
-		end
 		tSuite.Text = "CLIQUE POUR CONTINUER"
 		if seconde then
 			tSuite.Text = "CLIQUE POUR OUVRIR LE SECOND ŒUF"
 		end
-		Interface.envoler("+$" .. Economie.format(d.prime), K.argent, 0.5, 0.7, "argent")
+		local couleurs = devoiler
+		devoiler = function() -- tout arrive ensemble : couleurs, son, nom et argent
+			if couleurs then
+				couleurs()
+			end
+			Sons.revelation(fiche.rarete)
+			surgir(tNom)
+			if not bete.monstre then
+				Sons.parler(tNom.Text, 1.9 - haut * 0.09)
+			end
+			Interface.envoler("+$" .. Economie.format(d.prime), K.argent, 0.5, 0.7, "argent")
+		end
 	end
 
+	-- Un cran par rareté franchie, puis un par taille : la couleur, le nom et le taux montent ensemble.
 	local function pondre()
-		poserOeuf = construireOeuf(scene, biome)
-		fBiome.Visible, fDes.Visible, fOeuf.Visible = false, false, true
+		poserOeuf, teindreOeuf = Scene.oeuf(scene, biome.plante2:Lerp(BLANC, 0.62), Creatures.raretes[1].couleur)
+		colonne = Effets.faisceau(scene, arrivee, 90, Creatures.raretes[1].couleur)
+		crans, etape, tCran = {}, 0, 0
+		eclairer = Scene.projecteurs(scene, Creatures.raretes[fiche.rarete].couleur)
+		local taux2 = Creatures.taux(Creatures.raretes, d.chance)
+		for i = 1, fiche.rarete do
+			local q = Creatures.raretes[i]
+			table.insert(crans, { nom = q.nom, part = Economie.pourcent(taux2[i]), couleur = q.couleur, e = 0.62 + 0.38 * i / fiche.rarete })
+		end
+		for i = 2, gagnee.taille do
+			table.insert(crans, { nom = Creatures.tailles[i].nom .. " !", part = crans[fiche.rarete].part, couleur = rarete.couleur, e = Creatures.tailles[i].echelle })
+		end
+		fBiome.Visible, fDes.Visible, fOeuf.Visible = false, false, false
 	end
 
-	local function vol(): (CFrame, number)
-		local u = onDoux(t / duree)
+	local flanc = nil :: number?
+	local function vol(dt: number): (CFrame, number)
+		local x = math.clamp(t / duree, 0, 1)
+		local u = course(x)
+		local vite = math.clamp((course(x + 0.01) - course(x - 0.01)) / 0.022, 0, 1.2) -- 1 : pleine vitesse
 		local z = -4 + (fin + 4) * u
 		local ici = if z < Config.DEPART_COULOIR then 0 else Monde.numero(z)
 		local sol = Biomes.liste[math.max(ici, 1)]
 		if ici ~= vu then
 			vu = ici
+			Lumiere.monde(ici)
 			tBiome.Text = if ici == 0 then "VILLAGGIO DEL PUGNO" else Economie.majuscules(sol.nom)
 			tBiome.TextColor3 = if ici == 0 then K.jaune else sol.sol:Lerp(BLANC, 0.5)
 			tPuce.Text = tBiome.Text
@@ -408,13 +438,29 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 		end
 		poserFrise(taux, place)
 		tDistance.Text = `{math.floor(math.max(0, z + 4))} m`
-		local cf = Monde.point(0, 5.4 * GRAND, z)
-		avancerOnde(cf, t)
+		-- trajectoire : il file bas dans l'avenue, monte en serpentant au-dessus des mondes, puis plonge
+		local libre = math.clamp((z - Config.DEPART_COULOIR + 40) / 120, 0, 1)
+		local plonge = Bestiaire.doux((x - 0.86) / 0.14)
+		local function lieu(q: number): Vector3
+			local s = course(q)
+			local l = math.clamp((-4 + (fin + 4) * s - Config.DEPART_COULOIR + 40) / 120, 0, 1)
+			local p = Bestiaire.doux((q - 0.86) / 0.14)
+			return Vector3.new(math.sin(q * duree * 1.5) * 8 * l * (1 - p), 5.4 * GRAND + 9 * math.sin(math.min(1, q / 0.9) * math.pi) * l - 8 * p, -4 + (fin + 4) * s)
+		end
+		local la, plus = lieu(x), lieu(math.min(1, x + 0.012))
+		if x > 0.985 then
+			local moins = lieu(x - 0.012)
+			plus = la + (la - moins)
+		end
+		local cf = CFrame.lookAt(Monde.point(la.X, la.Y, la.Z).Position, Monde.point(plus.X, plus.Y, plus.Z + 0.01).Position)
+		local tournant = math.cos(x * duree * 1.5) * libre * (1 - plonge)
+		avancerOnde(cf * A(0, 0, -0.42 * tournant), t)
 		Monde.passage(cf.Position)
-		if t - derniereTrace > 0.3 then -- un peu de poussière au ras du sol, de chaque côté
+		Effets.vitesse(math.clamp((vite - 0.55) * 1.7, 0, 1) * (1 - plonge))
+		if t - derniereTrace > 0.24 and la.Y < 16 then -- la poussière se soulève quand il rase le sol
 			derniereTrace = t
-			for _, x in { -17, 17 } do
-				Effets.nuages((cf * CF(x, -4.4 * GRAND, 6)).Position, base.LookVector * -8, 1, sol.sol2, 1.6)
+			for _, w in { -9, 9 } do
+				Effets.nuages(Monde.point(la.X + w, 0.8, la.Z - 6).Position, base.LookVector * -8, 1, sol.sol2, 1.5)
 			end
 		end
 		if t - dernierDe > 0.13 then
@@ -436,60 +482,122 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 			surgir(tChance)
 			table.remove(bonus, 1)
 		end
-		-- la caméra part de derrière le joueur, glisse doucement du côté du pouce, puis revient dans l'axe
-		local cote = math.sin(math.min(1, t / duree) * math.pi) * -36
-		cote *= 0.32 + 0.68 * math.clamp((z - Config.DEPART_COULOIR + 60) / 90, 0, 1) -- au-dessus de l'avenue, on reste entre les arbres
-		local v = Bestiaire.doux(t / 1.4)
-		local vue = CFrame.lookAt(Monde.point(cote, 10 + 13 * v - math.abs(cote) * 0.2, z - 42 - 20 * v + math.abs(cote) * 1.36).Position, Monde.point(cote * 0.12, 9.5, z + 15).Position)
-		return vue, 72
+		-- La caméra : devant lui au départ, elle le laisse passer et se cale derrière, du côté du pouce ; elle suit ses virages avec
+		-- retard, s'éloigne quand il accélère, puis se resserre au ras du sol pour la plongée.
+		local suit = 1 - math.exp(-dt * 5)
+		cote += (la.X - cote) * suit
+		pente += ((la.Y - 5.4 * GRAND) - pente) * suit
+		if not flanc then -- elle part du côté où était la caméra du coup : jamais de demi-tour
+			local ici = workspace.CurrentCamera.CFrame.Position
+			flanc = if (Monde.point(-20, 5, la.Z).Position - ici).Magnitude <= (Monde.point(20, 5, la.Z).Position - ici).Magnitude then 1 else -1
+		end
+		local depart = Bestiaire.doux(x * duree / (if flanc == 1 then 0.95 else 1.25))
+		local angle = 2.1 * flanc * (1 - depart) + (0.5 + 0.12 * math.sin(t * 0.8)) * depart
+		angle *= 0.4 + 0.6 * math.max(libre, 1 - depart) -- entre les arbres de l'avenue, elle reste dans l'axe
+		local leve = if flanc == 1 then 0 else math.sin(depart * math.pi) -- elle passe par-dessus et derrière lui
+		local loin = 24 + 11 * depart * math.min(1, vite) + 2 * plonge + 3 * leve
+		local vue = CFrame.lookAt(
+			Monde.point(cote * 0.75 - math.sin(angle) * loin, math.max(4.5, 5.4 * GRAND + pente * 0.8 + 9.5 * depart - 3 * (1 - depart) - 1 * plonge + 6 * leve), la.Z - math.cos(angle) * loin).Position,
+			Monde.point(cote * 0.85 + (la.X - cote) * 0.5, la.Y + 0.8 - 1.5 * plonge, la.Z + 9 * depart * (1 - plonge)).Position
+		)
+		return vue * A(0, 0, 0.05 * tournant), 58 + 22 * depart * math.min(1, vite) - 8 * plonge
 	end
 
-	Effets.cadrer(function(dt)
+	local repere = false
+	local function plan(dt: number): (CFrame, number)
 		t += dt
 		if phase == "vol" then
 			if passer and t > 0.5 or t >= duree then
 				t = math.max(t, duree)
-				local cf, champ = vol()
+				local cf, champ = vol(dt)
 				passer = false
 				phase, t = "oeuf", 0
+				sortie = { cf = cf, champ = champ, t = 0, duree = 0.85 }
 				scene:ClearAllChildren()
 				Monde.passage(nil)
-				Effets.nuages((arrivee * CF(0, 1, 0)).Position, Vector3.zero, 10, biome.sol, 0.8)
-				Effets.secouer(0.6)
+				Effets.vitesse(0)
+				Lumiere.vedette(0.4)
+				Monde.scene(arrivee.Position, 44)
+				-- l'impact : le sol se soulève en couronne, les briques volent et retombent
+				Effets.sol = arrivee.Position.Y
+				Effets.solSouleve(arrivee, 9, biome.sol, false, 1.1)
+				Effets.onde(arrivee * CF(0, 0.6, 0) * A(math.pi / 2, 0, 0), 2, 26, couleur, 0.6)
+				Effets.nuages((arrivee * CF(0, 1, 0)).Position, Vector3.zero, 12, biome.sol, 1.7)
+				Effets.particules("briques", 16, arrivee * CF(0, 1.5, 0) * HAUT, biome.sol2, arrivee.Position.Y)
+				Effets.particules("cailloux", 10, arrivee * CF(0, 1, 0) * HAUT, biome.sol, arrivee.Position.Y)
+				Effets.secouer(0.9)
+				Effets.pousser(12)
 				Sons.jouer("explosion", 1.2, 0.6)
 				pondre()
 				return cf, champ
 			end
-			return vol()
+			return vol(dt)
 		elseif phase == "oeuf" then
-			-- une étape par taille : l'œuf grossit d'un cran à chaque fois
-			local nb = gagnee.taille
-			local voulu = math.min(nb, 1 + math.floor(math.max(0, t - 0.45) / 0.5))
+			-- l'œuf jaillit du cratère, retombe et s'écrase, puis chaque cran le fait sauter, grossir et changer de couleur
+			local POSE, PAS = 0.95, 0.46
+			local voulu = math.clamp(math.floor((t - POSE - 0.12) / PAS) + 1, 0, #crans)
 			if voulu ~= etape then
-				etape = voulu
-				tOeuf.Text = if etape == 1 then rarete.nom else Creatures.tailles[etape].nom .. " !"
-				tSur.Text = Economie.pourcent(Creatures.taux(Creatures.raretes, d.chance)[fiche.rarete])
-				tOeuf.TextColor3 = if etape == 1 then rarete.couleur else K.jaune
+				etape, tCran = voulu, t
+				local q = crans[etape]
+				local haut = etape / #crans
+				fOeuf.Visible = true
+				tOeuf.Text, tSur.Text, tOeuf.TextColor3 = q.nom, q.part, q.couleur
 				surgir(tOeuf)
-				Sons.jouer("tic", 0.8 + etape * 0.25)
+				teindreOeuf(q.couleur)
+				Effets.onde(arrivee * CF(0, 0.5, 0) * A(math.pi / 2, 0, 0), 1.5, 9 + 5 * haut, q.couleur, 0.5)
+				Effets.solSouleve(arrivee, 4.5 + 3 * haut, biome.sol, true, 0.35)
+				Effets.particules("briques", 3 + etape, arrivee * CF(0, 1, 0) * HAUT, q.couleur, arrivee.Position.Y)
+				Effets.eclat((arrivee * CF(0, 2.2 * q.e, 0)).Position, 4 + 2 * haut, q.couleur, 0.4)
+				Effets.pousser(-3 - 2 * haut)
+				Effets.secouer(0.25 + 0.3 * haut)
+				Lumiere.vedette(0.4 + 0.4 * haut)
+				Sons.jouer("tic", 0.8 + etape * 0.16)
+				Sons.jouer("grave", 0.8 + etape * 0.1, 0.5)
 			end
-			local e = Creatures.tailles[etape].echelle * math.min(1, t / 0.2)
-			local fini2 = 0.45 + 0.5 * nb
-			local agite = math.sin(t * 9) * (0.03 + 0.07 * math.clamp(t / fini2, 0, 1))
-			poserOeuf(arrivee * CF(0, math.abs(math.sin(t * 4.5)) * 0.25, 0) * A(0, 0, agite), math.max(0.05, e))
-			local r = 6 + 5 * Creatures.tailles[etape].echelle
-			local cf = CFrame.lookAt((arrivee * CF(-r * 0.35, r * 0.35 + 1.5, r)).Position, (arrivee * CF(0, 2 * e, 0)).Position)
-			if t >= fini2 or passer then
+			local q, avant = crans[math.max(1, etape)], crans[math.max(1, etape - 1)]
+			local fini2 = POSE + 0.12 + PAS * #crans + 0.55
+			local s = t - tCran
+			local e, y, etire = q.e, 0, 1
+			if t < POSE then -- saut en cloche, étiré par la vitesse
+				local v = math.clamp((t - 0.16) / (POSE - 0.16), 0, 1)
+				y = 4 * 9 * v * (1 - v) - 5 * (1 - math.min(1, v * 6))
+				etire = 1 + 0.24 * math.abs(1 - 2 * v)
+				e *= 0.5 + 0.5 * math.min(1, v * 1.6)
+			elseif etape == 0 then
+				etire = 1 - 0.3 * ressort(t - POSE, 15, 7)
+			else
+				local r = ressort(s, 17, 7)
+				e = q.e + (avant.e - q.e) * r
+				etire = 1 + 0.2 * math.exp(-s * 6) * math.sin(s * 17)
+				y = math.max(0, 1.1 * math.sin(math.min(1, s / 0.26) * math.pi)) * q.e
+			end
+			local presse = Bestiaire.doux((t - fini2 + 0.55) / 0.5) -- il se gonfle et tremble avant de s'ouvrir
+			local tremble = math.sin(t * 34) * 0.05 * presse
+			poserOeuf(arrivee * CF(0, y, 0) * A(0, t * 0.7, 0) * A(0, 0, tremble + 0.03 * math.sin(t * 3)), math.max(0.05, e * (1 + 0.1 * presse)), etire)
+			local part = etape / #crans
+			eclairer(arrivee * CF(0, y + 2.2 * e, 0), 3 * e, 0.85 * math.min(1, t / 0.5))
+			colonne(if etape == 0 then 0 else (0.4 + 0.6 * part) * (0.75 + 0.5 * math.exp(-s * 5)) + 0.3 * presse, (3 + 4 * part) * e * (1 + 0.7 * math.exp(-s * 7)), q.couleur)
+			local r = 13 + 6.5 * e - 2.5 * presse
+			local tour = 0.62 - 0.07 * t
+			local cf = CFrame.lookAt((arrivee * CF(math.sin(tour) * r, 2.2 + r * 0.13, math.cos(tour) * r)).Position, (arrivee * CF(0, 2.5 * e + y * 0.35, 0)).Position)
+			local champ = 56
+			if t >= fini2 or passer and t > 0.4 then
 				passer = false
+				local final = crans[#crans].e
 				if Revelation.duree(fiche.rarete) > 0 then -- très rare : une animation avant de voir la créature
+					sortie = { cf = cf, champ = champ, t = 0, duree = 0.7 }
 					phase, t = "rare", 0
 					fOeuf.Visible, fChance.Visible = false, false
-					rare = Revelation.commencer(fiche.rarete, scene, arrivee, poserOeuf, Creatures.tailles[nb].echelle, construireOnde)
+					teindreOeuf(rarete.couleur)
+					colonne(0, 1)
+					Lumiere.vedette(0.6)
+					rare = Revelation.commencer(fiche.rarete, scene, arrivee, poserOeuf, final, construireOnde, teindreOeuf)
 				else
+					sortie = { cf = cf, champ = champ, t = 0, duree = 0.55 }
 					eclore()
 				end
 			end
-			return cf, 60
+			return cf, champ
 		elseif phase == "rare" then
 			local cf, champ = rare(t)
 			if t < 0.5 then
@@ -509,52 +617,83 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 			end
 			if passer or t >= Revelation.dureeReveil(fiche.rarete) then
 				passer = false
+				sortie = { cf = cf, champ = champ, t = 0, duree = 1.1 }
 				eclore()
 			end
 			return cf, champ
 		end
-		-- révélation : la créature se pose sur son socle, qui tourne lentement
+		-- révélation : ombre chinoise au ras du sol, puis les couleurs, et une lente poussée vers elle
 		local s = t - tOuvert
-		local angle = -0.45 + s * 0.12
-		if bete.monstre then
-			angle = 0.05 + 0.35 * math.sin(s * 0.16) -- il fait face : la caméra ne passe jamais derrière lui
+		local vrai = s - devoile -- instant depuis que ses couleurs sont là
+		if devoiler and vrai >= 0 then
+			devoiler()
+			devoiler = nil
 		end
-		local r = if bete.monstre then math.min(math.max(bete.haut * 2.3, bete.large * 2.6), 104) else bete.rayon * 4.7
-		local milieu = estrade * CF(0, bete.haut * (if bete.monstre then 0.74 else 0.55), 0)
-		local vue = CFrame.lookAt((milieu * CF(math.sin(angle) * r, bete.haut * (if bete.monstre then -0.3 else 0.35), math.cos(angle) * r)).Position, milieu.Position)
-		if s > 0.5 and not tRevenu.Visible then
+		local monstre = bete.monstre
+		local angle = if monstre then 0.05 + 0.35 * math.sin(s * 0.16) else 0.52 - 0.3 * Bestiaire.doux(s / 6) - s * 0.012 -- le monstre fait face : la caméra ne passe jamais derrière lui
+		local pousse = Bestiaire.doux(s / 3.4)
+		local r = if monstre then math.min(math.max(bete.haut * 2.3, bete.large * 2.6), 104) else bete.rayon * (5.4 - 0.9 * pousse)
+		local milieu = estrade * CF(0, bete.haut * (if monstre then 0.74 else 0.62), 0)
+		local oeil = milieu * CF(math.sin(angle) * r, bete.haut * (if monstre then -0.3 else 0.3 * pousse - 0.24), math.cos(angle) * r)
+		local vue = CFrame.lookAt(oeil.Position, milieu.Position)
+		fCarte.Visible = vrai >= 0
+		fSuite.Visible = vrai >= 0
+		if vrai > 0.5 and not tRevenu.Visible then
 			tRevenu.Visible, fNouvelle.Visible = true, inedite
 		end
-		if fiche.rarete == 3 and s > prochainEclat then -- pluie de confettis tant qu'on admire une EPICO
-			prochainEclat = s + 1.3
-			Effets.particules("confettis", 10, milieu * CF((math.random() - 0.5) * r, bete.haut * 0.6, 0) * A(-1.2, 0, 0), rarete.couleur)
+		if fiche.rarete == 3 and vrai > prochainEclat then -- pluie de confettis tant qu'on admire une EPICO
+			prochainEclat = vrai + 1.6
+			Effets.particules("confettis", 9, milieu * CF((math.random() - 0.5) * r, bete.haut * 0.6, 0) * A(-1.2, 0, 0), rarete.couleur, arrivee.Position.Y)
 		end
-		tNom.MaxVisibleGraphemes = if s > 1 then -1 else math.floor(s * 26)
+		tNom.MaxVisibleGraphemes = if vrai > 1 then -1 else math.max(0, math.floor(vrai * 26))
 		arcNom.Rotation = s * 20 % 360
-		if not parle and s > 1.4 then
+		if not parle and vrai > 1.4 then
 			parle = true
 			tReplique.Text = Repliques[gagnee.id]
 			fReplique.Visible = true
 			surgir(bulle)
-			if not bete.monstre then
+			if not monstre then
 				Sons.parler(tReplique.Text, 1.7 - bete.haut * 0.08)
 			end
 		end
-		-- elle jaillit, rebondit comme un ressort, puis se met à danser
-		if bete.monstre then
+		if eclosion then -- la moitié haute saute en tournant, celle du bas s'enfonce avec le socle qui se lève
+			local e = eclosion.e
+			if s < 1.1 then
+				local fond = Bestiaire.doux((s - 0.12) / 0.5)
+				local saut = arrivee * CF(1.5 * s * e, 15 * s - 13 * s * s, -9 * s) * A(-4.2 * s, 0, -2.6 * s)
+				poserOeuf(arrivee * CF(0, -3 * e * fond, 0), e * 1.08 * (1 - 0.35 * fond), 1, saut)
+				colonne((1 - Bestiaire.doux(s / 0.9)) * 1, 8 * e * (1 + s), rarete.couleur)
+			else
+				eclosion = nil
+				poserOeuf(CF(0, -400, 0), 0.05, 1)
+				colonne(0, 1)
+			end
+		end
+		-- elle jaillit du socle, dépasse, se pose comme un ressort, puis se met à danser
+		if monstre then
 			Bestiaire.poser(bete, estrade * A(0, math.pi + 0.25, 0), 1)
 		else
-			local danse, etire = Bestiaire.danse(gagnee.id, s, Creatures.tailles[gagnee.taille].echelle * Config.ECHELLE_CREATURES)
-			local w = Bestiaire.doux((s - 1.1) / 0.5)
-			local ressort = 1 + 0.16 * math.exp(-s * 3.6) * math.sin(s * 8 + 0.6)
-			Bestiaire.poser(bete, estrade * CF(0, math.max(0, 1 - s * 3) * bete.haut * 0.5, 0) * A(0, math.pi + 0.25, 0) * CFrame.identity:Lerp(danse, w), ressort + (etire - ressort) * w)
+			local plein = bete.rayon * 1.25
+			local leve = 1 - ressort(s - 0.1, 8, 7) -- le socle monte en ressort
+			poserSocle(arrivee * CF(0, plein * 0.17 * math.min(leve, 1.1) - (if s < 0.1 then 2 else 0), 0) * A(0, s * 0.25, 0), plein * math.max(0.05, leve))
+			silhouette(1 - Bestiaire.doux(vrai / 0.3))
+			local face = CFrame.lookAt(milieu.Position, oeil.Position) * A(0, math.pi, 0)
+			poserRayons(face * CF(0, 0, -bete.rayon * 1.5), r * 0.72, Bestiaire.doux((s - 0.25) / 0.5) * (if vrai < 0 then 0.55 else 1), s * 0.09)
+			eclairer(estrade * CF(0, bete.haut * 0.55, 0), bete.rayon, if vrai < 0 then 0.25 * (1 - Bestiaire.doux(s / 0.3)) else Bestiaire.doux(vrai / 0.35))
+			local danse, etire = Bestiaire.danse(gagnee.id, vrai, Creatures.tailles[gagnee.taille].echelle * Config.ECHELLE_CREATURES)
+			local w = Bestiaire.doux((vrai - 0.7) / 0.6)
+			local v = s - 0.16
+			local sort = ressort(v, 9, 5.5) -- 1 : encore sous le socle ; négatif : au-dessus
+			local saut = if v < 0 then -bete.haut * 1.25 else -bete.haut * 1.25 * math.max(0, sort) + bete.haut * 0.9 * math.max(0, -sort)
+			local forme = 1 + (if v < 0 then 0 else 0.3 * math.exp(-v * 4.5) * math.cos(v * 9 + 0.4)) + 0.12 * math.exp(-math.max(0, vrai) * 6) * math.sin(math.max(0, vrai) * 16)
+			Bestiaire.poser(bete, estrade * CF(0, saut, 0) * A(0, math.pi + 0.25, 0) * CFrame.identity:Lerp(danse, w), forme + (etire - forme) * w)
 		end
-		for _, q in socle do
-			q.o.CFrame = arrivee * A(0, s * 0.2, 0) * q.cf
-		end
-		if s < 0.35 then
+		if vrai < 0.35 then
+			if passer and vrai < 0 then
+				tOuvert -= -vrai -- un clic pendant l'ombre la dévoile tout de suite
+			end
 			passer = false
-		elseif passer or s > (if bete.monstre then 14 else 9) then
+		elseif passer or vrai > (if bete.monstre then 14 else 9) then
 			passer = false
 			if seconde then -- second œuf
 				gagnee, inedite, seconde = seconde, d.doubleNouvelle, nil
@@ -567,13 +706,33 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 					f.Visible = false
 				end
 				phase, t, etape = "oeuf", 0, 0
+				Lumiere.vedette(0.4)
 				pondre()
 			else
 				task.defer(terminer)
 			end
 		end
-		return vue, 50
-	end)
+		return vue, 50 - 3 * pousse
+	end
+	Effets.cadrer(function(dt)
+		local cf, champ = plan(dt)
+		if sortie then -- glisse depuis le plan d'avant, sans coupe
+			sortie.t += dt
+			local v = Bestiaire.doux(sortie.t / sortie.duree)
+			cf, champ = sortie.cf:Lerp(cf, v), sortie.champ + (champ - sortie.champ) * v
+			if v >= 1 then
+				sortie = nil
+			end
+		end
+		if phase ~= "vol" then
+			local but = if bete then (estrade * CF(0, bete.haut * 0.5, 0)).Position else (arrivee * CF(0, 3, 0)).Position
+			Monde.degager(cf.Position, but)
+		elseif not repere and t > duree * 0.6 then
+			repere = true
+			Monde.reperer(arrivee.Position)
+		end
+		return cf, champ
+	end, 0.35)
 end
 
 function Voyage.arreter()
