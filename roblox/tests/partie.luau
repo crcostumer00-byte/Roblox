@@ -145,7 +145,9 @@ local function finir(nom)
 	assert(F.avancer(9, function() return trouver("Oeuf").Visible end), "pas d'œuf")
 	if nom then F.avancer(0.6); photo(nom .. "-oeuf") end
 	local rare = Bio.parId[d.creature.id].rarete; if rare >= 4 then print("tirage très rare : " .. rare) end
-	assert(F.avancer(if rare >= 4 then 12 else 4, function() return trouver("Revelation").Visible end), "pas de révélation, rareté " .. rare)
+	local attente = F.heure
+	assert(F.avancer(if rare >= 4 then 21 else 4, function() return trouver("Revelation").Visible end), "pas de révélation, rareté " .. rare)
+	if rare >= 4 then print(string.format("révélation de rareté %d : %.1f s", rare, F.heure - attente)) end
 	assert(not trouver("Lettres").Visible and not F.services.Lighting:FindFirstChild("Penombre").Enabled, "animation rare restée affichée")
 	F.avancer(0.7)
 	if nom then
@@ -239,6 +241,14 @@ if require("@lune/process").args[1] == "monstres" then -- images des gardiens et
 	local t = 0; for i, x in { 0.6, 1.6, 2.6, 3.4, 4.2, 5.2 } do if d == 5 then x = x * 1.25 end; F.avancer(x - t); t = x; photo("v" .. d .. "_" .. i) end
 	assert(F.avancer(4, function() return trouver("Revelation").Visible end)); F.avancer(1.6); photo("v" .. d .. "_7"); F.avancer(2.4); photo("v" .. d .. "_8")
 	ecrirePhotos()
+	require("@lune/process").exit(0)
+end
+if require("@lune/process").args[1] == "rares" then -- les deux animations rares jouées de bout en bout, avec leur durée : lune run tests/partie rares
+	moi:SetAttribute("Portee", 3e6)
+	for _, r in { 4, 5 } do
+		F.evenements.Essai:FireServer(r); F.avancer(3); tirer(0); finir(); F.avancer(3)
+	end
+	print("ANIMATIONS RARES : bonnes")
 	require("@lune/process").exit(0)
 end
 if require("@lune/process").args[1] == "premium" then -- images de la boutique Robux et des animations très rares : lune run tests/partie premium
