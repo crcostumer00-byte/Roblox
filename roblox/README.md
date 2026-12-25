@@ -19,7 +19,7 @@ Village japonais au coucher de soleil : place et grand arbre, rue du marché, bo
 - `src/serveur` : `Serveur` décide de tout, `Sauvegarde`, `Classement` (scores de tous les joueurs), `Carte` (sol, limites et collisions du village selon `Plan`).
 - `src/client` : `Client` (déroulé), `Visee` (lunette), `Voyage` (onde, dés, révélation), `Monde` (couloir des biomes),
   `Ville` (village, grand-rue, montagnes, cascades et ciel ; modèles sculptés `v-*`, pièces simples si Roblox les refuse),
-  `Bestiaire` (créatures), `Enclos`, `Interface` (boîte à outils « bonbon arc-en-ciel » et écran de jeu), `Etal` (grille et vitrine communes aux deux boutiques), `Frise` (les dix mondes), `Reglages`, `Boutique`, `Index`, `MesCreatures`, `MesQuetes`, `Mondes` (barre du haut, paliers, taux de drop), `Palmares` (classement), `Poing`, `Spectacle`, `Effets`, `Sons`.
+  `Bestiaire` (créatures), `Enclos`, `Interface` (boîte à outils « bonbon arc-en-ciel » et écran de jeu), `Etal` (grille et vitrine communes aux deux boutiques), `Frise` (les dix mondes), `Reglages`, `Boutique`, `Index`, `MesCreatures`, `MesQuetes`, `Mondes` (barre du haut, paliers, taux de drop), `Palmares` (classement), `Poing`, `Spectacle`, `Effets`, `Sons`, `Musique`.
 - `modeles/` : scripts Blender du village en haute définition (textures peintes, 2,9 millions de triangles). `outils/sculpture/ville.py` les allège, copie leurs couleurs sur les triangles et écrit `src/modeles/v-*.txt` : `python3 ville.py [nom…]`. `outils/attaques/apercu/ecran.cjs` : image de l'écran hors Roblox.
 
 - `outils/sculpture/` : sculptures Blender (gants, plantes, falaises). `lune run outils/sculpture/exporter`, puis `python3 modeles.py [nom…]` dans ce dossier (`pip install bpy numpy scikit-image`) ; image : `python3 montrer.py sortie.png nom…`.
@@ -68,5 +68,7 @@ Tester hors Studio : `sh tests/lancer.sh`
 ## Crédits
 
 - Attaques : animations originales, écrites en poses clés par script.
-- Sons : effets « (SFX) » publiés par Roblox sur le Creator Store, avec secours `rbxasset://sounds/`.
+- `client/Sons` : environ 100 effets « (SFX) » du catalogue gratuit de Roblox (Pro Sound Effects). La table `FICHIERS` donne pour chacun la force voulue, puis par enregistrement : numéro, volume mesuré, départ utile, sommet. Pour changer un son : remplacer son numéro et ses mesures. `Sons.monter` fait tomber le sommet d'une montée pile sur le coup, `Sons.trainee` suit la vitesse du poing, `Sons.dire` fait parler les créatures (voix de synthèse de Roblox : italienne pour le nom, française pour la réplique).
+- `client/Musique` : un morceau (APM, catalogue gratuit) par moment du jeu : village, entraînement, voyage, LEGENDARIO, DIVINO. Elle s'étouffe pendant la visée et baisse sous les gros chocs.
+- `lune run tests/partie sons 5 Final` : partition d'un coup, seconde par seconde (rareté, attaque).
 - Décor : modèles originaux faits dans Blender par script. Effets et interface : dessinés par le code.

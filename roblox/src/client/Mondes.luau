@@ -251,7 +251,14 @@ function Mondes.maj(libre: boolean)
 	end
 	table.insert(lots, `CHANCE +{math.floor(#franchis * Paliers.CHANCE * 100 + 0.5)} %`)
 	Interface.annoncer(table.concat(lots, "  •  "), K.argent)
-	Sons.jouer("achat", if fini then 0.8 else 1.1)
+	Sons.jouer("magie", if fini then 0.9 else 1.1)
+	Sons.jouer("pieces")
+	Sons.melodie(if fini then { 0, 2, 4, 5, 7, 9, 10 } else { 0, 2, 4, 5 }, 0.09)
+	if fini then
+		Sons.jouer("gloire")
+		Sons.jouer("foule")
+		task.delay(0.6, Sons.jouer, "fanfare")
+	end
 end
 
 -- L'onde s'est arrêtée avant le monde en cours : la barre n'a pas bougé, on dit pourquoi.

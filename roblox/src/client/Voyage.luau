@@ -22,6 +22,7 @@ local Maillages = require(script.Parent.Maillages)
 local Monde = require(script.Parent.Monde)
 local Revelation = require(script.Parent.Revelation)
 local Scene = require(script.Parent.Scene)
+local Musique = require(script.Parent.Musique)
 local Sons = require(script.Parent.Sons)
 local K = Interface.COULEURS
 local creer, texte = Interface.creer, Interface.texte
@@ -127,6 +128,7 @@ function Voyage.verdict(precision: number)
 	Interface.envoler((if aura > 0 then "+" else "") .. aura .. " AURA", if aura > 0 then K.jaune else K.gris, 0.5, 0.42)
 	tVerdict.TextColor3 = COULEUR_VERDICT[v]
 	arc.Enabled = v == "PARFAIT"
+	Sons.verdict(v)
 	fVerdict.Visible = true
 	surgir(tVerdict)
 	task.delay(1, function()
@@ -254,6 +256,19 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 		Bestiaire.pret(seconde.id)
 	end
 
+	-- le son du voyage : la traînée gronde, les tambours battent, et les voix se préparent
+	local trainee = Sons.trainee()
+	Musique.mettre("voyage")
+	local paroles = {}
+	for _, c in { gagnee, seconde } do
+		local geant = Bestiaire.geant(c.id)
+		for i, q in { Creatures.nom(c), Repliques[c.id] } do
+			table.insert(paroles, q)
+			Sons.preparer(q, geant, i == 2)
+		end
+	end
+	local presse1, tombes = false, 0
+
 	local function terminer()
 		Voyage.arreter()
 		fini()
@@ -267,6 +282,10 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 			Effets.vitesse(0)
 			Lumiere.vedette(0)
 			Revelation.finir()
+			trainee.finir(0.3)
+			for _, q in paroles do
+				Sons.oublier(q)
+			end
 			for _, f in { bandes, fBiome, fDes, fOeuf, fCarte, fNouvelle, fChance, fReplique, fSuite } do
 				f.Visible = false
 			end
@@ -286,7 +305,9 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 		montrerChance(chance)
 		surgir(q.cadre)
 		surgir(tChance)
-		Sons.jouer("de", 0.8 + math.log(chance, 2) * 0.08)
+		Sons.jouer("tic", 1.2, 1.4)
+		Sons.jouer("note", Sons.gamme(tombes), 0.8)
+		tombes += 1
 	end
 
 	-- Le modèle de la créature gagnée, posé sur lieu.
@@ -320,6 +341,11 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 	local devoiler: any = nil
 	local function eclore()
 		phase, tOuvert = "carte", t
+		if fiche.rarete >= 4 then
+			Musique.baisser(0.5, 1)
+		else
+			Musique.mettre(nil, 0.5) -- la petite mélodie de la créature passe toute seule
+		end
 		parle, prochainEclat = false, 0.6
 		fOeuf.Visible, fBiome.Visible, fChance.Visible = false, false, false
 		silhouette, poserSocle, eclosion, devoiler = nil, nil, nil, nil
@@ -354,7 +380,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 				local a = i * 2.4
 				Effets.particules("briques", 1, arrivee * CF(0, 2.6 * eclosion.e, 0) * A(0, a, 0) * A(-0.7, 0, 0), if i % 3 == 0 then rarete.couleur else biome.plante2:Lerp(BLANC, 0.55), arrivee.Position.Y)
 			end
-			Sons.jouer("explosion", 1.5, 0.6)
+			Sons.eclore()
 			devoiler = function()
 				Lumiere.vedette(0.42)
 				Effets.onde(centre * A(math.pi / 2, 0, 0) * CF(0, 0, haut * 0.3), r * 0.4, r * 2.8, rarete.couleur, 0.55)
@@ -384,9 +410,14 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 			end
 			Sons.revelation(fiche.rarete)
 			surgir(tNom)
-			if not bete.monstre then
-				Sons.parler(tNom.Text, 1.9 - haut * 0.09)
+			if bete.monstre then
+				Sons.rugir(haut, 0.8)
 			end
+			task.delay(0.35, function()
+				if phase == "carte" then
+					Sons.dire(Creatures.nom(gagnee), if bete.monstre then 0.7 else 1.9 - haut * 0.09)
+				end
+			end)
 			Interface.envoler("+$" .. Economie.format(d.prime), K.argent, 0.5, 0.7, "argent")
 		end
 	end
@@ -395,7 +426,9 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 	local function pondre()
 		poserOeuf, teindreOeuf = Scene.oeuf(scene, biome.plante2:Lerp(BLANC, 0.62), Creatures.raretes[1].couleur)
 		colonne = Effets.faisceau(scene, arrivee, 90, Creatures.raretes[1].couleur)
-		crans, etape, tCran = {}, 0, 0
+		crans, etape, tCran, presse1 = {}, 0, 0, false
+		task.delay(0.1, Sons.jouer, "sifflet", 1.1)
+		task.delay(1, Sons.jouer, "boing", 0.85)
 		rang, vRang = 1, 0
 		eclairer = Scene.projecteurs(scene, Creatures.raretes[fiche.rarete].couleur)
 		local taux2 = Creatures.taux(Creatures.raretes, d.chance)
@@ -426,7 +459,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 			puce.BackgroundColor3 = if ici == 0 then K.orange else Frise.vive(sol.sol)
 			carreOeuf.BackgroundColor3 = puce.BackgroundColor3
 			surgir(tBiome)
-			Sons.jouer("souffle", 0.8 + ici * 0.06, 0.7)
+			Sons.monde(ici)
 		end
 		-- frise et distance : la rue compte comme le départ du premier monde
 		local place = math.clamp((z - Config.DEPART_COULOIR) / (Monde.profondeur(2, 0) - Monde.profondeur(1, 0)), 0, #Biomes.liste)
@@ -452,6 +485,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 		local cf = CFrame.lookAt(Monde.point(la.X, la.Y, la.Z).Position, Monde.point(plus.X, plus.Y, plus.Z + 0.01).Position)
 		local tournant = math.cos(x * duree * 1.5) * libre * (1 - plonge)
 		avancerOnde(cf * A(0, 0, -0.42 * tournant), t)
+		trainee.suivre(vite, tournant, plonge)
 		Monde.passage(cf.Position)
 		Effets.vitesse(math.clamp((vite - 0.55) * 1.7, 0, 1) * (1 - plonge))
 		if t - derniereTrace > 0.24 and la.Y < 16 then -- la poussière se soulève quand il rase le sol
@@ -476,6 +510,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 		while bonus[1] and t >= bonus[1][1] do
 			chance *= bonus[1][2]
 			montrerChance(chance, bonus[1][3])
+			Sons.jouer("magie", 1 + 0.08 * tombes, 0.8)
 			surgir(tChance)
 			table.remove(bonus, 1)
 		end
@@ -524,7 +559,12 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 				Effets.particules("cailloux", 10, arrivee * CF(0, 1, 0) * HAUT, biome.sol, arrivee.Position.Y)
 				Effets.secouer(0.6)
 				Effets.pousser(5)
-				Sons.jouer("explosion", 1.2, 0.6)
+				trainee.finir(0.2)
+				Musique.baisser(0.5, 0.5)
+				Sons.jouer("explosion", 0.95)
+				Sons.jouer("grave", 0.9)
+				Sons.jouer("eboulis", 1, 1.1)
+				Sons.jouer("gravats", 1)
 				pondre()
 				return cf, champ
 			end
@@ -543,8 +583,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 				Effets.onde(arrivee * CF(0, 0.5, 0) * A(math.pi / 2, 0, 0), 1.5, 10 + 5 * haut, q.couleur, 0.8)
 				Effets.particules("briques", 2 + etape, arrivee * CF(0, 1, 0) * HAUT, q.couleur, arrivee.Position.Y)
 				Lumiere.vedette(0.4 + 0.4 * haut)
-				Sons.jouer("tic", 0.8 + etape * 0.16)
-				Sons.jouer("grave", 0.8 + etape * 0.1, 0.5)
+				Sons.cran(etape, #crans)
 			end
 			rang, vRang = Effets.suivre(rang, vRang, math.max(1, etape), 8.5, math.min(dt, 0.05))
 			local bas = math.clamp(math.floor(rang), 1, math.max(1, #crans - 1))
@@ -567,6 +606,10 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 			local battre = if etape > 0 then Effets.choc(s, 4) else 0
 			etire += 0.07 * battre
 			local presse = Bestiaire.doux((t - fini2 + 0.8) / 0.75) -- il se gonfle et frémit avant de s'ouvrir
+			if presse > 0 and not presse1 then
+				presse1 = true
+				Sons.monter("aspire", 0.8, 1.2)
+			end
 			local tremble = math.sin(t * 15) * 0.035 * presse
 			poserOeuf(arrivee * CF(0, y, 0) * A(0, t * 0.7, 0) * A(0, 0, tremble + 0.03 * math.sin(t * 2)), math.max(0.05, e * (1 + 0.1 * presse + 0.04 * battre)), etire)
 			local montee = math.clamp((rang - 1) / math.max(1, #crans - 1), 0, 1) * Bestiaire.doux((pose - 0.1) / 0.6)
@@ -582,6 +625,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 				if Revelation.duree(fiche.rarete) > 0 then -- très rare : une animation avant de voir la créature
 					sortie = { cf = cf, champ = champ, t = 0, duree = 1.1 }
 					phase, t = "rare", 0
+					Musique.mettre(if fiche.rarete == 5 then "divino" else "legendario")
 					fOeuf.Visible, fChance.Visible = false, false
 					teindreOeuf(rarete.couleur)
 					colonne(0, 1)
@@ -650,9 +694,7 @@ function Voyage.jouer(d, base: CFrame, couleur: Color3, style, fini: () -> ())
 			tReplique.Text = Repliques[gagnee.id]
 			fReplique.Visible = true
 			surgir(bulle)
-			if not monstre then
-				Sons.parler(tReplique.Text, 1.7 - bete.haut * 0.08)
-			end
+			Sons.dire(tReplique.Text, if monstre then 0.7 else 1.7 - bete.haut * 0.08)
 		end
 		if eclosion then -- la moitié haute saute en tournant, celle du bas s'enfonce avec le socle qui se lève
 			local e = eclosion.e

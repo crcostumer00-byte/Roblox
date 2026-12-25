@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Repliques = require(ReplicatedStorage:WaitForChild("Partage").Repliques)
+local Sons = require(script.Parent.Sons)
 local Bestiaire = require(script.Parent.Bestiaire)
 local Interface = require(script.Parent.Interface)
 local CF, A = CFrame.new, CFrame.Angles
@@ -61,6 +62,9 @@ function Promeneurs.demarrer()
 			if arret ~= b.dit then
 				b.dit = arret
 				b.bulle(if arret then Repliques[b.id] else nil)
+				if arret and (b.pieces[1].CFrame.Position - camera).Magnitude < 75 then
+					Sons.parler(Repliques[b.id], 1.5, b.pieces[1], 0.8)
+				end
 			end
 			-- le passage de la marche à la danse se fait en fondu
 			b.danse = math.clamp(b.danse + (if arret then dt else -dt) * 3.5, 0, 1)

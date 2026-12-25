@@ -10,6 +10,7 @@ local Partage = ReplicatedStorage:WaitForChild("Partage")
 local Config = require(Partage.Config)
 local Economie = require(Partage.Economie)
 local Objets = require(Partage.Objets)
+local Sons = require(script.Parent.Sons)
 
 local rgb = Color3.fromRGB
 local NOIR, BLANC = rgb(44, 18, 88), Color3.new(1, 1, 1) -- « noir » : le violet très foncé des contours
@@ -215,6 +216,7 @@ function Interface.bouton(props, parent, couleur: Color3, legende: string, optio
 	end)
 	b.MouseButton1Down:Connect(function()
 		vers(taille, 0.06, Enum.EasingStyle.Quad, { Scale = 0.92 })
+		Sons.jouer("tic", 0.95 + math.random() * 0.1)
 	end)
 	b.MouseButton1Up:Connect(function()
 		vers(taille, 0.28, Enum.EasingStyle.Back, { Scale = 1.03 })
@@ -612,6 +614,7 @@ end
 local haut = creer("Frame", { Name = "Haut", AnchorPoint = V2(0.5, 0), Position = UDim2.new(0.5, 0, 0, 34), Size = px(760, 44), BackgroundTransparency = 1 }, racine)
 function Interface.ouvrir(nom: string?)
 	local ouverte = nil
+	local avant = Interface.ouverte()
 	for n, f in fenetres do
 		f.cadre.Visible = n == nom and not f.cadre.Visible
 		if f.cadre.Visible then
@@ -622,6 +625,11 @@ function Interface.ouvrir(nom: string?)
 			f.cadre.Position = f.place + (if f.droite then px(60, 0) else px(0, 26)) -- elle arrive en glissant
 			vers(f.cadre, 0.22, Enum.EasingStyle.Quad, { Position = f.place })
 		end
+	end
+	if ouverte then
+		Sons.jouer("ouvrir", 1.15)
+	elseif avant then
+		Sons.jouer("ouvrir", 0.8, 0.8)
 	end
 	voile.Visible = ouverte ~= nil and not ouverte.droite
 	jeu.Visible = etat == "libre" and not voile.Visible
@@ -929,6 +937,9 @@ function Interface.envoler(contenu: string, couleur: Color3, x: number, y: numbe
 	if icone then
 		Interface.icone(icone, { Size = px(36, 36), Position = px(20, 2) }, f)
 	end
+	if icone == "argent" then
+		Sons.jouer("pieces")
+	end
 	local t = texte({ Size = px(130, 40), Position = px(if icone then 60 else 30, 0), Text = contenu, TextColor3 = couleur, TextXAlignment = if icone then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center }, f, 3)
 	TweenService:Create(f, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = part(x + (math.random() - 0.5) * 0.03, y - 0.08) }):Play()
 	task.delay(0.45, function()
@@ -960,6 +971,7 @@ end
 -- Grande annonce courte au milieu du haut. Plusieurs annonces passent l'une après l'autre.
 local annonceLibre = 0
 local function montrerAnnonce(contenu: string, couleur: Color3)
+	Sons.jouer("ding")
 	local f = creer("Frame", { Name = "Annonce", AnchorPoint = CENTRE, Position = part(0.5, 0.29), Size = px(760, 60), BackgroundTransparency = 1, ZIndex = 9 }, racine)
 	local e = creer("UIScale", { Scale = echelles[1].Scale * 0.92 }, f)
 	local t = texte({ Size = part(1, 1), Text = contenu, TextColor3 = BLANC, ZIndex = 9 }, f, 5.5)

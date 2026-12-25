@@ -20,6 +20,8 @@ local carte = workspace:WaitForChild("Carte")
 while not carte:GetAttribute("Prete") do -- le serveur pose le village
 	carte:GetAttributeChangedSignal("Prete"):Wait()
 end
+local Musique = require(script.Parent.Musique)
+Musique.mettre("village", 3)
 local finirChargement = require(script.Parent.Chargement)() -- avant les autres modules : ils se servent des modèles
 
 local Bestiaire = require(script.Parent.Bestiaire)
@@ -130,6 +132,7 @@ local function consigne()
 	Interface.guider(chezSoi and index == "")
 end
 
+local bourdon: Sons.Boucle? = nil -- l'énergie qui monte pendant la visée
 local function changer(nouvel: string)
 	etat = nouvel
 	Interface.etat(if nouvel == "frappe" or nouvel == "voyage" then "cinema" else nouvel)
@@ -141,6 +144,19 @@ local function changer(nouvel: string)
 	end
 	Enclos.retenir(nouvel == "frappe" or nouvel == "voyage") -- la créature gagnée reste une surprise jusqu'à l'œuf
 	consigne()
+	-- la musique suit : étouffée pendant la visée, retenue pendant le coup, puis Voyage lance la sienne
+	Musique.etouffer(nouvel == "visee" or nouvel == "frappe")
+	if nouvel ~= "visee" and bourdon then
+		bourdon.finir(0.25)
+		bourdon = nil
+	end
+	if nouvel == "libre" then
+		Musique.mettre("village")
+	elseif nouvel == "entrainement" then
+		Musique.mettre("entrainement")
+	elseif nouvel == "frappe" then
+		Musique.baisser(0.35, 0.5)
+	end
 	if nouvel == "libre" then
 		Mondes.maj(true)
 		MesQuetes.annoncer()
@@ -182,9 +198,11 @@ local function viser(touche: InputObject?)
 	Poing.charger(personnage)
 	arme = false
 	Evenements.Viser:FireServer()
-	Sons.jouer("charge", 0.8)
+	Sons.jouer("fendre", 0.75)
+	Sons.jouer("energie", 0.8, 0.7)
 	Monde.toutMontrer(true)
 	changer("visee")
+	bourdon = Sons.boucle("champ")
 	Interface.objectif("")
 	Visee.ouvrir(base, touche, porteePour, moi:GetAttribute("PouvoirArme") == "temps")
 	Effets.cadrer(Visee.camera, 0.22)
@@ -214,7 +232,9 @@ local function toucheLegere(base: CFrame, personnage: Model)
 	end
 	local point = main.Position + base.LookVector * 0.6
 	Effets.couronne(point, -base.LookVector, 0.8, C.jaune)
-	Sons.jouer("choc", 1.3 + math.random() * 0.3, 0.5)
+	local ou = if personnage ~= moi.Character then point else nil
+	Sons.jouer("poing", 1.2 + math.random() * 0.25, 0.6, ou)
+	Sons.jouer("claque", 1.1 + math.random() * 0.2, 0.7, ou)
 end
 
 -- Le poing touche l'air : l'onde naît ici. Renvoie la durée de l'arrêt sur image.
@@ -228,7 +248,8 @@ local function contact(base: CFrame, personnage: Model, nom: string, precision: 
 	local sol = base * CFrame.new(base:PointToObjectSpace(point).X, 0, RECUL)
 	Poing.figer(personnage, gel)
 	Spectacle.contact(nom, face, sol, force)
-	Sons.depart(rang)
+	Sons.depart(rang, precision, if cestMoi then nil else point)
+	Sons.signature(nom, if cestMoi then nil else point)
 	if cestMoi then
 		task.delay(gel, Effets.secouer, 0.5 + force * 0.5)
 	end
@@ -263,7 +284,8 @@ local function prendreElan(personnage: Model, nom: string, sol: CFrame, suite: (
 	local duree = 1.25 + 0.15 * rang
 	local depart, e = os.clock(), Poing.echelle(personnage)
 	Spectacle.concentrer(nom, sol, duree)
-	Sons.jouer("charge", 1.3)
+	Sons.monter("puissance", duree, 1.05 - rang * 0.06)
+	Sons.jouer("energie", 0.7, 1.1)
 	energie.poing(0.3 + rang * 0.04)
 	Effets.cadrer(function()
 		local v = Bestiaire.doux((os.clock() - depart) / duree)
@@ -299,7 +321,7 @@ local function relacher()
 		if coup ~= numero then
 			return
 		end
-		Sons.elan(nom)
+		Sons.elan(nom, tContact)
 		Spectacle.jouer(personnage, nom, sol, Gants.sillage(moi), function()
 			return coup == numero
 		end)
@@ -373,6 +395,7 @@ Evenements.Onde.OnClientEvent:Connect(function(d)
 			task.delay(Voyage.duree(d.biome) + (if rarete == 5 then 16 else 11), function() -- tout le serveur l'entend
 				Interface.annoncer(`{joueur.Name} A RÉVEILLÉ {Economie.majuscules(Creatures.nom(c))} !`, Creatures.raretes[rarete].couleur)
 				Sons.rugir(if rarete == 5 then 46 else 34, if rarete == 5 then 0.5 else 0.3)
+				Sons.jouer("gong", 0.8, 0.6)
 			end)
 		end
 	end
@@ -415,6 +438,7 @@ local function coupEntrainement()
 	enchaine = if os.clock() - dernierEnchaine < 1.2 then enchaine % #Poing.ENTRAINEMENT + 1 else 1 -- droite, gauche, pied : un vrai enchaînement
 	dernierEnchaine = os.clock()
 	local coup = Poing.ENTRAINEMENT[enchaine]
+	Sons.jouer("fendre", 1.05 + enchaine % 3 * 0.1, 0.6)
 	Poing.frapper(personnage, coup, function() end, function()
 		if etat ~= "entrainement" then
 			return
@@ -424,7 +448,7 @@ local function coupEntrainement()
 			Effets.couronne(main.Position + base.LookVector * 0.4, -base.LookVector, 0.8, C.jaune)
 		end
 		Enclos.toucher(moi:GetAttribute("Emplacement"))
-		Sons.mannequin(niveau)
+		Sons.mannequin(niveau, enchaine)
 		local bonus = Objets.bonus(moi:GetAttribute("Attaques"), moi:GetAttribute("Gant")) * Economie.bonusIndex(moi:GetAttribute("Index"))
 		Interface.envoler("+" .. Economie.format(Economie.mannequins[niveau].gain * bonus * Premium.effets(moi, workspace:GetServerTimeNow()).entrainement), Interface.COULEURS.portee, 0.5 + math.random() * 0.12, 0.42, "portee")
 	end, 1.5)
@@ -503,10 +527,11 @@ Interface.surAppui = appuyer
 
 local function ameliorer(quoi: string, monnaie: string, prix: number?)
 	if prix and (moi:GetAttribute(monnaie) or 0) >= prix then
-		Sons.jouer("achat", 1.2)
+		Sons.jouer("achat")
+		Sons.jouer("equiper", 1.1, 0.8)
 		Evenements.Ameliorer:FireServer(quoi)
 	else
-		Sons.jouer("tic", 0.6)
+		Sons.jouer("refus", 0.6)
 	end
 end
 Boutique.surDe = function()
@@ -520,10 +545,14 @@ Boutique.surObjet = function(genre: string, id: string)
 	end
 	local r = Objets.acheter(genre, id, avoir) -- même règle que le serveur, pour répondre tout de suite par un son
 	if r then
-		Sons.jouer("achat", if r.Pieces then 0.9 else 1.4)
+		Sons.jouer("equiper", 1, 1)
+		if r.Pieces then
+			Sons.jouer("achat")
+			Sons.jouer("magie", 1, 0.8)
+		end
 		Evenements.Acheter:FireServer(genre, id)
 	else
-		Sons.jouer("tic", 0.6)
+		Sons.jouer("refus", 0.6)
 	end
 end
 Boutique.surEssai = function(rarete: number?)
@@ -536,7 +565,7 @@ end
 BoutiquePremium.surAction = function(action: string, id: string)
 	local o = Premium.parId[id]
 	local refuse = action == "cristaux" and (moi:GetAttribute("Cristaux") or 0) < o.cristaux or action == "equiper" and not Premium.CHAMPS[o.genre]
-	Sons.jouer(if refuse then "tic" else "achat", if refuse then 0.6 elseif action == "equiper" then 1.4 else 1)
+	Sons.jouer(if refuse then "refus" elseif action == "equiper" then "equiper" else "achat", if refuse then 0.6 else 1)
 	if not refuse then
 		Evenements.Premium:FireServer(action, id)
 	end
@@ -558,9 +587,10 @@ local function activerPouvoir()
 	elseif not Premium.equipe(moi, "pouvoir") then
 		return ouvrirPouvoirs()
 	elseif attentePouvoir() > 0 or (moi:GetAttribute("PouvoirArme") or "") ~= "" then
-		return Sons.jouer("tic", 0.6)
+		return Sons.jouer("refus", 0.6)
 	end
-	Sons.jouer("charge", 1.4)
+	Sons.jouer("energie", 1.1, 1.3)
+	Sons.jouer("magie", 1.15)
 	Evenements.Premium:FireServer("activer")
 end
 Interface.surPouvoir = activerPouvoir
@@ -590,16 +620,22 @@ moi:GetAttributeChangedSignal("PluieFin"):Connect(function()
 	Interface.annoncer(`PLUIE D'OR : ARGENT x{Premium.parId["or"].argent}`, K.jaune)
 end)
 MesCreatures.surAction = function(action: string, rang: number?)
-	Sons.jouer(if action == "vendre" or action == "toutVendre" then "achat" else "tic", 1.1)
+	local vente = action == "vendre" or action == "toutVendre"
+	Sons.jouer(if vente then "achat" else "bulle", 1.1)
+	if vente then
+		Sons.jouer("pieces")
+	end
 	Evenements.Creature:FireServer(action, rang)
 end
 MesQuetes.surReclamer = function(i: number)
 	local jour = Quetes.jour(workspace:GetServerTimeNow())
 	if Quetes.prete(Quetes.lire(moi:GetAttribute("Quetes"), jour), i) then -- même règle que le serveur
-		Sons.jouer("achat", if i == 4 then 0.8 else 1.2)
+		Sons.jouer("magie", if i == 4 then 0.9 else 1.1)
+		Sons.jouer("pieces")
+		Sons.melodie(if i == 4 then { 0, 2, 4, 5, 7 } else { 0, 2, 5 }, 0.08, 0.9)
 		Evenements.Reclamer:FireServer(i)
 	else
-		Sons.jouer("tic", 0.6)
+		Sons.jouer("refus", 0.6)
 	end
 end
 -- Barre du bas : choisir l'attaque, ou ouvrir la boutique si elle n'est pas achetée.
@@ -690,12 +726,17 @@ UserInputService.WindowFocusReleased:Connect(function()
 end)
 
 ---------------------------------------------------------------- à chaque image
-local dernierEvenement = 0
+local dernierEvenement, dernierBourdon = 0, 0
 RunService.RenderStepped:Connect(function(dt)
 	Interface.defiler(dt)
 	Interface.animer(os.clock())
 	if etat == "visee" and moi.Character then
-		Poing.reglerCharge(moi.Character, elan())
+		local e = elan()
+		Poing.reglerCharge(moi.Character, e)
+		if bourdon and os.clock() - dernierBourdon > 0.1 then
+			dernierBourdon = os.clock()
+			bourdon.regler(0.25 + 0.75 * e, 0.7 + 0.7 * e)
+		end
 	elseif etat == "entrainement" and maintenu then
 		coupEntrainement()
 	end
@@ -773,7 +814,9 @@ end
 
 local function retrouvailles()
 	if etat == "libre" and MesQuetes.absence() then
-		Sons.jouer("achat", 0.8)
+		Sons.jouer("achat")
+		Sons.jouer("pieces")
+		Sons.melodie({ 0, 2, 4 }, 0.1, 0.8)
 	end
 end
 moi:GetAttributeChangedSignal("GainAbsence"):Connect(function()
@@ -812,6 +855,7 @@ Lumiere.demarrer()
 Ville.construire(maBase() :: CFrame, Monde.surCiel)
 Corps.attendre(5)
 finirChargement()
+Musique.demarrer(Ville.cascades)
 Mouvement.demarrer()
 Plaques.demarrer()
 Geants.demarrer()

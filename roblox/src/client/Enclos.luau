@@ -11,6 +11,7 @@ local Config = require(Partage.Config)
 local Creatures = require(Partage.Creatures)
 local Economie = require(Partage.Economie)
 local Repliques = require(Partage.Repliques)
+local Sons = require(script.Parent.Sons)
 local Bestiaire = require(script.Parent.Bestiaire)
 local EffetsMonstres = require(script.Parent.EffetsMonstres)
 local Interface = require(script.Parent.Interface)
@@ -463,6 +464,9 @@ RunService.Heartbeat:Connect(function(dt)
 			local b = p.liste[math.random(1, math.max(1, #p.liste))]
 			if b and (b.cf.Position - camera).Magnitude < 120 then
 				b.bulle(Repliques[b.id])
+				if (b.cf.Position - camera).Magnitude < 75 then
+					Sons.parler(Repliques[b.id], if b.monstre then 0.7 else 1.5, b.pieces[1], 0.8)
+				end
 				task.delay(3.4, function()
 					if table.find(p.liste, b) then -- vendue entre-temps : sa bulle est partie avec elle
 						b.bulle(nil)

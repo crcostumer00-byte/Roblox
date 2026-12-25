@@ -74,7 +74,7 @@ local function de(o, nom)
 end
 F.signalDe = de
 for classe, noms in {
-	Instance = { "Destroying", "Changed", "DescendantAdded", "ChildAdded" }, GuiObject = { "InputBegan", "InputEnded", "MouseEnter", "MouseLeave" }, GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up" }, BasePart = { "Touched" },
+	Instance = { "Destroying", "Changed", "DescendantAdded", "ChildAdded" }, GuiObject = { "InputBegan", "InputEnded", "MouseEnter", "MouseLeave" }, GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up" }, BasePart = { "Touched" }, Sound = { "Ended" },
 } do
 	for _, n in noms do
 		roblox.implementProperty(classe, n, function(o) return de(o, n) end, function() end)
@@ -112,7 +112,12 @@ roblox.implementMethod("Model", "GetBoundingBox", function(m)
 end)
 roblox.implementMethod("MeshPart", "ApplyMesh", function(o, p) o:SetAttribute("Maillage", p:GetAttribute("Maillage")) end)
 roblox.implementMethod("Humanoid", "GetState", function() return roblox.Enum.HumanoidStateType.Running end)
-roblox.implementMethod("Sound", "Play", function() end)
+-- journal des sons joués : { heure, nom, volume, hauteur }
+F.sons = {}
+roblox.implementMethod("Sound", "Play", function(s)
+	assert(s.Volume >= 0 and s.Volume <= 10 and s.PlaybackSpeed > 0.05 and s.PlaybackSpeed < 6 and s.TimePosition >= 0, "son impossible : " .. s.Name)
+	table.insert(F.sons, { F.heure, s.Name, s.Volume, s.PlaybackSpeed })
+end)
 roblox.implementProperty("Attachment", "WorldPosition", function() return roblox.Vector3.zero end, function() end)
 roblox.implementMethod("ParticleEmitter", "Emit", function() end)
 roblox.implementMethod("Folder", "BulkMoveTo", function(_, liste, cadres)

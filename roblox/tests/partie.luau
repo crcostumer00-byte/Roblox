@@ -304,6 +304,19 @@ if require("@lune/process").args[1] == "souplesse" then -- à-coups de la camér
 	end
 	require("@lune/process").exit(0)
 end
+if require("@lune/process").args[1] == "sons" then -- partition d'un coup : quel son part à quelle seconde, et combien ensemble : lune run tests/partie sons [rareté]
+	moi:SetAttribute("Portee", 3e6); moi:SetAttribute("Attaques", "Eclair,Toupie,Dragon,Pluie,Meteore,Seisme,Final"); moi:SetAttribute("Attaque", require("@lune/process").args[3] or "Meteore")
+	F.evenements.Essai:FireServer(tonumber(require("@lune/process").args[2]) or 3); F.avancer(3)
+	local debut, premier = F.heure, #F.sons + 1
+	tirer(0); finir(); F.avancer(3)
+	local ligne, quand = {}, nil
+	for i = premier, #F.sons + 1 do
+		local q = F.sons[i]
+		if ligne[1] and (not q or q[1] - quand > 0.02) then print(string.format("%6.2f  %s", quand - debut, table.concat(ligne, "  "))); ligne = {} end
+		if q then quand = q[1]; table.insert(ligne, string.format("%s(%.1f)", q[2], q[4])) end
+	end
+	require("@lune/process").exit(0)
+end
 if require("@lune/process").args[1] == "rares" then -- les deux animations rares jouées de bout en bout, avec leur durée : lune run tests/partie rares
 	moi:SetAttribute("Portee", 3e6)
 	for _, r in { 4, 5 } do
@@ -365,7 +378,11 @@ do
 	touche("F"); F.avancer(0.05); UIS.InputEnded:Fire({ UserInputType = roblox.Enum.UserInputType.Keyboard, KeyCode = roblox.Enum.KeyCode.F }, false); F.avancer(1); assert(trouver("Lunette").Enabled)
 	touche("S"); F.avancer(0.2); assert(not trouver("Lunette").Enabled)
 	F.signalDe(trouver("BoutonReglages"), "Activated"):Fire(); F.avancer(0.3); assert(UI.ouverte() == "Reglages" and not trouver("Jeu").Visible); photo("reglages")
-	F.signalDe(trouver("Regler1"), "Activated"):Fire(); assert(charger("src/client/Sons").actifs == false); F.signalDe(trouver("Regler1"), "Activated"):Fire()
+	for i, module in { "Musique", "Sons" } do -- l'interrupteur coupe la famille, puis la rend
+		local groupe = charger("src/client/Sons").groupes[if i == 1 then "Musique" else "Effets"]
+		F.signalDe(trouver("Regler" .. i), "Activated"):Fire(); assert(groupe.Volume == 0, module .. " : pas coupé")
+		F.signalDe(trouver("Regler" .. i), "Activated"):Fire(); assert(groupe.Volume == 1, module .. " : pas rendu")
+	end
 	UI.ouvrir(nil); F.avancer(3); assert(trouver("Jeu").Visible)
 	assert(moi:GetAttribute("Enclos") == "")
 

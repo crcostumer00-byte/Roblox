@@ -142,7 +142,9 @@ local function legendario(scene: Instance, sol: CFrame, poser, e: number)
 	local temps = {
 		{ 0, function() Sons.jouer("grave", 0.7) end },
 		{ 0.45, function()
+			Sons.jouer("gong", 0.75, 1.2)
 			Sons.jouer("supersonique", 0.8)
+			Sons.jouer("eboulis", 0.9)
 			Effets.onde(sol * CF(0, 0.6, 0) * A(math.pi / 2, 0, 0), 1, 30, OR2, 0.8)
 			Effets.solSouleve(sol, 6 + 2 * e, Color3.fromRGB(128, 108, 122), true, 2.6)
 		end },
@@ -150,17 +152,20 @@ local function legendario(scene: Instance, sol: CFrame, poser, e: number)
 	for i = 1, 10 do
 		table.insert(temps, { 1 + i * 0.11, function()
 			frapperLettre(i)
-			Sons.jouer("poing", 0.8 + i * 0.05, 0.5)
+			Sons.jouer("poing", 0.8 + i * 0.05, 0.6)
+			Sons.jouer("note", Sons.gamme(i - 1), 0.9)
 		end })
 	end
 	for i, q in BATS do
 		table.insert(temps, { q, function()
 			Sons.jouer("roche", 0.9 + i * 0.15)
+			Sons.jouer("coquille", 0.8, 1 + i * 0.2)
+			Sons.jouer("grave", 0.8 + i * 0.12)
 			Effets.onde(sol * CF(0, 0.6, 0) * A(math.pi / 2, 0, 0), 2, 14 + 4 * i, OR2, 0.55)
 			Effets.particules("etincelles", 8 + 3 * i, sol * CF(0, 6, 0), OR2)
 		end })
 	end
-	table.insert(temps, { fin - 0.5, function() Sons.jouer("charge", 1.5) end })
+	table.insert(temps, { math.max(0, fin - 1.7), function() Sons.monter("aspire", math.min(1.7, fin)) end })
 	table.sort(temps, function(a, b) return a[1] < b[1] end)
 	local jouer = minuterie(temps)
 	return function(t: number): (CFrame, number)
@@ -226,16 +231,21 @@ local function divino(scene: Instance, sol: CFrame, poser, e: number, onde, tein
 		{ 0, function() Sons.jouer("tremblement", 0.7) end },
 		{ 0.5, function()
 			Sons.jouer("grave", 0.5)
+			Sons.jouer("bol", 0.5)
 		end },
+		{ COUP - 1.8, function() Sons.monter("aspire", 1.8, 0.9) end },
 		{ NOIR - 0.12, function() voile(NUIT, 1, 0.9) end },
 		{ COUP - 0.95, function()
-			Sons.jouer("supersonique", 0.6)
+			Sons.monter("passage", 0.95, 1, 1.3)
 			local m = creer("Model", { Name = "PoingDivin" }, scene)
 			poing = onde(m, Color3.fromRGB(255, 190, 40), 1.35)
 		end },
 		{ COUP, function()
 			Sons.jouer("poing", 0.5)
-			Sons.jouer("explosion", 0.6)
+			Sons.jouer("enorme", 0.8)
+			Sons.jouer("supersonique", 0.75)
+			Sons.jouer("foudre", 0.8)
+			Sons.jouer("bol", 0.4, 1.3)
 			Sons.jouer("tremblement", 0.9)
 			Effets.secouer(0.6)
 			for i = 0, 3 do
@@ -247,13 +257,13 @@ local function divino(scene: Instance, sol: CFrame, poser, e: number, onde, tein
 				end)
 			end
 		end },
-		{ fin - 0.6, function() Sons.jouer("charge", 0.8) end },
+		{ fin - 1.6, function() Sons.monter("aspire", 1.6) end },
 	}
 	for i = 1, #Biomes.liste do
 		table.insert(temps, { NOIR + 0.5 + i * 0.2, function()
 			avale = NOIR + 0.5 + i * 0.2
 			teindre(Frise.vive(Biomes.liste[i].sol))
-			Sons.jouer("de", 0.7 + i * 0.11)
+			Sons.jouer("note", Sons.gamme(i - 1), 1.1)
 			Sons.jouer("cristal", 0.7 + i * 0.08, 0.5)
 		end })
 	end
@@ -425,23 +435,31 @@ function Revelation.reveiller(rarete: number, scene: Instance, lieu: CFrame, id:
 		{ 0, function()
 			Sons.jouer("tremblement", 0.6)
 			Sons.jouer("grave", 0.4, 0.8)
+			Sons.jouer("eboulis", 0.7, 1.2)
 		end },
-		{ 0.75, function() Sons.jouer("grave", 0.4, 0.8) end },
+		{ 0.75, function() Sons.jouer("pas", 0.8) end },
+		{ 1.45, function() Sons.jouer("pas", 0.72) end },
+		{ 2.15, function() Sons.jouer("pas", 0.65) end },
 		{ SORT + 0.1, function()
 			Sons.jouer("tremblement", 0.5)
 			Effets.secouer(0.35)
 			Effets.nuages((lieu * CF(0, 1, 0)).Position, Vector3.yAxis * 6, 14, OMBRE:Lerp(c1, 0.2), 2.2)
 		end },
-		{ YEUX, function() Sons.jouer("cristal", 0.5) end },
+		{ YEUX, function() 
+			Sons.jouer("cristal", 0.5, 1.4)
+			Sons.jouer("bol", 0.6)
+			Sons.jouer("grogne", 0.55, 1.4)
+		end },
 		{ CRI, function()
-			Sons.jouer("souffle", 0.5)
+			Sons.jouer("souffle", 0.6)
 			allumer()
 			if s then
 				Squelette.rugir(s)
 			end
 		end },
 		{ CRI + 0.62, function()
-			Sons.jouer("explosion", 0.6)
+			Sons.jouer("enorme", 0.8)
+			Sons.jouer("foule", 1, 0.9)
 			Effets.secouer(0.6)
 			Effets.particules("confettis", 40, lieu * CF(0, h * 0.5, 0), c1)
 			Effets.particules("etincelles", 40, lieu * CF(0, h * 0.4, 0), c2)

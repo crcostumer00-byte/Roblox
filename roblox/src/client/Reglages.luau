@@ -1,6 +1,7 @@
 -- Fenêtre « Réglages » : sons, secousses de la caméra, gros plans avant le coup. Valable pour la partie en cours.
 local Effets = require(script.Parent.Effets)
 local Interface = require(script.Parent.Interface)
+local Musique = require(script.Parent.Musique)
 local Sons = require(script.Parent.Sons)
 local K = Interface.COULEURS
 local cadre, texte = Interface.cadre, Interface.texte
@@ -8,11 +9,10 @@ local px = UDim2.fromOffset
 
 local Reglages = { gros = true }
 
-local fenetre = Interface.fenetre("Reglages", "Réglages", K.bleu, 500, 330, { icone = "engrenage" })
+local fenetre = Interface.fenetre("Reglages", "Réglages", K.bleu, 500, 412, { icone = "engrenage" })
 local LIGNES = {
-	{ "Sons", "Coups, onde et voix des créatures", function(oui)
-		Sons.actifs = oui
-	end },
+	{ "Musique", "Koto au village, tambours en vol", Musique.regler },
+	{ "Sons", "Coups, onde et voix des créatures", Sons.regler },
 	{ "Secousses", "La caméra tremble aux gros chocs", function(oui)
 		Effets.secousses = oui
 	end },
@@ -21,7 +21,7 @@ local LIGNES = {
 	end },
 }
 for i, q in LIGNES do
-	local f = cadre({ Position = px(3, 6 + (i - 1) * 82), Size = px(466, 72), BackgroundColor3 = ({ K.rose, K.orange, K.vert })[i]:Lerp(K.noir, 0.1) }, fenetre.corps, 12, 3)
+	local f = cadre({ Position = px(3, 6 + (i - 1) * 82), Size = px(466, 72), BackgroundColor3 = ({ K.violet, K.rose, K.orange, K.vert })[i]:Lerp(K.noir, 0.1) }, fenetre.corps, 12, 3)
 	Interface.degrade(f, 220)
 	Interface.lisere(f, 466, 72, 18, 3)
 	texte({ Position = px(16, 10), Size = px(310, 28), Text = q[1], TextXAlignment = Enum.TextXAlignment.Left }, f, 2.8)

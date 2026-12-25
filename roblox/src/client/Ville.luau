@@ -25,7 +25,7 @@ local LUEUR, PIERRE, PIERRE2 = rgb(255, 200, 104), rgb(176, 140, 136), rgb(132, 
 local TERRE, HERBE, HERBE2 = rgb(214, 190, 152), rgb(122, 172, 98), rgb(96, 148, 86)
 local ROSES = { rgb(248, 156, 196), rgb(255, 190, 214), rgb(226, 122, 178), rgb(206, 124, 204) }
 
-local Ville = {}
+local Ville = { cascades = {} :: { Vector3 } } -- cascades : où se trouve le bruit de l'eau
 
 type Pinceau = { parent: Instance, origine: CFrame, pieces: { BasePart }, e: number }
 
@@ -1226,6 +1226,7 @@ local function relief(base: CFrame, parent: Instance)
 	for _, c in { { bx - 186, debut + 40, 0.34, 2.7 }, { bx + 186, debut + 40, -0.34, 2.7 }, { -452, 110, PI / 2, 2 }, { 452, 150, -PI / 2, 2 }, { -120, 372, PI, 1.7 }, { 150, 380, PI, 1.4 }, { bx - 168, debut - 560, PI / 2, 1.8 }, { bx + 168, debut - 1050, -PI / 2, 1.8 } } do
 		local m = Instance.new("Model")
 		m.Name = "Cascade"
+		table.insert(Ville.cascades, V(c[1], 12, c[2]))
 		cascade({ parent = m, origine = CF(c[1], 0.4, c[2]) * A(0, c[3], 0), pieces = {}, e = c[4] }, a, 34, 62)
 		m.Parent = parent
 		souffler()
